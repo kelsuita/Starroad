@@ -28,11 +28,18 @@
 - [x] 记账设置全部子页（偏好设置、备注与常用备注管理、13 项记账选项排序显隐、再记重置项多选、报销设置、关联设置、定位权限请求）
 - [x] 实时接线首页 FAB 位置与账本自定义封面、记账页初始类型/常用分类数/再记重置项与数字键盘参数
 
-### 节点 C（待开始）
-- [ ] 主题与显示全部设置 + 自定义首页 + 底部导航栏实时预览与液态玻璃模糊半径开发者选项
+### 节点 C1（已完成）
+- [x] 新增 `DisplaySettings` / `ReminderSettings` / `ExtensionSettings`、`Appearance.withMonet` 与纯黑模式、回收站 DAO 与 `MasterDataRepository` 恢复/彻底删除方法及 `NodeC1RulesTest`
+- [x] 移植 `AppUpdates` / `UpdateNotifications` / `UpdateDownloadService`（发布源指向 `kelsuita/Starroad`，SHA-256 + 包名 + 签名证书校验）
+- [x] 新增 WorkManager `ReminderWorker` / `ReminderPlanner` / `BootReceiver`（每日记账提醒、信用账户还款日 7/3/0 天提醒、借贷到期提醒）
+- [x] 新增 `SchemeRouter` / `SchemeActivity`（`starroad://api/create` 与兼容 `xxjz://api/create`，默认关闭）与接口文档页
+- [x] 主题与显示全部 5 组设置、`ThemeModePicker`、`PageScalePreference`、`StarroadBackPreview`、自定义首页（封面/文字颜色/三指标/模块拖动排序）、底栏实时预览、明细列表样式、功能开关、开发者选项（`LiquidBarBlurPreference`）
+- [x] 关于页（Hero 三段淡出、连点 10 次开开发者模式、更新状态机、语言下拉、Starroad 链接）、鸣谢页（含「致敬小星记账」说明，无字体/句子服务）、通知与提醒页、回收站（明细/账户/账本三栏还原与彻底删除）、扩展功能页
+- [x] 实时接线纯黑背景、主页导航顺序预设（更多固定最右）、首页/账户封面点击逻辑与明细样式
+
+### 节点 C2（待开始）
 - [ ] 本地 SAF 自动备份与云盘（坚果云/WebDAV + 快速同步）+ 星程自有 ZIP 备份归档
-- [ ] 安全与隐私（应用锁密码/生物识别/锁屏门/截图保护）
-- [ ] 通知与提醒、回收站、URL Scheme、关于页与鸣谢页（AppUpdates）
+- [ ] 安全与隐私（应用锁密码/生物识别/锁屏门/截图保护 `FLAG_SECURE`）
 
 ## 阶段 2（完整功能）
 - [ ] Vico 统计图表 + 图表下钻 + 图表设置 / 自定义报表首页
