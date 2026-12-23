@@ -224,7 +224,7 @@ internal fun SettingsSearchOverlay(
                     item(key = "quick_title") {
                         SmallTitle(
                             text = tr("settings.search_quick_title"),
-                            insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
                     item(key = "quick_card") {

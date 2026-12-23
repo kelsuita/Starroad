@@ -138,7 +138,7 @@ internal fun ThemeSettingsPage(
                         onSelectMode = { mode -> onUpdateAppearance(appearance.copy(themeMode = mode)) },
                     )
 
-                    SmallTitle(tr("theme.section_appearance"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("theme.section_appearance"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("theme.monet"),
@@ -233,7 +233,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("settings.interaction"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("settings.interaction"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("settings.navigation"),
@@ -290,7 +290,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("theme.section_home_nav"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("theme.section_home_nav"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("custom_home.title"),
@@ -316,7 +316,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("theme.section_data_display"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("theme.section_data_display"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("detail_style.title"),
@@ -349,7 +349,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("theme.section_features"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("theme.section_features"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("features.title"),
@@ -588,7 +588,7 @@ internal fun CustomHomeSettingsPage(
                         bottom = 28.dp,
                     ),
                 ) {
-                    SmallTitle(tr("custom_home.section_cover"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("custom_home.section_cover"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("book.manage.cover_pick"),
@@ -619,7 +619,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_metrics"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("custom_home.section_metrics"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("custom_home.metric_1"),
@@ -642,7 +642,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_behavior"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("custom_home.section_behavior"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("custom_home.recent_count"),
@@ -675,7 +675,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_module_order"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("custom_home.section_module_order"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     val order = remember(home.moduleOrder) {
                         (home.moduleOrder + HomeModuleIds.defaultOrder).distinct()
                     }

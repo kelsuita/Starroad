@@ -653,7 +653,7 @@ internal fun CreditsPage(
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SmallTitle(tr("about.credits_group_ui"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("about.credits_group_ui"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         CreditRow("Miuix", tr("about.credits_miuix"), "GitHub", "https://github.com/compose-miuix-ui/miuix")
                         CreditRow("AndroidLiquidGlass", tr("about.credits_liquid_glass"), "GitHub", "https://github.com/Kyant0/AndroidLiquidGlass")
@@ -663,7 +663,7 @@ internal fun CreditsPage(
                         CreditRow("HiddenApiBypass", tr("about.credits_hiddenapi"), "GitHub", "https://github.com/LSPosed/AndroidHiddenApiBypass")
                     }
 
-                    SmallTitle(tr("about.credits_group_data"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("about.credits_group_data"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         CreditRow("Room", tr("about.credits_room"), "Android", "https://developer.android.com/training/data-storage/room")
                         CreditRow("Vico", tr("about.credits_vico"), "GitHub", "https://github.com/patrykandpatrick/vico")
@@ -673,7 +673,7 @@ internal fun CreditsPage(
                         CreditRow("AndroidX WorkManager", tr("about.credits_workmanager"), "Android", "https://developer.android.com/topic/libraries/architecture/workmanager")
                     }
 
-                    SmallTitle(tr("about.credits_group_tribute"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("about.credits_group_tribute"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         BasicComponent(
                             title = tr("about.credits_xiaoxing_title"),

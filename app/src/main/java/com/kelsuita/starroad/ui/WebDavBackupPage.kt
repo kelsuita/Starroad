@@ -241,7 +241,7 @@ internal fun WebDavBackupPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item { SmallTitle(tr("webdav.section_config"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("webdav.section_config"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                             androidx.compose.foundation.layout.Column(
@@ -308,7 +308,7 @@ internal fun WebDavBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SwitchPreference(
@@ -368,7 +368,7 @@ internal fun WebDavBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("webdav.remote_files"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("webdav.remote_files"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             if (remoteList.isEmpty()) {

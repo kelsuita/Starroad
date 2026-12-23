@@ -243,7 +243,7 @@ internal fun BackupPage(
                     item(key = "backup_logs_title") {
                         SmallTitle(
                             text = tr("backup.last_import_section"),
-                            insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
                     item(key = "backup_logs_card") {

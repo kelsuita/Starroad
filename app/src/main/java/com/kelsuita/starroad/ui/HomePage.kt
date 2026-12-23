@@ -495,7 +495,7 @@ internal fun HomePage(
                             ) {
                                 SmallTitle(
                                     text = tr("home.recent_details"),
-                                    insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 )
                                 Text(
                                     text = tr("home.more_details"),

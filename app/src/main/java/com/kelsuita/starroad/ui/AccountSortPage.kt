@@ -108,7 +108,7 @@ internal fun AccountSortPage(
 
                     if (groups.isNotEmpty()) {
                         item {
-                            SmallTitle(tr("account.sort.groups_section"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                            SmallTitle(tr("account.sort.groups_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                             DragReorderCard(
                                 items = groups,
                                 itemKey = { it.id },
@@ -128,7 +128,7 @@ internal fun AccountSortPage(
 
                     if (settings.accountSortMode == 0 && accounts.isNotEmpty()) {
                         item {
-                            SmallTitle(tr("account.sort.accounts_section"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                            SmallTitle(tr("account.sort.accounts_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                             DragReorderCard(
                                 items = accounts,
                                 itemKey = { it.id },

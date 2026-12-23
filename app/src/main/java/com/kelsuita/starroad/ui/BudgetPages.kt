@@ -700,7 +700,7 @@ internal fun BudgetEditPage(
                         )
                     }
 
-                    SmallTitle(tr("budget.section_filters"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("budget.section_filters"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         BasicComponent(
                             title = tr("chart.dim.small"),

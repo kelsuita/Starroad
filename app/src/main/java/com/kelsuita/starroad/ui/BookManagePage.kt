@@ -167,7 +167,7 @@ internal fun BookManagePage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        SmallTitle(tr("book.manage.drag_hint"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                        SmallTitle(tr("book.manage.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     }
                     item {
                         DragReorderCard(

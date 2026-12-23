@@ -209,7 +209,7 @@ internal fun CycleListPage(
                             item(key = "cycle_active_title") {
                                 SmallTitle(
                                     text = tr("cycle.section_active", activePlans.size),
-                                    insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 )
                             }
                             items(activePlans, key = { "active_${it.id}" }) { plan ->
@@ -815,7 +815,7 @@ internal fun CycleEditPage(
 
                     SmallTitle(
                         text = tr("cycle.section_schedule"),
-                        insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -907,7 +907,7 @@ internal fun CycleEditPage(
                     } else {
                         SmallTitle(
                             text = tr("cycle.section_installment"),
-                            insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         )
                         Card(
                             modifier = Modifier.fillMaxWidth(),

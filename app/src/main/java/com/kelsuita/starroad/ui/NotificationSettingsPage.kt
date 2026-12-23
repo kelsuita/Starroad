@@ -138,7 +138,7 @@ internal fun NotificationSettingsPage(
                         bottom = 28.dp,
                     ),
                 ) {
-                    SmallTitle(tr("notify.section_system"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("notify.section_system"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("notify.system_entry"),
@@ -154,7 +154,7 @@ internal fun NotificationSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("notify.section_reminders"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("notify.section_reminders"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ReminderRow(
                             title = tr("notify.daily_title"),

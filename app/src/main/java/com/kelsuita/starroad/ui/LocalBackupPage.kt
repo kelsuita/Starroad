@@ -261,7 +261,7 @@ internal fun LocalBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SwitchPreference(
@@ -306,7 +306,7 @@ internal fun LocalBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("backup.local_files_section"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("backup.local_files_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             if (files.isEmpty()) {

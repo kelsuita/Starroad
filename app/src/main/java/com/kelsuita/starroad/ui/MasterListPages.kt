@@ -108,7 +108,7 @@ internal fun TagManagePage(
                     if (tags.isEmpty()) {
                         item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
                     } else {
-                        item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                        item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                         item {
                             DragReorderCard(tags, { it.id }, { ordered -> scope.launch { masterRepo.reorderTags(ordered.map { it.id }) } }) { tag, _ ->
                                 BasicComponent(
@@ -209,7 +209,7 @@ internal fun ShopManagePage(
                     if (shops.isEmpty()) {
                         item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
                     } else {
-                        item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                        item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                         item {
                             DragReorderCard(shops, { it.id }, { ordered -> scope.launch { masterRepo.reorderShops(ordered.map { it.id }) } }) { shop, _ ->
                                 BasicComponent(
@@ -299,7 +299,7 @@ internal fun MemberManagePage(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         DragReorderCard(members, { it.id }, { ordered -> scope.launch { masterRepo.reorderMembers(ordered.map { it.id }) } }) { member, _ ->
                             BasicComponent(

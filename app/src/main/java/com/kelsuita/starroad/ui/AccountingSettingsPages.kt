@@ -136,7 +136,7 @@ internal fun AccountingSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_set.section_accounting"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("acct_set.section_accounting"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("acct_set.preferences"),
@@ -156,7 +156,7 @@ internal fun AccountingSettingsPage(
                         ArrowPreference(title = tr("acct_set.currency_manage"), onClick = onOpenCurrencies)
                     }
 
-                    SmallTitle(tr("acct_set.section_voice"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("acct_set.section_voice"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_set.voice_remark"),
@@ -281,7 +281,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_image"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("acct_pref.section_image"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("acct_pref.image_quality"),
@@ -297,7 +297,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_memory"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("acct_pref.section_memory"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.auto_remember_account"),
@@ -311,7 +311,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_keyboard"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("acct_pref.section_keyboard"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.keypad_haptic"),
@@ -336,7 +336,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_location"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
+                    SmallTitle(tr("acct_pref.section_location"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.save_location"),
@@ -707,7 +707,7 @@ internal fun ActionOptionsPage(
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     }
-                    item { SmallTitle(tr("acct_action.row1"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("acct_action.row1"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         ActionOptionsReorderCard(
                             options = settings.actionOptionsRow1,
@@ -720,7 +720,7 @@ internal fun ActionOptionsPage(
                             },
                         )
                     }
-                    item { SmallTitle(tr("acct_action.row2"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("acct_action.row2"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         ActionOptionsReorderCard(
                             options = settings.actionOptionsRow2,

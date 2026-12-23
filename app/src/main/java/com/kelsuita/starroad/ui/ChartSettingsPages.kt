@@ -115,7 +115,7 @@ internal fun ChartSettingsPage(
 
                     SmallTitle(
                         text = tr("chart.settings.section_period"),
-                        insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -293,7 +293,7 @@ internal fun CustomChartHomePage(
 
                     SmallTitle(
                         text = tr("chart.settings.card_order"),
-                        insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
+                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     )
                     DragReorderCard(
                         items = order,

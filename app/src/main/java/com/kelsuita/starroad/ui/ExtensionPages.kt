@@ -190,7 +190,7 @@ internal fun UrlSchemeDocsPage(
                             )
                         }
                     }
-                    item { SmallTitle(tr("scheme_docs.section_params"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("scheme_docs.section_params"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             params.forEachIndexed { idx, (key, desc) ->
@@ -198,7 +198,7 @@ internal fun UrlSchemeDocsPage(
                             }
                         }
                     }
-                    item { SmallTitle(tr("scheme_docs.section_example"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
+                    item { SmallTitle(tr("scheme_docs.section_example"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
                             Text(
