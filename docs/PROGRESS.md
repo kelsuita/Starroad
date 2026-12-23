@@ -37,9 +37,13 @@
 - [x] 关于页（Hero 三段淡出、连点 10 次开开发者模式、更新状态机、语言下拉、Starroad 链接）、鸣谢页（含「致敬小星记账」说明，无字体/句子服务）、通知与提醒页、回收站（明细/账户/账本三栏还原与彻底删除）、扩展功能页
 - [x] 实时接线纯黑背景、主页导航顺序预设（更多固定最右）、首页/账户封面点击逻辑与明细样式
 
-### 节点 C2（待开始）
-- [ ] 本地 SAF 自动备份与云盘（坚果云/WebDAV + 快速同步）+ 星程自有 ZIP 备份归档
-- [ ] 安全与隐私（应用锁密码/生物识别/锁屏门/截图保护 `FLAG_SECURE`）
+### 节点 C2（已完成，阶段 1 收官）
+- [x] 20 张 Room 实体接入 `@Serializable`，扩展 DAO 全表读取，`AppLock` / `Biometrics` / `LocalBackupPolicy` / `WebDavSettings`（Android Keystore AES-GCM + 设备绑定 pepper）与 `NodeC2RulesTest`
+- [x] 星程自有 ZIP 备份归档 `BackupArchive`（明文剥离 WebDAV 凭据、AES-256 加密含凭据、永不包含应用锁、附件失败不回滚核心数据、单事务全表恢复）
+- [x] 本地 SAF 自动备份 `LocalBackupService`（目录授权/设备名/间隔/保留份数/仅 Wi-Fi/列表恢复删除）与坚果云/WebDAV 云盘 `WebDavClient` / `WebDavBackupService` / `WebDavBackupWorker` / `QuickSync`（远端目录 `Starroad/`、后缀 `.swenc`）
+- [x] 备份内容选择弹层、可选密码弹窗、快速同步冲突弹窗、`LocalBackupPage`、`WebDavBackupPage`
+- [x] 安全与隐私 `AppLockSettingsPage` 与全屏锁屏门 `AppLockGate`（4–128 位密码、抖动与持久化冷却、生物识别开启前实测校验与超时、独立截图保护 `FLAG_SECURE`、熄屏锁定、`SchemeActivity` 锁校验）
+- [x] 实时接线 `MainActivity` 生命周期、全量设置重载、`StarroadApp` 路由与 872 条中文文案
 
 ## 阶段 2（完整功能）
 - [ ] Vico 统计图表 + 图表下钻 + 图表设置 / 自定义报表首页
