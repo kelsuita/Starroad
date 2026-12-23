@@ -45,6 +45,28 @@ class DetailRepository(private val database: StarroadDatabase) {
             detail to children
         }
 
+    /** Returns the linked sibling rows when [detail] belongs to a multi-account split. */
+    suspend fun loadMultiAccountSiblings(detail: DetailEntity): List<DetailEntity> =
+        withContext(Dispatchers.IO) {
+            activeMultiSiblings(detail)
+        }
+
+    private suspend fun activeMultiSiblings(detail: DetailEntity): List<DetailEntity> {
+        if (detail.linkId <= 0L) return emptyList()
+        val linked = database.detailDao().getActiveByLinkId(detail.linkId)
+        if (linked.size < 2) return emptyList()
+        val group = linked.filter { row ->
+            row.detailType == detail.detailType &&
+                row.smallTypeId == detail.smallTypeId &&
+                row.bigTypeId == detail.bigTypeId &&
+                row.timeMs == detail.timeMs &&
+                row.accountId > 0L
+        }
+        if (group.size < 2) return emptyList()
+        if (group.map { it.accountId }.distinct().size != group.size) return emptyList()
+        return group.sortedBy { it.id }
+    }
+
     suspend fun saveDetail(
         form: DetailForm,
         nowMs: Long = System.currentTimeMillis(),
@@ -69,58 +91,101 @@ class DetailRepository(private val database: StarroadDatabase) {
             val refundCurrencyTotal = form.refunds.sumOf { it.amountCents }
             val refundBookTotal = Money.convert(refundCurrencyTotal, inputRate, baseRate)
 
-            // Multi-account split creates linked sibling rows under one DetailLinkEntity
-            if (form.editId == null && form.multiAccounts.size >= 2) {
-                val linkId = database.detailDao().insertLink(DetailLinkEntity(name = small?.name ?: "组合支付"))
+            val existing = form.editId?.let { database.detailDao().getById(it) }
+            val existingSiblings = existing?.let { activeMultiSiblings(it) }.orEmpty()
+
+            // Multi-account split (create or edit) keeps linked sibling rows under one DetailLinkEntity
+            if (form.multiAccounts.size >= 2) {
+                val linkId = if (existingSiblings.isNotEmpty()) {
+                    existing!!.linkId
+                } else {
+                    database.detailDao().insertLink(DetailLinkEntity(name = "组合支付"))
+                }
+                val byAccount = existingSiblings.associateBy { it.accountId }
+                val usedIds = mutableSetOf<Long>()
                 var firstId = 0L
                 for (alloc in form.multiAccounts) {
                     val acc = database.accountDao().getById(alloc.accountId)
                     val accRate = acc?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
                     val partBook = Money.convert(alloc.amountCents, inputRate, baseRate)
                     val partAcc = Money.convert(alloc.amountCents, inputRate, accRate)
-                    val rowId = database.detailDao().insertDetail(
-                        DetailEntity(
-                            bookId = form.bookId,
-                            timeMs = form.timeMs,
-                            detailType = form.detailType,
-                            source = form.source,
-                            amountCents = partBook,
-                            baseCurrencyId = baseCurrencyId,
-                            currencyId = form.currencyId,
-                            currencyAmountCents = alloc.amountCents,
-                            accountAmountCents = partAcc,
-                            accountAmount2Cents = partAcc,
-                            baseCurrencyAmountCents = partBook,
-                            bigTypeId = form.bigTypeId,
-                            bigTypeName = big?.name,
-                            smallTypeId = form.smallTypeId,
-                            smallTypeName = small?.name,
-                            tagId = form.tagId,
-                            tagName = tag?.name,
-                            shopId = form.shopId,
-                            shopName = shop?.name,
-                            accountId = alloc.accountId,
-                            account2Id = form.account2Id,
-                            remark = form.remark.trim().ifEmpty { null },
-                            preferentialAmountCents = 0L,
-                            isReimbursement = if (form.isReimbursement) 1 else 0,
-                            bx = form.bx,
-                            isPre = if (form.isPre) 1 else 0,
-                            isNotInclude = if (form.isNotInclude) 1 else 0,
-                            borrowDateMs = form.borrowDateMs,
-                            linkId = linkId,
-                            lastUpdateTimeMs = nowMs,
-                            createdAtMs = nowMs,
-                        ),
+                    val prev = byAccount[alloc.accountId]
+                    val row = DetailEntity(
+                        id = prev?.id ?: 0L,
+                        bookId = prev?.bookId ?: form.bookId,
+                        timeMs = form.timeMs,
+                        detailType = form.detailType,
+                        source = prev?.source ?: form.source,
+                        amountCents = partBook,
+                        baseCurrencyId = baseCurrencyId,
+                        currencyId = form.currencyId,
+                        currencyAmountCents = alloc.amountCents,
+                        accountAmountCents = partAcc,
+                        accountAmount2Cents = partAcc,
+                        baseCurrencyAmountCents = partBook,
+                        currencyRate = prev?.currencyRate ?: 0.0,
+                        bigTypeId = form.bigTypeId,
+                        bigTypeName = big?.name ?: prev?.bigTypeName,
+                        smallTypeId = form.smallTypeId,
+                        smallTypeName = small?.name ?: prev?.smallTypeName,
+                        tagId = form.tagId,
+                        tagName = tag?.name,
+                        shopId = form.shopId,
+                        shopName = shop?.name,
+                        accountId = alloc.accountId,
+                        account2Id = 0L,
+                        cycleId = prev?.cycleId ?: 0L,
+                        installment = prev?.installment ?: 0,
+                        refundAmountCents = 0L,
+                        refundCurrencyAmountCents = 0L,
+                        refundAccountId = prev?.refundAccountId ?: 0L,
+                        img = prev?.img,
+                        remark = form.remark.trim().ifEmpty { null },
+                        preferentialAmountCents = 0L,
+                        isReimbursement = if (form.isReimbursement) 1 else 0,
+                        bx = form.bx,
+                        isPre = if (form.isPre) 1 else 0,
+                        isNotInclude = if (form.isNotInclude) 1 else 0,
+                        borrowDateMs = form.borrowDateMs,
+                        linkId = linkId,
+                        locationId = prev?.locationId ?: 0L,
+                        lastUpdateTimeMs = nowMs,
+                        memberAmount = prev?.memberAmount,
+                        createdAtMs = prev?.createdAtMs ?: nowMs,
                     )
+                    val rowId = if (prev != null) {
+                        database.detailDao().updateDetail(row)
+                        prev.id
+                    } else {
+                        database.detailDao().insertDetail(row)
+                    }
+                    usedIds += rowId
+                    if (prev != null) database.detailDao().deleteActiveRefundChildren(prev.id)
                     if (firstId == 0L) firstId = rowId
                     database.accountDao().updateRecentUse(alloc.accountId, nowMs)
+                }
+                val staleSiblingIds = existingSiblings.map { it.id }.filter { it !in usedIds }
+                if (staleSiblingIds.isNotEmpty()) {
+                    database.detailDao().softDeleteByIds(staleSiblingIds, nowMs)
+                    database.detailDao().softDeleteRefundChildrenForParents(staleSiblingIds, nowMs)
+                }
+                if (existing != null && existing.id !in usedIds && existing.id !in staleSiblingIds) {
+                    database.detailDao().softDeleteByIds(listOf(existing.id), nowMs)
+                    database.detailDao().softDeleteRefundChildrenForParents(listOf(existing.id), nowMs)
                 }
                 if (form.smallTypeId > 0L) database.categoryDao().incrementUseCount(form.smallTypeId)
                 return@withTransaction firstId
             }
 
-            val existing = form.editId?.let { database.detailDao().getById(it) }
+            // Collapsing an existing multi-account split back to a single account
+            if (existingSiblings.isNotEmpty()) {
+                val otherIds = existingSiblings.map { it.id }.filter { it != existing?.id }
+                if (otherIds.isNotEmpty()) {
+                    database.detailDao().softDeleteByIds(otherIds, nowMs)
+                    database.detailDao().softDeleteRefundChildrenForParents(otherIds, nowMs)
+                }
+            }
+
             val acc1 = database.accountDao().getById(form.accountId)
             val acc1Rate = acc1?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
             val acc1Amount = Money.convert(form.amountCents, inputRate, acc1Rate)
@@ -175,7 +240,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                 borrowDateMs = form.borrowDateMs,
                 lastUpdateTimeMs = nowMs,
                 memberAmount = existing?.memberAmount,
-                linkId = existing?.linkId ?: 0L,
+                linkId = if (existingSiblings.isNotEmpty()) 0L else existing?.linkId ?: 0L,
                 locationId = existing?.locationId ?: 0L,
                 createdAtMs = existing?.createdAtMs ?: nowMs,
             )

@@ -462,6 +462,9 @@ interface DetailDao {
     @Query("SELECT * FROM detail WHERE book_id = :bookId AND is_deleted = 0")
     suspend fun getActiveByBook(bookId: Long): List<DetailEntity>
 
+    @Query("SELECT * FROM detail WHERE link_id = :linkId AND is_deleted = 0 ORDER BY id ASC")
+    suspend fun getActiveByLinkId(linkId: Long): List<DetailEntity>
+
     @Query("SELECT * FROM detail ORDER BY id ASC")
     suspend fun getAllDetails(): List<DetailEntity>
 

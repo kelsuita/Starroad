@@ -37,6 +37,7 @@ import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
+import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.Money
@@ -46,7 +47,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -87,7 +87,6 @@ internal fun TemplateListPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("template.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -229,6 +228,8 @@ internal fun TemplateEditPage(
     amountsHidden: Boolean,
     onToggleAmountsHidden: () -> Unit,
     templateRepository: TemplateRepository,
+    masterRepo: MasterDataRepository? = null,
+    onOpenCategoryManage: ((Int) -> Unit)? = null,
     onBack: () -> Unit,
     onShowNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -340,7 +341,6 @@ internal fun TemplateEditPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr(if (existing == null) "template.create" else "template.edit"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -415,7 +415,6 @@ internal fun TemplateEditPage(
                                 },
                                 onClick = { showCategoryPicker = true },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         }
                         BasicComponent(
                             title = if (detailType in 2..3) tr("detail.create.account_from") else tr("detail.create.account"),
@@ -425,7 +424,6 @@ internal fun TemplateEditPage(
                             onClick = { pickingAccount2 = false; showAccountPicker = true },
                         )
                         if (detailType in 2..3) {
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             BasicComponent(
                                 title = tr("detail.create.account_to"),
                                 endActions = {
@@ -434,19 +432,16 @@ internal fun TemplateEditPage(
                                 onClick = { pickingAccount2 = true; showAccountPicker = true },
                             )
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("picker.currency.title"),
                             endActions = { Text(currencies[currencyId]?.code ?: "CNY", color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
                             onClick = { showCurrencyPicker = true },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("detail.create.chip_tag"),
                             endActions = { Text(tags.firstOrNull { it.id == tagId }?.name ?: tr("common.none"), color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
                             onClick = { showTagPicker = true },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("detail.create.chip_shop"),
                             endActions = { Text(shops.firstOrNull { it.id == shopId }?.name ?: tr("common.none"), color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
@@ -470,7 +465,6 @@ internal fun TemplateEditPage(
                             onCheckedChange = { isAutoSave = it },
                         )
                         if (detailType == 0) {
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("detail.create.chip_bx_pending"),
                                 checked = bx,
@@ -478,20 +472,17 @@ internal fun TemplateEditPage(
                             )
                         }
                         if (detailType in 0..1) {
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr(if (detailType == 1) "detail.create.chip_receivable" else "detail.create.chip_payable"),
                                 checked = isPre,
                                 onCheckedChange = { isPre = it; if (it) bx = false },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("detail.create.chip_no_budget"),
                                 checked = isReimbursement,
                                 onCheckedChange = { isReimbursement = it },
                             )
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("detail.create.chip_not_include"),
                             checked = isNotInclude,
@@ -516,7 +507,12 @@ internal fun TemplateEditPage(
         bigCategories = typedBigs,
         smallCategories = typedSmalls,
         selectedSmallId = smallTypeId,
+        detailType = detailType,
+        bookId = currentBook?.id ?: 1L,
+        masterRepo = masterRepo,
         onSelect = { big, small -> bigTypeId = big.id; smallTypeId = small.id },
+        onManageCategories = onOpenCategoryManage?.let { open -> { open(detailType) } },
+        onShowNotice = onShowNotice,
         onDismiss = { showCategoryPicker = false },
     )
     AccountPickerSheet(
@@ -616,7 +612,6 @@ internal fun TemplatePickerSheet(
                             onSelect(tpl)
                         },
                     )
-                    if (idx < templates.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 }
             }
         }

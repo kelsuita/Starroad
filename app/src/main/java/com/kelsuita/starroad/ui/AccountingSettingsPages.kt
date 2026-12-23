@@ -43,7 +43,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -92,7 +91,6 @@ internal fun AccountingSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("acct_set.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -129,7 +127,6 @@ internal fun AccountingSettingsPage(
                             selectedIndex = (settings.fabLongPressAction + 1).coerceIn(0, 2),
                             onSelectedIndexChange = { onUpdate(settings.copy(fabLongPressAction = it - 1)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("acct_set.fab_position"),
                             modifier = Modifier.preferenceFlashTarget("acct.fab_position"),
@@ -139,30 +136,27 @@ internal fun AccountingSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_set.section_accounting"))
+                    SmallTitle(tr("acct_set.section_accounting"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("acct_set.preferences"),
                             modifier = Modifier.preferenceFlashTarget("acct.preferences"),
                             onClick = onOpenPreferences,
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ArrowPreference(
                             title = tr("acct_set.reimbursement"),
                             modifier = Modifier.preferenceFlashTarget("acct.reimbursement"),
                             onClick = onOpenReimbursement,
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ArrowPreference(
                             title = tr("acct_set.link"),
                             modifier = Modifier.preferenceFlashTarget("acct.link"),
                             onClick = onOpenLink,
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ArrowPreference(title = tr("acct_set.currency_manage"), onClick = onOpenCurrencies)
                     }
 
-                    SmallTitle(tr("acct_set.section_voice"))
+                    SmallTitle(tr("acct_set.section_voice"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_set.voice_remark"),
@@ -226,7 +220,6 @@ internal fun CreatePreferencesPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("acct_pref.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -263,30 +256,24 @@ internal fun CreatePreferencesPage(
                             selectedIndex = settings.initialDetailType.coerceIn(0, 3),
                             onSelectedIndexChange = { onUpdate(settings.copy(initialDetailType = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("acct_pref.common_cat_count"),
                             items = catCountLabels,
                             selectedIndex = catCountOptions.indexOf(settings.commonCategoryCount).coerceAtLeast(0),
                             onSelectedIndexChange = { onUpdate(settings.copy(commonCategoryCount = catCountOptions[it])) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ArrowPreference(title = tr("acct_pref.remarks"), onClick = onOpenRemarks)
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ArrowPreference(title = tr("acct_pref.action_options"), onClick = onOpenActionOptions)
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ArrowPreference(
                             title = tr("acct_pref.restart_reset"),
                             summary = resetSummary.ifEmpty { null },
                             onClick = { showResetSheet = true },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("acct_pref.copy_keep_time"),
                             checked = settings.copyKeepTime,
                             onCheckedChange = { onUpdate(settings.copy(copyKeepTime = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("acct_pref.tag_default_multi"),
                             checked = settings.tagDefaultMulti,
@@ -294,7 +281,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_image"))
+                    SmallTitle(tr("acct_pref.section_image"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("acct_pref.image_quality"),
@@ -303,7 +290,6 @@ internal fun CreatePreferencesPage(
                             selectedIndex = settings.billImageQuality.coerceIn(0, 1),
                             onSelectedIndexChange = { onUpdate(settings.copy(billImageQuality = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("acct_pref.auto_delete_album"),
                             checked = settings.autoDeleteAlbumPhoto,
@@ -311,14 +297,13 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_memory"))
+                    SmallTitle(tr("acct_pref.section_memory"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.auto_remember_account"),
                             checked = settings.autoRememberAccount,
                             onCheckedChange = { onUpdate(settings.copy(autoRememberAccount = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("acct_pref.auto_remember_member"),
                             checked = settings.autoRememberMember,
@@ -326,26 +311,23 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_keyboard"))
+                    SmallTitle(tr("acct_pref.section_keyboard"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.keypad_haptic"),
                             checked = settings.keypadHaptic,
                             onCheckedChange = { onUpdate(settings.copy(keypadHaptic = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("acct_pref.keypad_show_ops"),
                             checked = settings.keypadShowOperatorsByDefault,
                             onCheckedChange = { onUpdate(settings.copy(keypadShowOperatorsByDefault = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("acct_pref.keypad_reverse"),
                             checked = settings.keypadReverseDigits,
                             onCheckedChange = { onUpdate(settings.copy(keypadReverseDigits = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("acct_pref.keypad_size"),
                             items = keySizeLabels,
@@ -354,7 +336,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_location"))
+                    SmallTitle(tr("acct_pref.section_location"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.save_location"),
@@ -426,9 +408,6 @@ internal fun CreatePreferencesPage(
                         },
                     )
                 }
-                if (idx < RestartResetKeys.all.lastIndex) {
-                    HorizontalDivider(Modifier.padding(horizontal = 20.dp))
-                }
             }
         }
     }
@@ -463,7 +442,6 @@ internal fun RemarkSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("acct_remark.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -504,19 +482,16 @@ internal fun RemarkSettingsPage(
                                 checked = settings.showHistoryRemark,
                                 onCheckedChange = { onUpdate(settings.copy(showHistoryRemark = it)) },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("acct_remark.only_after_input"),
                                 checked = settings.showHistoryOnlyAfterInput,
                                 onCheckedChange = { onUpdate(settings.copy(showHistoryOnlyAfterInput = it)) },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("acct_remark.show_common"),
                                 checked = settings.showCommonRemark,
                                 onCheckedChange = { onUpdate(settings.copy(showCommonRemark = it)) },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             ArrowPreference(
                                 title = tr("acct_remark.manage_common"),
                                 endActions = {
@@ -555,7 +530,6 @@ internal fun CommonRemarkManagePage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("acct_remark.manage_common"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -626,9 +600,6 @@ internal fun CommonRemarkManagePage(
                                             }
                                         },
                                     )
-                                    if (idx < settings.commonRemarks.lastIndex) {
-                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                    }
                                 }
                             }
                         }
@@ -695,7 +666,6 @@ internal fun ActionOptionsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("acct_action.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -737,7 +707,7 @@ internal fun ActionOptionsPage(
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     }
-                    item { SmallTitle(tr("acct_action.row1")) }
+                    item { SmallTitle(tr("acct_action.row1"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         ActionOptionsReorderCard(
                             options = settings.actionOptionsRow1,
@@ -750,7 +720,7 @@ internal fun ActionOptionsPage(
                             },
                         )
                     }
-                    item { SmallTitle(tr("acct_action.row2")) }
+                    item { SmallTitle(tr("acct_action.row2"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         ActionOptionsReorderCard(
                             options = settings.actionOptionsRow2,
@@ -835,7 +805,6 @@ internal fun ReimbursementSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("acct_reimburse.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -871,7 +840,6 @@ internal fun ReimbursementSettingsPage(
                             checked = settings.reimburseShowOnAccount,
                             onCheckedChange = { onUpdate(settings.copy(reimburseShowOnAccount = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("acct_reimburse.include_net_assets"),
                             modifier = Modifier.preferenceFlashTarget("reimburse.include_net_assets"),
@@ -902,7 +870,6 @@ internal fun LinkSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("acct_link.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,

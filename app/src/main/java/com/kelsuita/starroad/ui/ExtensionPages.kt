@@ -22,7 +22,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -55,7 +54,6 @@ internal fun ExtensionPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("settings.extension"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -92,7 +90,6 @@ internal fun ExtensionPage(
                             checked = settings.urlSchemeEnabled,
                             onCheckedChange = { onUpdate(settings.copy(urlSchemeEnabled = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ArrowPreference(
                             title = tr("ext.url_scheme_docs"),
                             modifier = Modifier.preferenceFlashTarget("ext.url_scheme_docs"),
@@ -151,7 +148,6 @@ internal fun UrlSchemeDocsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("ext.url_scheme_docs"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -194,16 +190,15 @@ internal fun UrlSchemeDocsPage(
                             )
                         }
                     }
-                    item { SmallTitle(tr("scheme_docs.section_params")) }
+                    item { SmallTitle(tr("scheme_docs.section_params"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             params.forEachIndexed { idx, (key, desc) ->
                                 BasicComponent(title = key, summary = desc)
-                                if (idx < params.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             }
                         }
                     }
-                    item { SmallTitle(tr("scheme_docs.section_example")) }
+                    item { SmallTitle(tr("scheme_docs.section_example"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
                             Text(

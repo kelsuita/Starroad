@@ -28,7 +28,6 @@ import com.kelsuita.starroad.data.BackupOptions
 import com.kelsuita.starroad.data.tr
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
@@ -82,7 +81,6 @@ internal fun BackupOptionsSheet(
                         checked = images,
                         onCheckedChange = { images = it },
                     )
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     SwitchPreference(
                         title = tr("backup.opt_webdav"),
                         summary = tr("backup.opt_webdav_summary"),
@@ -102,7 +100,6 @@ internal fun BackupOptionsSheet(
                         checked = images,
                         onCheckedChange = { images = it },
                     )
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     SwitchPreference(
                         title = tr("backup.opt_webdav"),
                         summary = tr("backup.opt_webdav_summary"),

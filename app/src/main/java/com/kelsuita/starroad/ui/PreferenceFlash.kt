@@ -123,7 +123,13 @@ internal fun SettingsScrollColumn(
                 }
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = overscrollHandler)
-                .nestedScroll(resolvedBehavior.nestedScrollConnection)
+                .then(
+                    if (scrollBehavior != null) {
+                        Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+                    } else {
+                        Modifier
+                    },
+                )
                 .verticalScroll(resolvedScrollState)
                 .padding(contentPadding),
             verticalArrangement = verticalArrangement,

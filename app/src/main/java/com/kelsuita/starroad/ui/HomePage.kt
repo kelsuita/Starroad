@@ -84,7 +84,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -236,7 +235,6 @@ internal fun HomePage(
         topBar = {
             StarroadTopAppBar(
                 title = currentBook?.name ?: tr("common.default_book"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -354,9 +352,6 @@ internal fun HomePage(
                                         amountsHidden = amountsHidden,
                                         onClick = onOpenBudgetList,
                                     )
-                                    if (idx < homeBudgets.lastIndex) {
-                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                    }
                                 }
                             }
                         }
@@ -421,9 +416,6 @@ internal fun HomePage(
                                 }
                                 rows.forEachIndexed { idx, row ->
                                     row()
-                                    if (idx < rows.lastIndex) {
-                                        HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
-                                    }
                                 }
                             }
                         }
@@ -503,7 +495,7 @@ internal fun HomePage(
                             ) {
                                 SmallTitle(
                                     text = tr("home.recent_details"),
-                                    insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                                    insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                                 )
                                 Text(
                                     text = tr("home.more_details"),
@@ -538,8 +530,8 @@ internal fun HomePage(
                                             3 -> tr("detail.type.borrow")
                                             else -> tr("detail.type.system")
                                         }
+                                    val remarkText = item.remark?.takeIf { it.isNotBlank() }
                                     val subParts = buildList {
-                                        if (!item.remark.isNullOrBlank()) add(item.remark)
                                         accountNames[item.accountId]?.let { add(it) }
                                         if (item.timeMs > 0L) add(timeFmt.format(Date(item.timeMs)))
                                     }
@@ -583,13 +575,20 @@ internal fun HomePage(
                                                 maxLines = 1,
                                             )
                                         },
+                                        bottomAction = remarkText?.let { remark ->
+                                            {
+                                                Text(
+                                                    text = remark,
+                                                    style = MiuixTheme.textStyles.footnote2,
+                                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(start = 42.dp),
+                                                )
+                                            }
+                                        },
                                         onClick = { onEditDetail(item.id) },
                                     )
-                                    if (index < recentDetails.lastIndex) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(start = 62.dp, end = 16.dp),
-                                        )
-                                    }
                                 }
                             }
                         }
@@ -627,7 +626,6 @@ internal fun HomePage(
                     showTemplatePicker = true
                 },
             )
-            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             BasicComponent(
                 title = tr("home.fab_long_press.voice"),
                 summary = tr("home.fab_long_press.voice_summary"),
@@ -664,7 +662,6 @@ internal fun HomePage(
                     },
                     onClick = toggle,
                 )
-                if (idx < HomeQuickEntryIds.all.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             }
         }
     }

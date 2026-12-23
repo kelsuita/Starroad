@@ -59,7 +59,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -104,7 +103,6 @@ internal fun ThemeSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("settings.theme"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -140,7 +138,7 @@ internal fun ThemeSettingsPage(
                         onSelectMode = { mode -> onUpdateAppearance(appearance.copy(themeMode = mode)) },
                     )
 
-                    SmallTitle(tr("theme.section_appearance"))
+                    SmallTitle(tr("theme.section_appearance"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("theme.monet"),
@@ -158,7 +156,6 @@ internal fun ThemeSettingsPage(
                         ) {
                             Column {
                                 val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 AppDropdownPreference(
                                     title = tr("theme.key_color"),
                                     items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) +
@@ -175,7 +172,6 @@ internal fun ThemeSettingsPage(
                                     exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
                                 ) {
                                     Column {
-                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                         AppDropdownPreference(
                                             title = tr("theme.palette_style"),
                                             items = ThemePaletteStyle.entries.map { it.name },
@@ -198,7 +194,6 @@ internal fun ThemeSettingsPage(
                                                 true,
                                             )
                                         }
-                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                         AppDropdownPreference(
                                             title = tr("theme.color_spec"),
                                             items = specItems,
@@ -212,7 +207,6 @@ internal fun ThemeSettingsPage(
                                 }
                             }
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("theme.pure_black"),
                             modifier = Modifier.preferenceFlashTarget("theme.pure_black"),
@@ -220,7 +214,6 @@ internal fun ThemeSettingsPage(
                             checked = appearance.pureBlackBackground,
                             onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackBackground = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("theme.blur"),
                             modifier = Modifier.preferenceFlashTarget("theme.blur"),
@@ -229,7 +222,6 @@ internal fun ThemeSettingsPage(
                             checked = blurCapable && appearance.blurEnabled,
                             onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("theme.expense_income_color"),
                             modifier = Modifier.preferenceFlashTarget("theme.expense_income_color"),
@@ -241,7 +233,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("settings.interaction"))
+                    SmallTitle(tr("settings.interaction"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("settings.navigation"),
@@ -249,7 +241,6 @@ internal fun ThemeSettingsPage(
                             summary = tr("settings.navigation_summary"),
                             onClick = onOpenNavBar,
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("settings.predictive_back"),
                             modifier = Modifier.preferenceFlashTarget("settings.predictive_back"),
@@ -271,7 +262,6 @@ internal fun ThemeSettingsPage(
                             exit = fadeOut() + shrinkVertically(),
                         ) {
                             Column {
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 SwitchPreference(
                                     title = tr("settings.predictive_back_fix"),
                                     summary = tr("settings.predictive_back_fix_summary"),
@@ -280,7 +270,6 @@ internal fun ThemeSettingsPage(
                                 )
                             }
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("settings.swipe_back"),
                             modifier = Modifier.preferenceFlashTarget("settings.swipe_back"),
@@ -288,7 +277,6 @@ internal fun ThemeSettingsPage(
                             checked = appearance.swipeBackEnabled,
                             onCheckedChange = { onUpdateAppearance(appearance.copy(swipeBackEnabled = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("settings.pager_gesture"),
                             modifier = Modifier.preferenceFlashTarget("settings.pager_gesture"),
@@ -296,21 +284,19 @@ internal fun ThemeSettingsPage(
                             selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
                             onSelectedIndexChange = { onUpdateAppearance(appearance.copy(pagerInterceptionMode = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         PageScalePreference(
                             scale = appearance.uiScale,
                             onScaleChange = { onUpdateAppearance(appearance.copy(uiScale = it)) },
                         )
                     }
 
-                    SmallTitle(tr("theme.section_home_nav"))
+                    SmallTitle(tr("theme.section_home_nav"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("custom_home.title"),
                             modifier = Modifier.preferenceFlashTarget("custom_home.entry"),
                             onClick = onOpenCustomHome,
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("theme.nav_order"),
                             modifier = Modifier.preferenceFlashTarget("theme.nav_order"),
@@ -330,14 +316,13 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("theme.section_data_display"))
+                    SmallTitle(tr("theme.section_data_display"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("detail_style.title"),
                             modifier = Modifier.preferenceFlashTarget("detail_style.entry"),
                             onClick = onOpenDetailStyle,
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("theme.hide_system_details"),
                             modifier = Modifier.preferenceFlashTarget("theme.hide_system_details"),
@@ -346,7 +331,6 @@ internal fun ThemeSettingsPage(
                                 onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(hideSystemDetails = it)))
                             },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("theme.show_record_time"),
                             modifier = Modifier.preferenceFlashTarget("theme.show_record_time"),
@@ -355,7 +339,6 @@ internal fun ThemeSettingsPage(
                                 onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(showRecordTime = it)))
                             },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("theme.short_date"),
                             modifier = Modifier.preferenceFlashTarget("theme.short_date"),
@@ -366,7 +349,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("theme.section_features"))
+                    SmallTitle(tr("theme.section_features"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("features.title"),
@@ -410,7 +393,6 @@ internal fun NavigationBarSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("settings.navigation"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -497,7 +479,6 @@ internal fun NavigationBarSettingsPage(
                         )
                         AnimatedVisibility(visible = appearance.floatingNavBar) {
                             Column {
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 val styleItems = if (blurActive) {
                                     listOf(
                                         tr("theme.nav_style_miuix"),
@@ -579,7 +560,6 @@ internal fun CustomHomeSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("custom_home.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -608,7 +588,7 @@ internal fun CustomHomeSettingsPage(
                         bottom = 28.dp,
                     ),
                 ) {
-                    SmallTitle(tr("custom_home.section_cover"))
+                    SmallTitle(tr("custom_home.section_cover"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("book.manage.cover_pick"),
@@ -616,7 +596,6 @@ internal fun CustomHomeSettingsPage(
                             onClick = { coverPicker.launch("image/*") },
                         )
                         if (hasCover) {
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             ArrowPreference(
                                 title = tr("book.manage.cover_clear"),
                                 onClick = {
@@ -627,14 +606,12 @@ internal fun CustomHomeSettingsPage(
                                 },
                             )
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("custom_home.cover_text"),
                             items = listOf(tr("custom_home.cover_text_light"), tr("custom_home.cover_text_dark")),
                             selectedIndex = if (home.coverTextDark) 1 else 0,
                             onSelectedIndexChange = { idx -> updateHome { copy(coverTextDark = idx == 1) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("custom_home.cover_click_book"),
                             checked = home.coverClickToBook,
@@ -642,7 +619,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_metrics"))
+                    SmallTitle(tr("custom_home.section_metrics"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("custom_home.metric_1"),
@@ -651,14 +628,12 @@ internal fun CustomHomeSettingsPage(
                             selectedIndex = allMetrics.indexOfFirst { it.id == home.metric1Id }.coerceAtLeast(0),
                             onSelectedIndexChange = { idx -> updateHome { copy(metric1Id = allMetrics[idx].id) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("custom_home.metric_2"),
                             items = metricLabels,
                             selectedIndex = allMetrics.indexOfFirst { it.id == home.metric2Id }.coerceAtLeast(0),
                             onSelectedIndexChange = { idx -> updateHome { copy(metric2Id = allMetrics[idx].id) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("custom_home.metric_3"),
                             items = metricLabels,
@@ -667,7 +642,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_behavior"))
+                    SmallTitle(tr("custom_home.section_behavior"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("custom_home.recent_count"),
@@ -675,28 +650,24 @@ internal fun CustomHomeSettingsPage(
                             selectedIndex = countOptions.indexOf(home.recentCount).coerceAtLeast(0),
                             onSelectedIndexChange = { idx -> updateHome { copy(recentCount = countOptions[idx]) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         AppDropdownPreference(
                             title = tr("custom_home.pull_action"),
                             items = pullOptions,
                             selectedIndex = home.pullRefreshAction.coerceIn(0, pullOptions.lastIndex),
                             onSelectedIndexChange = { idx -> updateHome { copy(pullRefreshAction = idx) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("custom_home.show_quick_entry"),
                             modifier = Modifier.preferenceFlashTarget("custom_home.quick_entry"),
                             checked = home.showQuickEntry,
                             onCheckedChange = { updateHome { copy(showQuickEntry = it) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("custom_home.show_budget_card"),
                             modifier = Modifier.preferenceFlashTarget("custom_home.budget_card"),
                             checked = home.showBudgetCard,
                             onCheckedChange = { updateHome { copy(showBudgetCard = it) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("custom_home.hide_budget_more"),
                             checked = home.hideBudgetMore,
@@ -704,7 +675,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_module_order"))
+                    SmallTitle(tr("custom_home.section_module_order"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     val order = remember(home.moduleOrder) {
                         (home.moduleOrder + HomeModuleIds.defaultOrder).distinct()
                     }
@@ -783,7 +754,6 @@ internal fun DetailListStylePage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("detail_style.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -850,19 +820,13 @@ internal fun DetailListStylePage(
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SwitchPreference(title = tr("detail_style.check_state"), checked = style.showCheckState, onCheckedChange = { updateStyle { copy(showCheckState = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(title = tr("detail_style.account"), checked = style.showAccount, onCheckedChange = { updateStyle { copy(showAccount = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(title = tr("detail_style.remark"), checked = style.showRemark, onCheckedChange = { updateStyle { copy(showRemark = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(title = tr("detail_style.remark_single_line"), checked = style.remarkSingleLine, onCheckedChange = { updateStyle { copy(remarkSingleLine = it) } })
                             if (features.tag) {
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 SwitchPreference(title = tr("detail_style.tag"), checked = style.showTag, onCheckedChange = { updateStyle { copy(showTag = it) } })
                             }
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(title = tr("detail_style.thousand_sep"), checked = style.useThousandSeparator, onCheckedChange = { updateStyle { copy(useThousandSeparator = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("detail_style.big_category"),
                                 modifier = Modifier.preferenceFlashTarget("detail_style.big_category"),
@@ -870,14 +834,11 @@ internal fun DetailListStylePage(
                                 onCheckedChange = { updateStyle { copy(showBigCategory = it) } },
                             )
                             if (features.member) {
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 SwitchPreference(title = tr("detail_style.member"), checked = style.showMember, onCheckedChange = { updateStyle { copy(showMember = it) } })
                             }
                             if (features.shop) {
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 SwitchPreference(title = tr("detail_style.shop"), checked = style.showShop, onCheckedChange = { updateStyle { copy(showShop = it) } })
                             }
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(title = tr("detail_style.image"), checked = style.showImage, onCheckedChange = { updateStyle { copy(showImage = it) } })
                         }
                     }
@@ -909,7 +870,6 @@ internal fun FeatureSwitchesPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("features.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -945,40 +905,34 @@ internal fun FeatureSwitchesPage(
                             checked = features.tag,
                             onCheckedChange = { update { copy(tag = it) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("features.member"),
                             modifier = Modifier.preferenceFlashTarget("features.member"),
                             checked = features.member,
                             onCheckedChange = { update { copy(member = it) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("features.shop"),
                             modifier = Modifier.preferenceFlashTarget("features.shop"),
                             checked = features.shop,
                             onCheckedChange = { update { copy(shop = it) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("features.multi_book"),
                             checked = features.multiBook,
                             onCheckedChange = { update { copy(multiBook = it) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("features.multi_currency"),
                             modifier = Modifier.preferenceFlashTarget("features.multi_currency"),
                             checked = features.multiCurrency,
                             onCheckedChange = { update { copy(multiCurrency = it) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("features.expense_discount"),
                             checked = features.expenseDiscount,
                             onCheckedChange = { update { copy(expenseDiscount = it) } },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("features.income_big_category"),
                             checked = features.incomeBigCategory,
@@ -1010,7 +964,6 @@ internal fun DeveloperOptionsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("settings.developer_options"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,

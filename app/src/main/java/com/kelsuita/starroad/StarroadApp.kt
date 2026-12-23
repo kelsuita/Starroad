@@ -918,6 +918,8 @@ internal fun StarroadApp(
                                 scope.launch { detailRepository.switchCurrentBook(bookId) }
                             },
                             detailRepository = detailRepository,
+                            masterRepo = masterDataRepository,
+                            onOpenCategoryManage = { type -> backStack.add(StarroadRoute.CategoryManage(type)) },
                             onBack = { backStack.removeLastOrNull() },
                             onShowNotice = ::showNotice,
                         )
@@ -955,6 +957,8 @@ internal fun StarroadApp(
                             amountsHidden = appearance.amountsHidden,
                             onToggleAmountsHidden = onToggleAmountsHidden,
                             cycleRepository = cycleRepository,
+                            masterRepo = masterDataRepository,
+                            onOpenCategoryManage = { type -> backStack.add(StarroadRoute.CategoryManage(type)) },
                             onBack = { backStack.removeLastOrNull() },
                             onShowNotice = ::showNotice,
                         )
@@ -1098,6 +1102,8 @@ internal fun StarroadApp(
                             amountsHidden = appearance.amountsHidden,
                             onToggleAmountsHidden = onToggleAmountsHidden,
                             templateRepository = templateRepository,
+                            masterRepo = masterDataRepository,
+                            onOpenCategoryManage = { type -> backStack.add(StarroadRoute.CategoryManage(type)) },
                             onBack = { backStack.removeLastOrNull() },
                             onShowNotice = ::showNotice,
                         )
@@ -1235,6 +1241,7 @@ internal fun StarroadApp(
                         AccountEditPage(
                             existing = existing,
                             currencies = currenciesList,
+                            groups = accountGroups,
                             currentBookId = effectiveBookId,
                             masterRepo = masterDataRepository,
                             onBack = { backStack.removeLastOrNull() },

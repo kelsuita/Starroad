@@ -1,26 +1,37 @@
 package com.kelsuita.starroad.ui
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.TabRowDefaults
 import top.yukonga.miuix.kmp.basic.TabRowWithContour
 import top.yukonga.miuix.kmp.basic.Text
@@ -31,6 +42,7 @@ import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -94,6 +106,7 @@ internal fun AppBottomSheet(
 ) {
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     if (blurActive && modalBackdrop != null) {
         CompositionLocalProvider(LocalSheetGlass provides true) {
             GlassBottomSheet(
@@ -105,7 +118,14 @@ internal fun AppBottomSheet(
                 onDismissFinished = onDismissFinished,
                 startAction = startAction,
                 endAction = endAction,
-                content = content,
+                content = { inner ->
+                    content(
+                        PaddingValues(
+                            top = inner.calculateTopPadding(),
+                            bottom = inner.calculateBottomPadding() + navBottom,
+                        ),
+                    )
+                },
             )
         }
     } else {
@@ -118,7 +138,7 @@ internal fun AppBottomSheet(
                 startAction = startAction,
                 endAction = endAction,
             ) {
-                content(PaddingValues(0.dp))
+                content(PaddingValues(bottom = navBottom))
             }
         }
     }
@@ -145,7 +165,40 @@ internal fun SheetTextAction(
     }
 }
 
-/** Custom rounded capsule chip (Miuix has no Chip component). */
+/** Icon-only sheet header action matching [TopBarIconButton]'s glass/fallback split. */
+@Composable
+internal fun SheetIconAction(
+    icon: ImageVector,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = MiuixTheme.colorScheme.onSurface,
+) {
+    if (LocalSheetGlass.current) {
+        GlassIconButton(onClick = onClick, modifier = modifier) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(28.dp),
+                tint = tint,
+            )
+        }
+    } else {
+        IconButton(onClick = onClick, modifier = modifier) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+            )
+        }
+    }
+}
+
+/**
+ * Miuix-style option button (replaces the former COUI-like capsule chip).
+ * Uses Miuix's [Button] shape/colors/press feedback: 16.dp squircle radius, secondary or primary
+ * role depending on [selected].
+ */
 @Composable
 internal fun ActionCapsule(
     label: String,
@@ -155,47 +208,77 @@ internal fun ActionCapsule(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(999.dp)
-    val bg = if (selected) selectedContainerColor() else MiuixTheme.colorScheme.surfaceContainerHigh
-    val fg = if (selected) selectedContentColor() else MiuixTheme.colorScheme.onSurface
-    val border = if (selected) BorderStroke(1.dp, selectedContentColor().copy(alpha = 0.35f)) else null
-    Surface(
-        modifier = modifier
-            .clip(shape)
-            .clickable(onClick = onClick),
-        shape = shape,
-        color = bg,
-        border = border,
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        cornerRadius = 16.dp,
+        minWidth = 0.dp,
+        minHeight = 36.dp,
+        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        colors = if (selected) ButtonDefaults.buttonColorsPrimary() else ButtonDefaults.buttonColors(),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                    tint = fg,
-                )
-            }
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.body2.copy(
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                ),
-                color = fg,
-                maxLines = 1,
+        val fg = LocalContentColor.current
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = fg,
             )
-            if (trailingIcon != null) {
-                Icon(
-                    imageVector = trailingIcon,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = fg,
-                )
-            }
+            Spacer(Modifier.width(6.dp))
         }
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = fg,
+            maxLines = 1,
+        )
+        if (trailingIcon != null) {
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = trailingIcon,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = fg,
+            )
+        }
+    }
+}
+
+/** Miuix chevron used by expandable cards, rotating 90 degrees when expanded. */
+@Composable
+internal fun MiuixExpandArrow(
+    expanded: Boolean,
+    modifier: Modifier = Modifier,
+    color: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+) {
+    val rotation by animateFloatAsState(
+        targetValue = if (expanded) 90f else 0f,
+        label = "miuixExpandArrow",
+    )
+    Icon(
+        imageVector = iconChevronForward,
+        contentDescription = null,
+        modifier = modifier
+            .size(18.dp)
+            .graphicsLayer { rotationZ = rotation },
+        tint = color,
+    )
+}
+
+/** Collapsible content for Miuix [top.yukonga.miuix.kmp.basic.Card] groups. */
+@Composable
+internal fun MiuixExpandableContent(
+    expanded: Boolean,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    AnimatedVisibility(
+        visible = expanded,
+        enter = expandVertically(),
+        exit = shrinkVertically(),
+    ) {
+        Column(content = content)
     }
 }

@@ -46,7 +46,6 @@ import java.time.ZoneId
 import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -250,9 +249,6 @@ internal fun CalendarPage(
                         amountsHidden = amountsHidden,
                         onClick = { onEditDetail(d.id) },
                     )
-                    if (idx < selectedDayList.lastIndex) {
-                        HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
-                    }
                 }
             }
         }
@@ -264,7 +260,6 @@ internal fun CalendarPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("detail.calendar.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,

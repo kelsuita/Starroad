@@ -37,7 +37,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
@@ -111,7 +110,6 @@ internal fun NotificationSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("settings.notifications"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -140,7 +138,7 @@ internal fun NotificationSettingsPage(
                         bottom = 28.dp,
                     ),
                 ) {
-                    SmallTitle(tr("notify.section_system"))
+                    SmallTitle(tr("notify.section_system"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("notify.system_entry"),
@@ -156,7 +154,7 @@ internal fun NotificationSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("notify.section_reminders"))
+                    SmallTitle(tr("notify.section_reminders"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ReminderRow(
                             title = tr("notify.daily_title"),
@@ -172,7 +170,6 @@ internal fun NotificationSettingsPage(
                                 editingHourTarget = "daily"
                             },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ReminderRow(
                             title = tr("notify.credit_setting_title"),
                             modifier = Modifier.preferenceFlashTarget("notify.credit"),
@@ -187,7 +184,6 @@ internal fun NotificationSettingsPage(
                                 editingHourTarget = "credit"
                             },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         ReminderRow(
                             title = tr("notify.borrow_setting_title"),
                             modifier = Modifier.preferenceFlashTarget("notify.borrow"),
@@ -202,7 +198,6 @@ internal fun NotificationSettingsPage(
                                 editingHourTarget = "borrow"
                             },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("notify.update_setting_title"),
                             modifier = Modifier.preferenceFlashTarget("notify.update"),

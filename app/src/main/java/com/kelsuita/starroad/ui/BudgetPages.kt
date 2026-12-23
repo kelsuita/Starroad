@@ -58,8 +58,6 @@ import com.kelsuita.starroad.domain.BudgetEngine
 import com.kelsuita.starroad.domain.BudgetFilterSpec
 import com.kelsuita.starroad.domain.BudgetProgress
 import com.kelsuita.starroad.domain.Money
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,7 +68,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -137,7 +134,6 @@ internal fun BudgetListPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("budget.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -251,20 +247,21 @@ internal fun BudgetListPage(
                                     title = groupTitle,
                                     onClick = { expandedGroups[groupKey] = !expanded },
                                     endActions = {
-                                        Text(
-                                            tr("budget.group_count", items.size),
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        ExpandableGroupArrow(
-                                            expanded = expanded,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                tr("budget.group_count", items.size),
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            MiuixExpandArrow(
+                                                expanded = expanded,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                        }
                                     },
                                 )
-                                ExpandableGroupContent(expanded = expanded) {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                MiuixExpandableContent(expanded = expanded) {
                                     items.forEachIndexed { idx, bp ->
                                         BudgetProgressRow(
                                             progress = bp,
@@ -273,9 +270,6 @@ internal fun BudgetListPage(
                                             onClick = { onDrillDownBudget(bp) },
                                             onEdit = { onEditBudget(bp.item.id) },
                                         )
-                                        if (idx < items.lastIndex) {
-                                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                        }
                                     }
                                 }
                             }
@@ -583,7 +577,6 @@ internal fun BudgetEditPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr(if (existing == null) "budget.create" else "budget.edit"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -665,7 +658,6 @@ internal fun BudgetEditPage(
                             onCheckedChange = { isRepeat = it },
                         )
                         if (isRepeat) {
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -678,7 +670,6 @@ internal fun BudgetEditPage(
                                     ActionCapsule(label = tr(key), selected = periodType == type, onClick = { periodType = type })
                                 }
                             }
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("budget.field_carry_over"),
                                 summary = tr("budget.field_carry_over_summary"),
@@ -686,26 +677,22 @@ internal fun BudgetEditPage(
                                 onCheckedChange = { isCarryOver = it },
                             )
                         } else {
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             BasicComponent(
                                 title = tr("budget.field_start_date"),
                                 endActions = { Text(dayFmt.format(Date(startDateMs)), color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
                                 onClick = { showStartPicker = true },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             BasicComponent(
                                 title = tr("budget.field_end_date"),
                                 endActions = { Text(dayFmt.format(Date(endDateMs)), color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
                                 onClick = { showEndPicker = true },
                             )
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("budget.field_default"),
                             checked = isDefault,
                             onCheckedChange = { isDefault = it },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("budget.field_show_home"),
                             checked = showHome,
@@ -713,7 +700,7 @@ internal fun BudgetEditPage(
                         )
                     }
 
-                    SmallTitle(tr("budget.section_filters"), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
+                    SmallTitle(tr("budget.section_filters"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         BasicComponent(
                             title = tr("chart.dim.small"),
@@ -722,7 +709,6 @@ internal fun BudgetEditPage(
                             },
                             onClick = { filterSheetKind = BudgetEngine.KIND_SMALL_CATEGORY },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("chart.dim.account"),
                             endActions = {
@@ -730,7 +716,6 @@ internal fun BudgetEditPage(
                             },
                             onClick = { filterSheetKind = BudgetEngine.KIND_ACCOUNT },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("chart.dim.tag"),
                             endActions = {
@@ -738,7 +723,6 @@ internal fun BudgetEditPage(
                             },
                             onClick = { filterSheetKind = BudgetEngine.KIND_TAG },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("chart.dim.shop"),
                             endActions = {
@@ -808,7 +792,6 @@ internal fun BudgetEditPage(
                     },
                     onClick = toggle,
                 )
-                if (idx < sheetOptions.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             }
         }
     }

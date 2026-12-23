@@ -38,7 +38,6 @@ import kotlin.math.abs
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -75,7 +74,6 @@ internal fun RecycleBinPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("more.recycle"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -173,7 +171,6 @@ internal fun RecycleBinPage(
                                             },
                                             onDelete = { pendingDelete = 0 to d.id },
                                         )
-                                        if (idx < deletedDetails.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                     }
                                     1 -> deletedAccounts.forEachIndexed { idx, a ->
                                         RecycleRow(
@@ -187,7 +184,6 @@ internal fun RecycleBinPage(
                                             },
                                             onDelete = { pendingDelete = 1 to a.id },
                                         )
-                                        if (idx < deletedAccounts.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                     }
                                     else -> deletedBooks.forEachIndexed { idx, b ->
                                         RecycleRow(
@@ -201,7 +197,6 @@ internal fun RecycleBinPage(
                                             },
                                             onDelete = { pendingDelete = 2 to b.id },
                                         )
-                                        if (idx < deletedBooks.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                     }
                                 }
                             }

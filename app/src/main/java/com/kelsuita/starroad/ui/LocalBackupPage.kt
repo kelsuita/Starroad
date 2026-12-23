@@ -50,7 +50,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -195,7 +194,6 @@ internal fun LocalBackupPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("backup.local_title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -239,7 +237,6 @@ internal fun LocalBackupPage(
                                 summary = folderLabel.ifBlank { tr("backup.local_folder_hint") },
                                 onClick = { folderPicker.launch(LocalBackupService.defaultFolderUri()) },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             ArrowPreference(
                                 title = tr("backup.device_name"),
                                 summary = LocalBackupPolicy.sanitizeDeviceName(deviceName),
@@ -264,7 +261,7 @@ internal fun LocalBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("backup.section_auto")) }
+                    item { SmallTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SwitchPreference(
@@ -280,7 +277,6 @@ internal fun LocalBackupPage(
                                     prefs.setLocalBackupEnabled(it)
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             AppDropdownPreference(
                                 title = tr("backup.interval"),
                                 items = intervalLabels,
@@ -290,7 +286,6 @@ internal fun LocalBackupPage(
                                     prefs.setLocalBackupIntervalHours(intervalHours)
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             AppDropdownPreference(
                                 title = tr("backup.keep"),
                                 items = keepLabels,
@@ -300,7 +295,6 @@ internal fun LocalBackupPage(
                                     prefs.setLocalBackupKeep(keepCount)
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("backup.wifi_only"),
                                 checked = wifiOnly,
@@ -312,7 +306,7 @@ internal fun LocalBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("backup.local_files_section")) }
+                    item { SmallTitle(tr("backup.local_files_section"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             if (files.isEmpty()) {
@@ -332,7 +326,6 @@ internal fun LocalBackupPage(
                                             }
                                         },
                                     )
-                                    if (idx < files.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 }
                             }
                         }

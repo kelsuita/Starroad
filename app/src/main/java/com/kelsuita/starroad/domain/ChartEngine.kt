@@ -297,6 +297,50 @@ object ChartEngine {
         }
     }
 
+    /**
+     * Monthly trend used by Xiaoxing's report cards: 12 months for a year period, otherwise the
+     * rolling 6-month window ending at [anchorDate]'s month.
+     */
+    fun computeMonthlyTrend(
+        details: List<DetailEntity>,
+        anchorDate: LocalDate,
+        mode: ChartPeriodMode,
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): List<ChartTrendPoint> {
+        val months = if (mode == ChartPeriodMode.YEAR) {
+            (1..12).map { YearMonth.of(anchorDate.year, it) }
+        } else {
+            val base = YearMonth.from(anchorDate)
+            (-5..0).map { base.plusMonths(it.toLong()) }
+        }
+        val eligible = details.filter { isEligible(it) }
+        val ranges = months.map { ym ->
+            val start = DatePeriods.startOfDayMs(ym.atDay(1), zoneId)
+            val end = DatePeriods.startOfDayMs(ym.plusMonths(1).atDay(1), zoneId)
+            PeriodRange(start, end)
+        }
+        val expenseSums = LongArray(months.size)
+        val incomeSums = LongArray(months.size)
+        for (d in eligible) {
+            val net = netAmountCents(d)
+            if (net <= 0L) continue
+            for (i in ranges.indices) {
+                if (ranges[i].contains(d.timeMs)) {
+                    if (d.detailType == 0) expenseSums[i] += net else incomeSums[i] += net
+                    break
+                }
+            }
+        }
+        return months.mapIndexed { idx, ym ->
+            ChartTrendPoint(
+                label = "${ym.monthValue}月",
+                range = ranges[idx],
+                expenseCents = expenseSums[idx],
+                incomeCents = incomeSums[idx],
+            )
+        }
+    }
+
     fun computeSummary(
         details: List<DetailEntity>,
         mode: ChartPeriodMode,

@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -21,7 +22,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.BuildConfig
 import com.kelsuita.starroad.StarroadRoute
@@ -31,7 +34,6 @@ import com.kelsuita.starroad.domain.SettingsSearchEngine
 import com.kelsuita.starroad.domain.SettingsSearchEntry
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -162,11 +164,20 @@ internal fun SettingsSearchOverlay(
     onSelect: (SettingsSearchEntry<StarroadRoute>) -> Unit,
 ) {
     val resultListState = rememberLazyListState()
-    val searchScrollBehavior = MiuixScrollBehavior()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    BackHandler(enabled = expanded) {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        onDismiss()
+    }
     val scrollOffsetProvider = remember(resultListState) {
         {
-            if (resultListState.firstVisibleItemIndex > 0) 1000f
-            else resultListState.firstVisibleItemScrollOffset.toFloat()
+            when {
+                resultListState.layoutInfo.totalItemsCount == 0 -> 0f
+                resultListState.firstVisibleItemIndex > 0 -> Float.MAX_VALUE
+                else -> resultListState.firstVisibleItemScrollOffset.toFloat()
+            }
         }
     }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -200,10 +211,7 @@ internal fun SettingsSearchOverlay(
                 state = resultListState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .scrollEndHaptic()
-                    .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(searchScrollBehavior))
-                    .nestedScroll(searchScrollBehavior.nestedScrollConnection)
-                    .navigationBarsPadding(),
+                    .scrollEndHaptic(),
                 contentPadding = PaddingValues(
                     start = sideStart,
                     end = sideEnd,
@@ -216,7 +224,7 @@ internal fun SettingsSearchOverlay(
                     item(key = "quick_title") {
                         SmallTitle(
                             text = tr("settings.search_quick_title"),
-                            insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                         )
                     }
                     item(key = "quick_card") {
@@ -231,9 +239,6 @@ internal fun SettingsSearchOverlay(
                                     summary = entry.subtitle,
                                     onClick = { onSelect(entry) },
                                 )
-                                if (idx < quickEntries.lastIndex) {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                }
                             }
                         }
                     }
@@ -270,9 +275,6 @@ internal fun SettingsSearchOverlay(
                                     summary = entry.subtitle,
                                     onClick = { onSelect(entry) },
                                 )
-                                if (idx < matches.lastIndex) {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                }
                             }
                         }
                     }

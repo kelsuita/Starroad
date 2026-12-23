@@ -51,11 +51,8 @@ import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.NetAssetsSummary
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -120,7 +117,6 @@ internal fun AccountsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("accounts.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -277,7 +273,7 @@ private fun AccountExpandableGroupCard(
         tr("accounts.group.collapsed_count", group.title, group.accounts.size)
     }
     val stateLabel = tr(if (expanded) "accounts.expanded_state" else "accounts.collapsed_state")
-    // One single Miuix Card(insideMargin = 0) holds header + COUI ExpandableGroupContent
+    // One single Miuix Card(insideMargin = 0) holds header + MiuixExpandableContent
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
@@ -301,22 +297,23 @@ private fun AccountExpandableGroupCard(
             title = headerTitle,
             onClick = onToggle,
             endActions = {
-                Text(
-                    text = Money.format(group.totalCents, hidden = amountsHidden),
-                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.width(6.dp))
-                // Explicitly pass Miuix arrow color; never invoke ExpandableGroupDefaults.arrowColor()
-                ExpandableGroupArrow(
-                    expanded = expanded,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = Money.format(group.totalCents, hidden = amountsHidden),
+                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    // Miuix chevron arrow in onSurfaceVariantSummary
+                    MiuixExpandArrow(
+                        expanded = expanded,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
             },
         )
-        ExpandableGroupContent(expanded = expanded) {
-            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+        MiuixExpandableContent(expanded = expanded) {
             group.accounts.forEachIndexed { index, account ->
                 val cur = currencies[account.currencyId]
                 val code = cur?.code ?: "CNY"
@@ -351,9 +348,6 @@ private fun AccountExpandableGroupCard(
                     },
                     onClick = { onAccountClick(account.id) },
                 )
-                if (index < group.accounts.lastIndex) {
-                    HorizontalDivider(modifier = Modifier.padding(start = 62.dp, end = 16.dp))
-                }
             }
         }
     }
@@ -535,14 +529,14 @@ private fun buildAccountGroups(
 
     val byType = visible.groupBy { it.type }
     val sortedTypes = byType.keys.sortedBy { type ->
-        groupMap[type.toLong()]?.sortOrder ?: (type.toLong() + 1000L)
+        groupMap[accountGroupKeyForType(type)]?.sortOrder ?: (type.toLong() + 1000L)
     }
 
     val result = mutableListOf<AccountDisplayGroup>()
     for (type in sortedTypes) {
         val list = byType[type].orEmpty()
         if (list.isEmpty()) continue
-        val meta = groupMap[type.toLong()]
+        val meta = groupMap[accountGroupKeyForType(type)]
         result += AccountDisplayGroup(
             key = type.toLong(),
             title = meta?.name?.takeIf { it.isNotBlank() } ?: groupNameForType(type),

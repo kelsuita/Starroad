@@ -45,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -206,7 +205,6 @@ internal fun WebDavBackupPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("backup.cloud_title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -243,7 +241,7 @@ internal fun WebDavBackupPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item { SmallTitle(tr("webdav.section_config")) }
+                    item { SmallTitle(tr("webdav.section_config"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                             androidx.compose.foundation.layout.Column(
@@ -310,7 +308,7 @@ internal fun WebDavBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("backup.section_auto")) }
+                    item { SmallTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SwitchPreference(
@@ -327,7 +325,6 @@ internal fun WebDavBackupPage(
                                     WebDavBackupScheduler.ensure(context, prefs)
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             AppDropdownPreference(
                                 title = tr("backup.interval"),
                                 items = intervalLabels,
@@ -338,7 +335,6 @@ internal fun WebDavBackupPage(
                                     WebDavBackupScheduler.ensure(context, prefs)
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             AppDropdownPreference(
                                 title = tr("backup.keep"),
                                 items = keepLabels,
@@ -348,7 +344,6 @@ internal fun WebDavBackupPage(
                                     prefs.setWebDavBackupKeep(keepCount)
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("backup.wifi_only"),
                                 checked = wifiOnly,
@@ -357,7 +352,6 @@ internal fun WebDavBackupPage(
                                     prefs.setWebDavBackupWifiOnly(it)
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("quicksync.title"),
                                 summary = tr("quicksync.summary"),
@@ -374,7 +368,7 @@ internal fun WebDavBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("webdav.remote_files")) }
+                    item { SmallTitle(tr("webdav.remote_files"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             if (remoteList.isEmpty()) {
@@ -394,7 +388,6 @@ internal fun WebDavBackupPage(
                                             }
                                         },
                                     )
-                                    if (idx < remoteList.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 }
                             }
                         }

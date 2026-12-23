@@ -42,15 +42,12 @@ import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DatePeriods
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -106,7 +103,6 @@ internal fun AccountDetailPage(
             topBar = {
                 StarroadTopAppBar(
                     title = tr("account.detail.title"),
-                    expandable = false,
                     glass = blurActive,
                     pageBackground = pageBackground,
                     backdrop = pageBackdrop,
@@ -140,7 +136,6 @@ internal fun AccountDetailPage(
         topBar = {
             StarroadTopAppBar(
                 title = account.name,
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -297,14 +292,13 @@ internal fun AccountDetailPage(
                                     ),
                                     onClick = { expandedGroups[group.key] = !expanded },
                                     endActions = {
-                                        ExpandableGroupArrow(
+                                        MiuixExpandArrow(
                                             expanded = expanded,
                                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         )
                                     },
                                 )
-                                ExpandableGroupContent(expanded = expanded) {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                MiuixExpandableContent(expanded = expanded) {
                                     group.items.forEachIndexed { i, d ->
                                         DetailListRow(
                                             detail = d,
@@ -313,9 +307,6 @@ internal fun AccountDetailPage(
                                             amountsHidden = amountsHidden,
                                             onClick = { onEditDetail(d.id) },
                                         )
-                                        if (i < group.items.lastIndex) {
-                                            HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
-                                        }
                                     }
                                 }
                             }

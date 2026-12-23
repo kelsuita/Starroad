@@ -70,7 +70,6 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RadioButton
@@ -160,7 +159,6 @@ internal fun AppLockSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("settings.security"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -189,7 +187,7 @@ internal fun AppLockSettingsPage(
                         bottom = 28.dp,
                     ),
                 ) {
-                    SmallTitle(tr("app_lock.section_security"))
+                    SmallTitle(tr("app_lock.section_security"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("app_lock.title"),
@@ -212,20 +210,17 @@ internal fun AppLockSettingsPage(
                             exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                         ) {
                             Column {
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 ArrowPreference(
                                     title = tr("app_lock.lock_now"),
                                     summary = tr("app_lock.lock_now_summary"),
                                     onClick = onLockNow,
                                 )
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 SwitchPreference(
                                     title = tr("app_lock.screen_off"),
                                     summary = tr("app_lock.screen_off_summary"),
                                     checked = settings.lockOnScreenOff,
                                     onCheckedChange = { onUpdateSettings(settings.copy(lockOnScreenOff = it)) },
                                 )
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 SwitchPreference(
                                     title = tr("app_lock.persist"),
                                     summary = tr("app_lock.persist_summary"),
@@ -238,7 +233,6 @@ internal fun AppLockSettingsPage(
                                     exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                                 ) {
                                     Column {
-                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                         SwitchPreference(
                                             title = tr("app_lock.lock_after_reboot"),
                                             summary = tr("app_lock.lock_after_reboot_summary"),
@@ -252,7 +246,7 @@ internal fun AppLockSettingsPage(
                     }
 
                     if (settings.enabled) {
-                        SmallTitle(tr("app_lock.section_auto"))
+                        SmallTitle(tr("app_lock.section_auto"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             ArrowPreference(
                                 title = autoLockLabel(settings.autoLockSeconds),
@@ -262,7 +256,7 @@ internal fun AppLockSettingsPage(
                             )
                         }
 
-                        SmallTitle(tr("app_lock.section_biometric"))
+                        SmallTitle(tr("app_lock.section_biometric"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SwitchPreference(
                                 title = tr("app_lock.biometric"),
@@ -282,20 +276,17 @@ internal fun AppLockSettingsPage(
                                 exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                             ) {
                                 Column {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                     SwitchPreference(
                                         title = tr("app_lock.biometric_confirm"),
                                         summary = tr("app_lock.biometric_confirm_summary"),
                                         checked = settings.biometricRequireConfirmation,
                                         onCheckedChange = { onUpdateSettings(settings.copy(biometricRequireConfirmation = it)) },
                                     )
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                     ArrowPreference(
                                         title = tr("app_lock.auto_biometric"),
                                         summary = tr(if (settings.autoUnlockBiometric) "app_lock.auto_biometric_on" else "app_lock.auto_biometric_off"),
                                         onClick = { showAutoBioSheet = true },
                                     )
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                     ArrowPreference(
                                         title = tr("app_lock.biometric_timeout"),
                                         summary = biometricTimeoutLabel(settings.biometricTimeoutSeconds),
@@ -305,7 +296,7 @@ internal fun AppLockSettingsPage(
                             }
                         }
 
-                        SmallTitle(tr("app_lock.section_password"))
+                        SmallTitle(tr("app_lock.section_password"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             ArrowPreference(
                                 title = tr("app_lock.change_password"),
@@ -315,7 +306,6 @@ internal fun AppLockSettingsPage(
                                     showCreateOrChangeDialog = true
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             ArrowPreference(
                                 title = tr("app_lock.backup_before_forgot"),
                                 summary = tr("app_lock.backup_before_forgot_summary"),
@@ -325,7 +315,7 @@ internal fun AppLockSettingsPage(
                     }
 
                     // Privacy section is ALWAYS visible regardless of whether AppLock is enabled.
-                    SmallTitle(tr("app_lock.section_privacy"))
+                    SmallTitle(tr("app_lock.section_privacy"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("app_lock.allow_screenshots"),
@@ -439,7 +429,6 @@ private fun <T> RadioSheet(
                     Text(label, style = MiuixTheme.textStyles.body1, color = MiuixTheme.colorScheme.onSurface)
                     RadioButton(selected = value == selected, onClick = { onSelect(value) })
                 }
-                if (idx < items.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 20.dp))
             }
         }
     }

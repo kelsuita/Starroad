@@ -63,7 +63,6 @@ internal fun BookDataSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("book_data.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,

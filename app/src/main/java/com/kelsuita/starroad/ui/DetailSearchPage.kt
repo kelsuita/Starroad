@@ -1,8 +1,14 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
@@ -32,7 +40,6 @@ import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InputField
@@ -67,6 +74,23 @@ internal fun DetailSearchPage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var isResumed by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> isResumed = true
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isResumed = false
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     var query by remember { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(listOf<String>()) }
@@ -82,6 +106,12 @@ internal fun DetailSearchPage(
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
+
+    BackHandler(enabled = isResumed && !showFilterSheet) {
+        focusManager.clearFocus()
+        keyboard?.hide()
+        onBack()
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -118,75 +148,76 @@ internal fun DetailSearchPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    state = scrollController.listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scrollEndHaptic()
-                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
-                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    item(key = "search_bar") {
-                        SearchBar(
-                            inputField = {
-                                InputField(
-                                    query = query,
-                                    onQueryChange = { query = it },
-                                    onSearch = {
-                                        val q = query.trim()
-                                        if (q.isNotEmpty()) {
-                                            searchHistory = (listOf(q) + searchHistory.filterNot { it == q }).take(10)
-                                        }
-                                    },
-                                    expanded = false,
-                                    onExpandedChange = {},
-                                    label = tr("detail.search.placeholder"),
-                                )
-                            },
-                            expanded = false,
-                            onExpandedChange = {},
-                        ) {}
-                    }
+                Column(modifier = Modifier.fillMaxSize()) {
+                    SearchBar(
+                        inputField = {
+                            InputField(
+                                query = query,
+                                onQueryChange = { query = it },
+                                onSearch = {
+                                    val q = query.trim()
+                                    if (q.isNotEmpty()) {
+                                        searchHistory = (listOf(q) + searchHistory.filterNot { it == q }).take(10)
+                                    }
+                                },
+                                expanded = false,
+                                onExpandedChange = {},
+                                label = tr("detail.search.placeholder"),
+                            )
+                        },
+                        expanded = false,
+                        onExpandedChange = {},
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                    ) {}
 
-                    if (query.isBlank() && searchHistory.isNotEmpty()) {
-                        item(key = "history") {
-                            SmallTitle(tr("detail.search.history"), insideMargin = PaddingValues(bottom = 6.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                searchHistory.forEach { term ->
-                                    ActionCapsule(label = term, onClick = { query = term })
+                    LazyColumn(
+                        state = scrollController.listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .scrollEndHaptic()
+                            .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                            .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (query.isBlank() && searchHistory.isNotEmpty()) {
+                            item(key = "history") {
+                                SmallTitle(tr("detail.search.history"), insideMargin = PaddingValues(bottom = 6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    searchHistory.forEach { term ->
+                                        ActionCapsule(label = term, onClick = { query = term })
+                                    }
                                 }
                             }
                         }
-                    }
 
-                    if ((query.isNotBlank() || criteria.activeFilterCount > 0) && results.isEmpty()) {
-                        item(key = "empty") {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
-                                Text(
-                                    text = tr("detail.search.empty"),
-                                    style = MiuixTheme.textStyles.body2,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                        }
-                    } else if (results.isNotEmpty()) {
-                        item(key = "results_card") {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                results.forEachIndexed { idx, d ->
-                                    DetailListRow(
-                                        detail = d,
-                                        accountName = accountNames[d.accountId],
-                                        currencyCode = currencies[d.currencyId]?.code ?: baseCode,
-                                        amountsHidden = amountsHidden,
-                                        onClick = { onEditDetail(d.id) },
+                        if ((query.isNotBlank() || criteria.activeFilterCount > 0) && results.isEmpty()) {
+                            item(key = "empty") {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
+                                    Text(
+                                        text = tr("detail.search.empty"),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
-                                    if (idx < results.lastIndex) {
-                                        HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
+                                }
+                            }
+                        } else if (results.isNotEmpty()) {
+                            item(key = "results_card") {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    results.forEachIndexed { idx, d ->
+                                        DetailListRow(
+                                            detail = d,
+                                            accountName = accountNames[d.accountId],
+                                            currencyCode = currencies[d.currencyId]?.code ?: baseCode,
+                                            amountsHidden = amountsHidden,
+                                            onClick = { onEditDetail(d.id) },
+                                        )
                                     }
                                 }
                             }

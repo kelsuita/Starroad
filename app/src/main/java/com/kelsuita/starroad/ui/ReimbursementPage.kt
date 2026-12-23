@@ -43,8 +43,6 @@ import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.ReimbursementEngine
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,7 +52,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -136,7 +133,6 @@ internal fun ReimbursementPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("reimburse.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -295,20 +291,21 @@ internal fun ReimbursementPage(
                                     title = month,
                                     onClick = { expandedGroups[month] = !isExpanded },
                                     endActions = {
-                                        Text(
-                                            Money.format(groupTotal, baseCode, hidden = amountsHidden),
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        ExpandableGroupArrow(
-                                            expanded = isExpanded,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                Money.format(groupTotal, baseCode, hidden = amountsHidden),
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            MiuixExpandArrow(
+                                                expanded = isExpanded,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                        }
                                     },
                                 )
-                                ExpandableGroupContent(expanded = isExpanded) {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                MiuixExpandableContent(expanded = isExpanded) {
                                     items.forEachIndexed { idx, item ->
                                         val remain = ReimbursementEngine.remainingCents(item)
                                         val checked = item.id in selectedIds
@@ -363,9 +360,6 @@ internal fun ReimbursementPage(
                                                 }
                                             },
                                         )
-                                        if (idx < items.lastIndex) {
-                                            HorizontalDivider(Modifier.padding(start = 60.dp, end = 16.dp))
-                                        }
                                     }
                                 }
                             }
@@ -481,7 +475,6 @@ private fun ReimbursementConfirmSheet(
                     },
                     onClick = { showAccountPicker = true },
                 )
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 BasicComponent(
                     title = tr("reimburse.confirm_date"),
                     endActions = {
@@ -490,7 +483,6 @@ private fun ReimbursementConfirmSheet(
                     onClick = { showDatePicker = true },
                 )
                 if (canPartial) {
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                     SwitchPreference(
                         title = tr("reimburse.partial_mode"),
                         summary = tr("reimburse.partial_summary", Money.format(totalRemainingCents - parsedActual, baseCode)),

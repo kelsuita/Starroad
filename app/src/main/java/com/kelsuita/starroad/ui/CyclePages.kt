@@ -48,11 +48,10 @@ import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.repo.CycleRepository
+import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.Money
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -62,7 +61,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -130,7 +128,6 @@ internal fun CycleListPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("cycle.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -212,7 +209,7 @@ internal fun CycleListPage(
                             item(key = "cycle_active_title") {
                                 SmallTitle(
                                     text = tr("cycle.section_active", activePlans.size),
-                                    insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                                    insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                                 )
                             }
                             items(activePlans, key = { "active_${it.id}" }) { plan ->
@@ -238,14 +235,13 @@ internal fun CycleListPage(
                                         title = tr("cycle.section_finished", finishedPlans.size),
                                         onClick = { finishedExpanded = !finishedExpanded },
                                         endActions = {
-                                            ExpandableGroupArrow(
+                                            MiuixExpandArrow(
                                                 expanded = finishedExpanded,
                                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                             )
                                         },
                                     )
-                                    ExpandableGroupContent(expanded = finishedExpanded) {
-                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                    MiuixExpandableContent(expanded = finishedExpanded) {
                                         finishedPlans.forEachIndexed { idx, plan ->
                                             val code = currencies[plan.currencyId]?.code ?: "CNY"
                                             BasicComponent(
@@ -274,9 +270,6 @@ internal fun CycleListPage(
                                                 },
                                                 onClick = { actionTarget = plan },
                                             )
-                                            if (idx < finishedPlans.lastIndex) {
-                                                HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
-                                            }
                                         }
                                     }
                                 }
@@ -331,7 +324,6 @@ internal fun CycleListPage(
                         onCreatePlan(type)
                     },
                 )
-                if (idx < 3) HorizontalDivider(Modifier.padding(start = 64.dp, end = 16.dp))
             }
         }
     }
@@ -363,7 +355,6 @@ internal fun CycleListPage(
                         },
                     )
                     if (currentAction.isPaused == 0) {
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("cycle.action.run_now"),
                             summary = tr("cycle.action.run_now_summary"),
@@ -377,7 +368,6 @@ internal fun CycleListPage(
                         )
                     }
                     if (isInst) {
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("cycle.action.early_repay"),
                             summary = tr("cycle.action.early_repay_summary"),
@@ -387,7 +377,6 @@ internal fun CycleListPage(
                             },
                         )
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 }
                 BasicComponent(
                     title = tr("common.edit"),
@@ -396,7 +385,6 @@ internal fun CycleListPage(
                         onEditPlan(currentAction.id, currentAction.cycleType)
                     },
                 )
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 BasicComponent(
                     title = tr("common.delete"),
                     onClick = {
@@ -524,6 +512,8 @@ internal fun CycleEditPage(
     amountsHidden: Boolean,
     onToggleAmountsHidden: () -> Unit,
     cycleRepository: CycleRepository,
+    masterRepo: MasterDataRepository? = null,
+    onOpenCategoryManage: ((Int) -> Unit)? = null,
     onBack: () -> Unit,
     onShowNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -701,7 +691,6 @@ internal fun CycleEditPage(
         topBar = {
             StarroadTopAppBar(
                 title = if (existing == null) cycleTypeLabel(cycleType) else tr("cycle.edit_title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -782,7 +771,6 @@ internal fun CycleEditPage(
                                 },
                                 onClick = { showCategoryPicker = true },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         }
                         BasicComponent(
                             title = if (cycleType == CycleEngine.CYCLE_NORMAL && detailType in 2..3) {
@@ -802,7 +790,6 @@ internal fun CycleEditPage(
                             },
                         )
                         if (cycleType == CycleEngine.CYCLE_NORMAL && detailType in 2..3) {
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             BasicComponent(
                                 title = tr("detail.create.account_to"),
                                 endActions = {
@@ -817,7 +804,6 @@ internal fun CycleEditPage(
                                 },
                             )
                         }
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("picker.currency.title"),
                             endActions = {
@@ -829,7 +815,7 @@ internal fun CycleEditPage(
 
                     SmallTitle(
                         text = tr("cycle.section_schedule"),
-                        insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                        insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                     )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -846,7 +832,6 @@ internal fun CycleEditPage(
                             },
                             onClick = { showFreqSheet = true },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("cycle.field.start_date"),
                             endActions = {
@@ -922,7 +907,7 @@ internal fun CycleEditPage(
                     } else {
                         SmallTitle(
                             text = tr("cycle.section_installment"),
-                            insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                            insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                         )
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -991,7 +976,6 @@ internal fun CycleEditPage(
                                 checked = feeInCreditLimit,
                                 onCheckedChange = { feeInCreditLimit = it },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(
                                 title = tr("cycle.switch.include_remaining"),
                                 summary = tr("cycle.switch.include_remaining_summary"),
@@ -1092,7 +1076,6 @@ internal fun CycleEditPage(
                         showFreqSheet = false
                     },
                 )
-                if (idx < 6) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             }
         }
     }
@@ -1102,10 +1085,15 @@ internal fun CycleEditPage(
         bigCategories = typedBigs,
         smallCategories = typedSmalls,
         selectedSmallId = selectedSmallId,
+        detailType = detailType,
+        bookId = currentBook?.id ?: 1L,
+        masterRepo = masterRepo,
         onSelect = { big, small ->
             selectedBigId = big.id
             selectedSmallId = small.id
         },
+        onManageCategories = onOpenCategoryManage?.let { open -> { open(detailType) } },
+        onShowNotice = onShowNotice,
         onDismiss = { showCategoryPicker = false },
     )
     AccountPickerSheet(

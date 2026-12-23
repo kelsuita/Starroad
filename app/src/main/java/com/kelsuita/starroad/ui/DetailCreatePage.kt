@@ -55,6 +55,7 @@ import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
+import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.data.tr
@@ -73,7 +74,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -120,6 +120,8 @@ internal fun DetailCreatePage(
     onToggleAmountsHidden: () -> Unit,
     onSwitchBook: (Long) -> Unit,
     detailRepository: DetailRepository,
+    masterRepo: MasterDataRepository? = null,
+    onOpenCategoryManage: ((Int) -> Unit)? = null,
     onBack: () -> Unit,
     onShowNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -220,7 +222,15 @@ internal fun DetailCreatePage(
                     loadedSystemDetail = d
                 } else {
                     detailType = d.detailType.coerceIn(0, 3)
-                    calcState = CalculatorEngine.fromCents(if (d.currencyAmountCents > 0L) d.currencyAmountCents else d.amountCents)
+                    val multiSiblings = detailRepository.loadMultiAccountSiblings(d)
+                    if (multiSiblings.size >= 2) {
+                        val allocations = multiSiblings.map { AccountAllocation(it.accountId, it.currencyAmountCents) }
+                        multiAccounts = allocations
+                        calcState = CalculatorEngine.fromCents(allocations.sumOf { it.amountCents })
+                    } else {
+                        multiAccounts = emptyList()
+                        calcState = CalculatorEngine.fromCents(if (d.currencyAmountCents > 0L) d.currencyAmountCents else d.amountCents)
+                    }
                     selectedBigId = d.bigTypeId
                     selectedSmallId = d.smallTypeId
                     selectedAccountId = d.accountId
@@ -308,7 +318,7 @@ internal fun DetailCreatePage(
             smallTypeDetailType = selectedSmall?.detailType,
             accountId = selectedAccountId,
             account2Id = selectedAccount2Id,
-            multiAccounts = if (editDetailId == null && (detailType == 0 || detailType == 1)) multiAccounts else emptyList(),
+            multiAccounts = if (detailType == 0 || detailType == 1) multiAccounts else emptyList(),
             tagId = selectedTagId,
             shopId = selectedShopId,
             memberId = selectedMemberId,
@@ -408,13 +418,11 @@ internal fun DetailCreatePage(
                                     )
                                 },
                             )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             BasicComponent(
                                 title = tr("detail.create.chip_date"),
                                 endActions = { Text(dateFmt.format(Date(sys.timeMs)), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) },
                             )
                             accounts.firstOrNull { it.id == sys.accountId }?.let { acc ->
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 BasicComponent(
                                     title = tr("detail.create.account"),
                                     endActions = { Text(acc.name, color = MiuixTheme.colorScheme.onSurfaceVariantSummary) },
@@ -663,7 +671,6 @@ internal fun DetailCreatePage(
                             },
                         )
                         if (detailType in 2..3) {
-                            HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
                             BasicComponent(
                                 title = tr("detail.create.account_to"),
                                 startAction = {
@@ -858,10 +865,15 @@ internal fun DetailCreatePage(
         bigCategories = typedBigs,
         smallCategories = typedSmalls,
         selectedSmallId = selectedSmallId,
+        detailType = detailType,
+        bookId = currentBook?.id ?: 1L,
+        masterRepo = masterRepo,
         onSelect = { big, small ->
             selectedBigId = big.id
             selectedSmallId = small.id
         },
+        onManageCategories = onOpenCategoryManage?.let { open -> { open(detailType) } },
+        onShowNotice = onShowNotice,
         onDismiss = { showCategoryPicker = false },
     )
     AccountPickerSheet(
@@ -873,7 +885,7 @@ internal fun DetailCreatePage(
         selectedAccountId = if (pickingAccount2) selectedAccount2Id else selectedAccountId,
         amountsHidden = amountsHidden,
         onToggleAmountsHidden = onToggleAmountsHidden,
-        canMulti = !pickingAccount2 && editDetailId == null && detailType in 0..1,
+        canMulti = !pickingAccount2 && detailType in 0..1,
         totalAmountCents = calcState.amountCentsOrNull() ?: 0L,
         initialMulti = multiAccounts,
         onSelectSingle = { acc ->
@@ -886,7 +898,11 @@ internal fun DetailCreatePage(
         },
         onConfirmMulti = { list ->
             multiAccounts = list
-            if (list.isNotEmpty()) selectedAccountId = list.first().accountId
+            if (list.isNotEmpty()) {
+                selectedAccountId = list.first().accountId
+                calcState = CalculatorEngine.fromCents(list.sumOf { it.amountCents })
+                refunds = emptyList()
+            }
         },
         onDismiss = { showAccountPicker = false },
     )
@@ -1020,7 +1036,6 @@ internal fun DetailCreatePage(
                 },
             )
             if (templates.isNotEmpty()) {
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 templates.forEachIndexed { idx, tpl ->
                     BasicComponent(
                         title = tpl.name,
@@ -1033,7 +1048,6 @@ internal fun DetailCreatePage(
                             applyTemplate(tpl)
                         },
                     )
-                    if (idx < templates.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                 }
             }
         }

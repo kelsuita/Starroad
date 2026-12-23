@@ -42,7 +42,7 @@ internal val LocalHideTopBarBack = compositionLocalOf { false }
 internal fun StarroadTopAppBar(
     title: String,
     subtitle: String = "",
-    expandable: Boolean = false,
+    expandable: Boolean = true,
     glass: Boolean,
     pageBackground: Color,
     backdrop: Backdrop?,
@@ -52,6 +52,7 @@ internal fun StarroadTopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val effectiveExpandable = expandable && !isMiuixWideWindow()
     val resolvedNavigationIcon: @Composable () -> Unit = if (LocalHideTopBarBack.current) {
         {}
     } else {
@@ -67,7 +68,7 @@ internal fun StarroadTopAppBar(
             GlassTopAppBar(
                 title = title,
                 subtitle = subtitle,
-                expandable = expandable,
+                expandable = effectiveExpandable,
                 backdrop = backdrop,
                 isContentScrolled = isContentScrolled,
                 progressiveBlur = true,
@@ -87,7 +88,7 @@ internal fun StarroadTopAppBar(
                 modifier = Modifier
                     .background(pageBackground)
                     .then(contentModifier),
-                expandable = expandable,
+                expandable = effectiveExpandable,
                 color = Color.Transparent,
                 titleColor = MiuixTheme.colorScheme.onSurface,
                 largeTitleColor = MiuixTheme.colorScheme.onSurface,

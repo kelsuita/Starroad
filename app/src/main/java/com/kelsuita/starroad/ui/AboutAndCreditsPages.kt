@@ -55,7 +55,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -146,7 +145,6 @@ internal fun AboutPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("about.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = topBarBackground,
                 backdrop = pageBackdrop,
@@ -311,14 +309,12 @@ internal fun AboutPage(
                                     endActions = { AboutEndLabel("GitHub") },
                                     onClick = { uriHandler.openUri("https://github.com/kelsuita/Starroad") },
                                 )
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 ArrowPreference(
                                     title = tr("about.gitee_link"),
                                     modifier = Modifier.preferenceFlashTarget("about.gitee_link"),
                                     endActions = { AboutEndLabel("Gitee") },
                                     onClick = { uriHandler.openUri("https://gitee.com/kelsuita/Starroad") },
                                 )
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 ArrowPreference(
                                     title = tr("about.donate"),
                                     modifier = Modifier.preferenceFlashTarget("about.donate"),
@@ -625,7 +621,6 @@ internal fun CreditsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("about.credits"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -658,39 +653,27 @@ internal fun CreditsPage(
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SmallTitle(tr("about.credits_group_ui"))
+                    SmallTitle(tr("about.credits_group_ui"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         CreditRow("Miuix", tr("about.credits_miuix"), "GitHub", "https://github.com/compose-miuix-ui/miuix")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                        CreditRow("COUI", tr("about.credits_coui"), "GitHub", "https://github.com/suqi8/coui")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("AndroidLiquidGlass", tr("about.credits_liquid_glass"), "GitHub", "https://github.com/Kyant0/AndroidLiquidGlass")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("kyant0:backdrop", tr("about.credits_backdrop"), "GitHub", "https://github.com/Kyant0/AndroidLiquidGlass")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("kyant0:shapes", tr("about.credits_shapes"), "GitHub", "https://github.com/Kyant0/Shapes")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("Jetpack Compose", tr("about.credits_compose"), "Android", "https://developer.android.com/jetpack/compose")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("HiddenApiBypass", tr("about.credits_hiddenapi"), "GitHub", "https://github.com/LSPosed/AndroidHiddenApiBypass")
                     }
 
-                    SmallTitle(tr("about.credits_group_data"))
+                    SmallTitle(tr("about.credits_group_data"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         CreditRow("Room", tr("about.credits_room"), "Android", "https://developer.android.com/training/data-storage/room")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("Vico", tr("about.credits_vico"), "GitHub", "https://github.com/patrykandpatrick/vico")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("kotlinx.serialization", tr("about.credits_serialization"), "GitHub", "https://github.com/Kotlin/kotlinx.serialization")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("OkHttp", tr("about.credits_okhttp"), "GitHub", "https://github.com/square/okhttp")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("Zip4j", tr("about.credits_zip4j"), "GitHub", "https://github.com/srikanth-lingala/zip4j")
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("AndroidX WorkManager", tr("about.credits_workmanager"), "Android", "https://developer.android.com/topic/libraries/architecture/workmanager")
                     }
 
-                    SmallTitle(tr("about.credits_group_tribute"))
+                    SmallTitle(tr("about.credits_group_tribute"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         BasicComponent(
                             title = tr("about.credits_xiaoxing_title"),

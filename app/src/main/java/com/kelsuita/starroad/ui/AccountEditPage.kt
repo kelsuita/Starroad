@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
@@ -46,6 +47,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 internal fun AccountEditPage(
     existing: AccountEntity?,
     currencies: List<CurrencyEntity>,
+    groups: List<AccountGroupEntity> = emptyList(),
     currentBookId: Long,
     masterRepo: MasterDataRepository,
     onBack: () -> Unit,
@@ -68,7 +70,21 @@ internal fun AccountEditPage(
     val cardNumState = rememberTextFieldState(existing?.cardNum.orEmpty())
     val remarkState = rememberTextFieldState(existing?.remark.orEmpty())
 
-    var typeIndex by remember { mutableIntStateOf((existing?.type ?: 0).coerceIn(0, 7)) }
+    val customTypes = groups.filter { it.id >= 100L && it.isDeleted == 0 }.sortedBy { it.sortOrder }.map { it.id.toInt() }
+    val typeOptions = buildList {
+        addAll((0..7).toList())
+        addAll(customTypes)
+        existing?.type?.takeIf { it > 0 && it !in this }?.let { add(it) }
+    }.distinct()
+    val typeLabels = typeOptions.map { type ->
+        when {
+            type in 0..7 -> accountTypeLabel(type)
+            else -> groups.firstOrNull { it.id == type.toLong() }?.name?.takeIf { it.isNotBlank() }
+                ?: tr("accounts.group.custom")
+        }
+    }
+    var selectedType by remember(existing?.type) { mutableIntStateOf(existing?.type ?: 0) }
+    val selectedTypeIndex = typeOptions.indexOf(selectedType).coerceAtLeast(0)
     val curList = remember(currencies) { currencies.sortedBy { it.sortOrder } }
     var currencyIndex by remember(curList) {
         mutableIntStateOf(curList.indexOfFirst { it.id.toInt() == (existing?.currencyId ?: 0) }.coerceAtLeast(0))
@@ -76,8 +92,6 @@ internal fun AccountEditPage(
     var recordNetAssets by remember { mutableStateOf((existing?.isRecordNetAssets ?: 1) != 0) }
     var isHidden by remember { mutableStateOf((existing?.isHidden ?: 0) != 0) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
-
-    val typeLabels = (0..7).map { accountTypeLabel(it) }
 
     fun save() {
         val name = nameState.text.toString().trim()
@@ -91,13 +105,13 @@ internal fun AccountEditPage(
         val repay = repayState.text.toString().toIntOrNull()?.coerceIn(0, 28) ?: 0
         val entity = (existing ?: AccountEntity(name = name)).copy(
             name = name,
-            type = typeIndex,
+            type = selectedType,
             currencyId = selectedCurId,
             isRecordNetAssets = if (recordNetAssets) 1 else 0,
             isHidden = if (isHidden) 1 else 0,
-            creditLimitCents = if (typeIndex == 2) limitCents else 0L,
-            billingDate = if (typeIndex == 2) billing else 0,
-            repayDate = if (typeIndex == 2) repay else 0,
+            creditLimitCents = if (selectedType == 2) limitCents else 0L,
+            billingDate = if (selectedType == 2) billing else 0,
+            repayDate = if (selectedType == 2) repay else 0,
             cardNum = cardNumState.text.toString().trim().ifEmpty { null },
             remark = remarkState.text.toString().trim().ifEmpty { null },
         )
@@ -115,7 +129,6 @@ internal fun AccountEditPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr(if (existing == null) "account.title_new" else "account.title_edit"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -171,8 +184,10 @@ internal fun AccountEditPage(
                             AppDropdownPreference(
                                 title = tr("account.edit.type"),
                                 items = typeLabels,
-                                selectedIndex = typeIndex,
-                                onSelectedIndexChange = { typeIndex = it },
+                                selectedIndex = selectedTypeIndex,
+                                onSelectedIndexChange = { idx ->
+                                    typeOptions.getOrNull(idx)?.let { selectedType = it }
+                                },
                             )
                             if (curList.isNotEmpty()) {
                                 AppDropdownPreference(
@@ -207,7 +222,7 @@ internal fun AccountEditPage(
                             }
                         }
                     }
-                    if (typeIndex == 2) {
+                    if (selectedType == 2) {
                         item {
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                                 androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

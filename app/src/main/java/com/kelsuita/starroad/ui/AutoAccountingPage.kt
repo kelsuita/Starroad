@@ -40,7 +40,6 @@ internal fun AutoAccountingPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("auto_accounting.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,

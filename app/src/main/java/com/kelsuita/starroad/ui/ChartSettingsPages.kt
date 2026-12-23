@@ -26,7 +26,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
@@ -73,7 +72,6 @@ internal fun ChartSettingsPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("settings.chart"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -117,7 +115,7 @@ internal fun ChartSettingsPage(
 
                     SmallTitle(
                         text = tr("chart.settings.section_period"),
-                        insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                        insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                     )
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -138,7 +136,6 @@ internal fun ChartSettingsPage(
                                 showMonthPicker = true
                             },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("chart.settings.week_start"),
                             modifier = Modifier.preferenceFlashTarget("chart.week_start"),
@@ -216,9 +213,6 @@ internal fun ChartSettingsPage(
                         showWeekPicker = false
                     },
                 )
-                if (idx < weekNames.lastIndex) {
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                }
             }
         }
     }
@@ -246,7 +240,6 @@ internal fun CustomChartHomePage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("chart.settings.home"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -286,13 +279,11 @@ internal fun CustomChartHomePage(
                             checked = config.showSummary,
                             onCheckedChange = { onUpdate(config.copy(showSummary = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("chart.settings.show_tag_none"),
                             checked = config.showTagNone,
                             onCheckedChange = { onUpdate(config.copy(showTagNone = it)) },
                         )
-                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         SwitchPreference(
                             title = tr("chart.settings.show_shop_none"),
                             checked = config.showShopNone,
@@ -302,7 +293,7 @@ internal fun CustomChartHomePage(
 
                     SmallTitle(
                         text = tr("chart.settings.card_order"),
-                        insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                        insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp),
                     )
                     DragReorderCard(
                         items = order,

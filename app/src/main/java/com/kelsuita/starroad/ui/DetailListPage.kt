@@ -52,8 +52,6 @@ import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.PeriodRange
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
-import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.time.ZoneId
@@ -67,7 +65,6 @@ import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.FloatingToolbar
-import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -203,7 +200,6 @@ internal fun DetailListPage(
             } else {
                 StarroadTopAppBar(
                     title = periodLabel,
-                    expandable = false,
                     glass = blurActive,
                     pageBackground = pageBackground,
                     backdrop = pageBackdrop,
@@ -440,15 +436,12 @@ internal fun DetailListPage(
                                                 selectedIds = selectedIds + d.id
                                             },
                                         )
-                                        if (idx < group.items.lastIndex) {
-                                            HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
-                                        }
                                     }
                                 }
                             }
                         }
                     } else {
-                        // Year/All view: COUI expandable groups (first expanded by default per §5.2)
+                        // Year/All view: Miuix expandable groups (first expanded by default per §5.2)
                         items(periodGroups.size, key = { periodGroups[it].key }) { idx ->
                             val group = periodGroups[idx]
                             val expanded = expandedGroups[group.key] ?: (idx == 0)
@@ -471,20 +464,21 @@ internal fun DetailListPage(
                                     ),
                                     onClick = { expandedGroups[group.key] = !expanded },
                                     endActions = {
-                                        Text(
-                                            text = Money.format(group.balanceCents, baseCode, hidden = amountsHidden),
-                                            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                        Spacer(Modifier.width(6.dp))
-                                        ExpandableGroupArrow(
-                                            expanded = expanded,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text(
+                                                text = Money.format(group.balanceCents, baseCode, hidden = amountsHidden),
+                                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                            Spacer(Modifier.width(6.dp))
+                                            MiuixExpandArrow(
+                                                expanded = expanded,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                        }
                                     },
                                 )
-                                ExpandableGroupContent(expanded = expanded) {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                MiuixExpandableContent(expanded = expanded) {
                                     group.items.forEachIndexed { i, d ->
                                         DetailListRow(
                                             detail = d,
@@ -506,9 +500,6 @@ internal fun DetailListPage(
                                                 selectedIds = selectedIds + d.id
                                             },
                                         )
-                                        if (i < group.items.lastIndex) {
-                                            HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
-                                        }
                                     }
                                 }
                             }
@@ -631,8 +622,8 @@ internal fun DetailListRow(
     } else {
         baseTitle
     }
+    val remarkText = detail.remark?.takeIf { style.showRemark && it.isNotBlank() }
     val subParts = buildList {
-        if (style.showRemark && !detail.remark.isNullOrBlank()) add(detail.remark)
         if (style.showAccount && !accountName.isNullOrBlank()) add(accountName)
         if (style.showTag && !detail.tagName.isNullOrBlank()) add(detail.tagName)
         if (style.showShop && !detail.shopName.isNullOrBlank()) add(detail.shopName)
@@ -670,7 +661,7 @@ internal fun DetailListRow(
     ) {
         BasicComponent(
             title = title,
-            summary = subParts.joinToString(if (style.remarkSingleLine) "\n" else " · "),
+            summary = subParts.joinToString(if (style.remarkSingleLine) "\n" else " · ").takeIf { it.isNotBlank() },
             startAction = {
                 if (selectionMode) {
                     Checkbox(
@@ -694,6 +685,18 @@ internal fun DetailListRow(
                     color = amountColor,
                     maxLines = 1,
                 )
+            },
+            bottomAction = remarkText?.let { remark ->
+                {
+                    Text(
+                        text = remark,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = if (style.remarkSingleLine) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(start = 42.dp),
+                    )
+                }
             },
         )
     }

@@ -130,7 +130,6 @@ internal fun BookManagePage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("book.manage.title"),
-                expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -168,7 +167,7 @@ internal fun BookManagePage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        SmallTitle(tr("book.manage.drag_hint"), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
+                        SmallTitle(tr("book.manage.drag_hint"), insideMargin = PaddingValues(horizontal = 0.dp, vertical = 8.dp))
                     }
                     item {
                         DragReorderCard(
