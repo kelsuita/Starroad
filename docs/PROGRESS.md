@@ -77,6 +77,9 @@
 - [x] `zh-CN.json` 增至 1142 条，`Stage2DRulesTest` 及全部 53/53 单测离线通过
 
 ## 阶段 3（收尾与后置项）
-- [ ] 「移除最近任务」开关与实现
-- [ ] 自动记账后续完善
-- [ ] 性能、交互、无障碍、回归与 Bug 修复
+- [x] 「移除最近任务」开关与实现（`ExtensionSettings.excludeFromRecents`、扩展功能开关、设置搜索索引、`MainActivity` `AppTask.setExcludeFromRecents` 实时生效）
+- [x] 孤儿图片清理 `ImageStorageCleaner`（覆盖 `covers/` 与 `images/`，保留回收站引用；备份恢复后与启动时执行一次）
+- [x] 清理全工程 Kotlin 编译警告（Release 编译 0 警告）
+- [x] `zh-CN.json` 增至 1144 条，补齐 `Stage3RulesTest`（全部 56/56 单测通过）与 `docs/BUGFIXES.md`
+- [ ] 自动记账后续完善（按 §6 保持占位壳子，后续按需推进）
+- [ ] 模拟器/真机 UI、深浅色、宽屏旋转与无障碍实测回归
