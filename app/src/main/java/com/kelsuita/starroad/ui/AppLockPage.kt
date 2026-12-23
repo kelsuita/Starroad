@@ -691,7 +691,12 @@ internal fun AppLockGate(
         }
         if (retryAfter <= 0L && !(settings.biometricEnabled && settings.autoUnlockBiometric && biometricAllowed())) {
             withFrameNanos { }
-            if (interactiveNow) runCatching { focusRequester.requestFocus() }
+            if (interactiveNow) {
+                try {
+                    focusRequester.requestFocus()
+                } catch (_: IllegalStateException) {
+                }
+            }
         }
     }
 

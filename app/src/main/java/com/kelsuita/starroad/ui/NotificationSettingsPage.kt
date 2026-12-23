@@ -79,7 +79,10 @@ internal fun NotificationSettingsPage(
             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
-        runCatching { context.startActivity(intent) }
+        try {
+            context.startActivity(intent)
+        } catch (_: Exception) {
+        }
     }
 
     fun applyUpdate(next: ReminderSettings) {

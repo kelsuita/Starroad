@@ -214,6 +214,7 @@ object AppUpdates {
     private fun updatesDir(context: Context): File =
         File(context.cacheDir, UpdatesDirName).apply { mkdirs() }
 
+    @Suppress("DEPRECATION")
     private fun signingFlags(): Int =
         if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
         else PackageManager.GET_SIGNATURES

@@ -472,9 +472,10 @@ internal fun UpdateAvailableDialog(
                 append("\n")
                 append(changelog.headline)
             }
-            if (!changelog?.paragraphs.isNullOrEmpty()) {
+            val paragraphs = changelog?.paragraphs
+            if (!paragraphs.isNullOrEmpty()) {
                 append("\n\n")
-                append(changelog!!.paragraphs.joinToString("\n"))
+                append(paragraphs.joinToString("\n"))
             }
         }
     }

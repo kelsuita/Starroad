@@ -607,9 +607,8 @@ internal fun CustomHomeSettingsPage(
                             ArrowPreference(
                                 title = tr("book.manage.cover_clear"),
                                 onClick = {
-                                    val book = currentBook ?: return@ArrowPreference
                                     scope.launch {
-                                        masterRepo.setBookCoverPath(book.id, null)
+                                        masterRepo.setBookCoverPath(currentBook.id, null)
                                         onShowNotice(tr("common.saved"))
                                     }
                                 },

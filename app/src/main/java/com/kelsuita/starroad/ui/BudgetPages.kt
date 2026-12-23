@@ -116,7 +116,10 @@ internal fun BudgetListPage(
     val expandedGroups = remember { mutableStateMapOf<Int, Boolean>() }
 
     LaunchedEffect(Unit) {
-        runCatching { budgetRepository.runDueCarryOvers(monthStart, weekStart) }
+        try {
+            budgetRepository.runDueCarryOvers(monthStart, weekStart)
+        } catch (_: Exception) {
+        }
     }
 
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
