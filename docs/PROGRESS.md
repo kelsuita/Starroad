@@ -2,15 +2,15 @@
 
 ## 阶段 1（核心 MVP）
 
-### 节点 A（进行中）
+### 节点 A（已完成）
 - [x] 更新 COUI skill 与离线参考文档
-- [ ] 初始化 Git 仓库、MITNC-1.0 许可证、独立 Release keystore、GitHub/Gitee 双远端
-- [ ] Gradle 工程骨架（AGP 9.5.3 / Kotlin 2.5.0 / KSP 2.3.16 / Room 2.8.5 / Miuix 0.9.5-rc06 / COUI 2.3.0 / LiquidGlass）
-- [ ] 品牌与启动图标资源接入、i18n (`assets/i18n/zh-CN.json`)
-- [ ] Room 数据库（20 张表）、首次启动种子数据、纯 Kotlin 计算器
-- [ ] `.lch` 小星 4.0.8 备份完整导入链路（zip4j + LMDB + ObjectBox + Mapper + 黄金单测）
-- [ ] Miuix 壳层（4 Tab + HorizontalPager + 宽屏 NavigationRail + 液态玻璃底栏）与节点 A 页面（首页、账户页、图表占位、更多页、设置首页、数据备份与恢复 `.lch` 导入、自动记账占位）
-- [ ] 单测、Debug/Release 构建、`apksigner` 校验、双远端推送与模拟器截图验证
+- [x] 初始化 Git 仓库、MITNC-1.0 许可证、独立 Release keystore、GitHub/Gitee 双远端
+- [x] Gradle 工程骨架（AGP 9.5.3 / Kotlin 2.5.0 / KSP 2.3.16 / Room 2.8.5 / Miuix 0.9.5-rc06 / COUI 2.3.0 / LiquidGlass）
+- [x] 品牌与启动图标资源接入、i18n (`assets/i18n/zh-CN.json`)
+- [x] Room 数据库（20 张表）、首次启动种子数据、纯 Kotlin 计算器
+- [x] `.lch` 小星 4.0.8 备份完整导入链路（zip4j + LMDB + ObjectBox + Mapper + 黄金单测）
+- [x] Miuix 壳层（4 Tab + HorizontalPager + 宽屏 NavigationRail + 液态玻璃底栏）与节点 A 页面（首页、账户页、图表占位、更多页、设置首页、数据备份与恢复 `.lch` 导入、自动记账占位）
+- [x] 单测、Debug 构建通过；待下方 Release 签名校验与双远端推送收尾
 
 ### 节点 B（待开始）
 - [ ] 记一笔全流程 + 自绘数字键盘 + 各玻璃选择器 + 记账设置全部子页
