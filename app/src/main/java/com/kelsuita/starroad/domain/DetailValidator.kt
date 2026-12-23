@@ -21,6 +21,7 @@ data class DetailForm(
     val editId: Long? = null,
     val bookId: Long,
     val detailType: Int, // 0 expense, 1 income, 2 transfer, 3 borrow
+    val source: Int = 0,
     val amountCents: Long,
     val currencyId: Int = 0,
     val timeMs: Long,

@@ -252,7 +252,7 @@ class Stage2ARulesTest {
             cyclePlans = listOf(CyclePlanEntity(id = 7, bookId = 1, name = "Cloud")),
         )
         val decoded = BackupData.fromJson(BackupData.toJson(v2))
-        assertEquals(2, decoded.version)
+        assertEquals(BackupData.VERSION, decoded.version)
         assertEquals(1, decoded.cyclePlans.size)
         assertEquals("Cloud", decoded.cyclePlans[0].name)
     }

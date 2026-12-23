@@ -77,6 +77,7 @@ object HomeSummaryCalculator {
         monthStart: Int = 1,
         weekStart: Int = 1,
         zoneId: ZoneId = ZoneId.systemDefault(),
+        defaultBudget: BudgetProgress? = null,
     ): Long {
         return when (metric) {
             HomeMetric.TODAY_EXPENSE -> sumRange(bookDetails, DatePeriods.dayRange(nowMs, zoneId)).expenseCents
@@ -91,10 +92,9 @@ object HomeSummaryCalculator {
             HomeMetric.YEAR_EXPENSE -> sumRange(bookDetails, DatePeriods.yearRange(nowMs, monthStart, zoneId)).expenseCents
             HomeMetric.YEAR_INCOME -> sumRange(bookDetails, DatePeriods.yearRange(nowMs, monthStart, zoneId)).incomeCents
             HomeMetric.YEAR_BALANCE -> sumRange(bookDetails, DatePeriods.yearRange(nowMs, monthStart, zoneId)).balanceCents
-            HomeMetric.TODAY_BUDGET,
-            HomeMetric.REMAINING_BUDGET,
-            HomeMetric.REMAINING_DAILY_BUDGET,
-            -> 0L // Budget module lands in Stage 2
+            HomeMetric.TODAY_BUDGET -> defaultBudget?.todayUsedCents ?: 0L
+            HomeMetric.REMAINING_BUDGET -> defaultBudget?.remainingCents ?: 0L
+            HomeMetric.REMAINING_DAILY_BUDGET -> defaultBudget?.dailyAvailableCents ?: 0L
             HomeMetric.DAILY_AVG_EXPENSE -> {
                 val range = DatePeriods.monthRange(nowMs, monthStart, zoneId)
                 val days = DatePeriods.elapsedDaysInPeriod(range, nowMs, zoneId)
