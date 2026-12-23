@@ -85,9 +85,13 @@ internal fun AccountsPage(
     netAssets: NetAssetsSummary,
     amountsHidden: Boolean,
     accountSortMode: Int,
+    pendingReimburseCents: Long = 0L,
+    pendingReimburseCount: Int = 0,
+    showReimburseEntry: Boolean = true,
     coverRelPath: String? = null,
     coverTextDark: Boolean = false,
     onCoverClick: () -> Unit = {},
+    onOpenReimbursement: () -> Unit = {},
     onToggleAmountsHidden: () -> Unit,
     onSetGroupClosed: (Long, Boolean) -> Unit,
     onOpenAddAccount: () -> Unit,
@@ -165,6 +169,31 @@ internal fun AccountsPage(
                             onCoverClick = onCoverClick,
                             onToggleHidden = onToggleAmountsHidden,
                         )
+                    }
+
+                    if (showReimburseEntry && pendingReimburseCount > 0) {
+                        item(key = "accounts_reimburse_entry") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                BasicComponent(
+                                    title = tr("accounts.pending_reimburse", pendingReimburseCount),
+                                    startAction = {
+                                        ColoredSymbolBadge(iconAccounting, SettingsAccents.Green, sizeDp = 32, iconSizeDp = 18, cornerDp = 9)
+                                    },
+                                    endActions = {
+                                        Text(
+                                            Money.format(pendingReimburseCents, hidden = amountsHidden),
+                                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                            color = SettingsAccents.Orange,
+                                        )
+                                    },
+                                    onClick = onOpenReimbursement,
+                                )
+                            }
+                        }
                     }
 
                     if (displayGroups.isEmpty()) {

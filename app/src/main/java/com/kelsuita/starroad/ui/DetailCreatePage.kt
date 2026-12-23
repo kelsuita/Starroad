@@ -91,6 +91,9 @@ internal fun DetailCreatePage(
     editDetailId: Long?,
     initialDateMs: Long?,
     initialAccountId: Long? = null,
+    initialDetailType: Int? = null,
+    initialIsPre: Boolean = false,
+    initialBx: Boolean = false,
     accountingSettings: AccountingSettings = AccountingSettings(),
     currentBook: BookEntity?,
     books: List<BookEntity>,
@@ -123,7 +126,7 @@ internal fun DetailCreatePage(
 
     var detailType by remember {
         mutableIntStateOf(
-            if (editDetailId == null) accountingSettings.initialDetailType.coerceIn(0, 3) else 0,
+            if (editDetailId == null) (initialDetailType ?: accountingSettings.initialDetailType).coerceIn(0, 3) else 0,
         )
     } // 0..3
     var calcState by remember { mutableStateOf(CalculatorState("0")) }
@@ -141,6 +144,13 @@ internal fun DetailCreatePage(
     var selectedShopId by remember { mutableLongStateOf(0L) }
     var selectedMemberId by remember { mutableLongStateOf(0L) }
     var preferentialCents by remember { mutableLongStateOf(0L) }
+    var isPre by remember { mutableStateOf(if (editDetailId == null) initialIsPre else false) }
+    var bx by remember {
+        mutableIntStateOf(
+            if (editDetailId == null && initialBx && !initialIsPre && (initialDetailType ?: accountingSettings.initialDetailType) == 0) 1 else 0,
+        )
+    }
+    var isReimbursement by remember { mutableStateOf(false) }
     var isNotInclude by remember { mutableStateOf(false) }
     var refunds by remember { mutableStateOf<List<RefundDraft>>(emptyList()) }
     val remarkState = rememberTextFieldState()
@@ -183,6 +193,9 @@ internal fun DetailCreatePage(
                     selectedTagId = d.tagId
                     selectedShopId = d.shopId
                     preferentialCents = d.preferentialAmountCents
+                    isPre = d.isPre != 0
+                    bx = d.bx
+                    isReimbursement = d.isReimbursement != 0
                     isNotInclude = d.isNotInclude != 0
                     remarkState.setTextAndPlaceCursorAtEnd(d.remark.orEmpty())
                     refunds = children.map { c ->
@@ -263,6 +276,9 @@ internal fun DetailCreatePage(
             memberId = selectedMemberId,
             remark = remarkState.text.toString(),
             preferentialCents = preferentialCents,
+            isPre = isPre,
+            bx = if (detailType == 0 && !isPre) bx else 0,
+            isReimbursement = isReimbursement,
             isNotInclude = isNotInclude,
             borrowDateMs = borrowDateMs,
             refunds = refunds,
@@ -439,7 +455,9 @@ internal fun DetailCreatePage(
                         onSelect = { idx ->
                             if (editDetailId == null || (detailType in 0..1 && idx in 0..1)) {
                                 detailType = idx
+                                if (idx != 0) bx = 0
                                 if (idx !in 0..1) {
+                                    isPre = false
                                     multiAccounts = emptyList()
                                     refunds = emptyList()
                                 }
@@ -682,7 +700,45 @@ internal fun DetailCreatePage(
                             selected = isNotInclude,
                             onClick = { isNotInclude = !isNotInclude },
                         )
+                        if (detailType == 0) {
+                            ActionCapsule(
+                                label = when (bx) {
+                                    1 -> tr("detail.create.chip_bx_pending")
+                                    2 -> tr("detail.create.chip_bx_done")
+                                    else -> tr("detail.create.chip_bx")
+                                },
+                                selected = bx != 0,
+                                onClick = {
+                                    if (bx == 2) {
+                                        onShowNotice(tr("detail.create.bx_done_hint"))
+                                    } else {
+                                        val next = if (bx == 1) 0 else 1
+                                        bx = next
+                                        if (next == 1) isPre = false
+                                    }
+                                },
+                            )
+                        }
                         if (detailType in 0..1) {
+                            ActionCapsule(
+                                label = tr(if (detailType == 1) "detail.create.chip_receivable" else "detail.create.chip_payable"),
+                                selected = isPre,
+                                onClick = {
+                                    val next = !isPre
+                                    isPre = next
+                                    if (next) {
+                                        bx = 0
+                                        refunds = emptyList()
+                                    }
+                                },
+                            )
+                            ActionCapsule(
+                                label = tr("detail.create.chip_no_budget"),
+                                selected = isReimbursement,
+                                onClick = { isReimbursement = !isReimbursement },
+                            )
+                        }
+                        if (detailType in 0..1 && !isPre) {
                             val rTotal = refunds.sumOf { it.amountCents }
                             ActionCapsule(
                                 label = if (rTotal > 0L) tr("detail.create.refund_total", Money.format(rTotal)) else tr("detail.create.chip_refund"),

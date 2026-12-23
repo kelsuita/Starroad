@@ -41,12 +41,14 @@ import com.kelsuita.starroad.data.ReminderSettings
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.navTabOrderForPreset
+import com.kelsuita.starroad.data.repo.CycleRepository
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.NetAssetsCalculator
+import com.kelsuita.starroad.domain.ReimbursementEngine
 import com.kelsuita.starroad.sync.QuickSync
 import com.kelsuita.starroad.sync.WebDavBackup
 import com.kelsuita.starroad.sync.WebDavBackupLock
@@ -73,6 +75,8 @@ import com.kelsuita.starroad.ui.CreatePreferencesPage
 import com.kelsuita.starroad.ui.CreditsPage
 import com.kelsuita.starroad.ui.CurrencyManagePage
 import com.kelsuita.starroad.ui.CustomHomeSettingsPage
+import com.kelsuita.starroad.ui.CycleEditPage
+import com.kelsuita.starroad.ui.CycleListPage
 import com.kelsuita.starroad.ui.DetailCreatePage
 import com.kelsuita.starroad.ui.DetailListPage
 import com.kelsuita.starroad.ui.DetailListStylePage
@@ -90,7 +94,9 @@ import com.kelsuita.starroad.ui.MorePage
 import com.kelsuita.starroad.ui.NavigationBarSettingsPage
 import com.kelsuita.starroad.ui.NotificationSettingsPage
 import com.kelsuita.starroad.ui.QuickSyncConflictDialog
+import com.kelsuita.starroad.ui.ReceivablePayablePage
 import com.kelsuita.starroad.ui.RecycleBinPage
+import com.kelsuita.starroad.ui.ReimbursementPage
 import com.kelsuita.starroad.ui.ReimbursementSettingsPage
 import com.kelsuita.starroad.ui.RemarkSettingsPage
 import com.kelsuita.starroad.ui.SettingsPage
@@ -145,7 +151,17 @@ internal sealed interface StarroadRoute : NavKey {
         val editDetailId: Long? = null,
         val initialDateMs: Long? = null,
         val initialAccountId: Long? = null,
+        val initialDetailType: Int? = null,
+        val initialIsPre: Boolean = false,
+        val initialBx: Boolean = false,
     ) : StarroadRoute
+    @Serializable data object CycleList : StarroadRoute
+    @Serializable data class CycleEdit(
+        val planId: Long? = null,
+        val initialCycleType: Int = 0,
+    ) : StarroadRoute
+    @Serializable data object Reimbursement : StarroadRoute
+    @Serializable data class ReceivablePayable(val initialTab: Int = 0) : StarroadRoute
     @Serializable data object DetailList : StarroadRoute
     @Serializable data object DetailSearch : StarroadRoute
     @Serializable data object Calendar : StarroadRoute
@@ -193,6 +209,7 @@ internal fun StarroadApp(
     prefs: PreferencesStore,
     importRepository: LchImportRepository,
     detailRepository: DetailRepository,
+    cycleRepository: CycleRepository,
     masterDataRepository: MasterDataRepository,
     appearance: Appearance,
     accountingSettings: AccountingSettings,
@@ -296,6 +313,7 @@ internal fun StarroadApp(
     val accounts by remember(database) { database.accountDao().observeActiveAccounts() }.collectAsState(emptyList())
     val accountGroups by remember(database) { database.accountDao().observeActiveGroups() }.collectAsState(emptyList())
     val allDetails by remember(database) { database.detailDao().observeAllActive() }.collectAsState(emptyList())
+    val cyclePlans by remember(database) { database.cyclePlanDao().observeActive() }.collectAsState(emptyList())
     val deletedDetails by remember(database) { database.detailDao().observeDeleted() }.collectAsState(emptyList())
     val deletedAccounts by remember(database) { database.accountDao().observeDeletedAccounts() }.collectAsState(emptyList())
     val deletedBooks by remember(database) { database.bookDao().observeDeleted() }.collectAsState(emptyList())
@@ -330,13 +348,27 @@ internal fun StarroadApp(
 
     val currencies = remember(currenciesList) { currenciesList.associateBy { it.id.toInt() } }
     val bookDetails = remember(allDetails, effectiveBookId) { allDetails.filter { it.bookId == effectiveBookId } }
-    val balances = remember(accounts, allDetails) { BalanceCalculator.computeBalances(accounts, allDetails) }
-    val netAssets = remember(accounts, balances, currencies, currentBook) {
+    val balances = remember(accounts, allDetails, cyclePlans, currencies) {
+        BalanceCalculator.computeBalances(accounts, allDetails, cyclePlans, currencies)
+    }
+    val pendingReimburseItems = remember(allDetails) { ReimbursementEngine.pendingItems(allDetails) }
+    val pendingReimburseTotal = remember(pendingReimburseItems) {
+        pendingReimburseItems.sumOf { ReimbursementEngine.remainingCents(it) }
+    }
+    val pendingReimburseAssets = remember(allDetails, accounts, accountingSettings.reimburseIncludeInNetAssets) {
+        if (accountingSettings.reimburseIncludeInNetAssets) {
+            ReimbursementEngine.pendingNetAssetsBonusCents(allDetails, accounts)
+        } else {
+            0L
+        }
+    }
+    val netAssets = remember(accounts, balances, currencies, currentBook, pendingReimburseAssets) {
         NetAssetsCalculator.compute(
             accounts = accounts,
             balances = balances,
             currencies = currencies,
             baseCurrencyId = currentBook?.currencyId ?: 0,
+            pendingReimburseAssetsCents = pendingReimburseAssets,
         )
     }
 
@@ -453,6 +485,7 @@ internal fun StarroadApp(
                                         currentBook = currentBook,
                                         accounts = accounts,
                                         details = bookDetails,
+                                        cyclePlans = cyclePlans,
                                         currencies = currencies,
                                         netAssets = netAssets,
                                         monthStart = monthStart,
@@ -476,6 +509,9 @@ internal fun StarroadApp(
                                         onOpenCalendar = { backStack.add(StarroadRoute.Calendar) },
                                         onOpenBackup = { backStack.add(StarroadRoute.Backup) },
                                         onOpenDetailList = { backStack.add(StarroadRoute.DetailList) },
+                                        onOpenCycle = { backStack.add(StarroadRoute.CycleList) },
+                                        onOpenReimbursement = { backStack.add(StarroadRoute.Reimbursement) },
+                                        onOpenReceivablePayable = { backStack.add(StarroadRoute.ReceivablePayable()) },
                                         onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
                                         onAddClick = { backStack.add(StarroadRoute.DetailCreate()) },
                                         contentPadding = shellPadding,
@@ -488,6 +524,9 @@ internal fun StarroadApp(
                                         netAssets = netAssets,
                                         amountsHidden = appearance.amountsHidden,
                                         accountSortMode = accountingSettings.accountSortMode,
+                                        pendingReimburseCents = pendingReimburseTotal,
+                                        pendingReimburseCount = pendingReimburseItems.size,
+                                        showReimburseEntry = accountingSettings.reimburseShowOnAccount,
                                         coverRelPath = currentBook?.let { configMap[MasterDataRules.bookCoverConfigKey(it.id)] },
                                         coverTextDark = displaySettings.home.coverTextDark,
                                         onCoverClick = {
@@ -497,6 +536,7 @@ internal fun StarroadApp(
                                                 onToggleAmountsHidden()
                                             }
                                         },
+                                        onOpenReimbursement = { backStack.add(StarroadRoute.Reimbursement) },
                                         onToggleAmountsHidden = onToggleAmountsHidden,
                                         onSetGroupClosed = { groupId, closed ->
                                             scope.launch {
@@ -511,6 +551,9 @@ internal fun StarroadApp(
                                     2 -> ChartPlaceholderPage(contentPadding = shellPadding)
                                     else -> MorePage(
                                         onOpenAutoAccounting = { backStack.add(StarroadRoute.AutoAccounting) },
+                                        onOpenCycle = { backStack.add(StarroadRoute.CycleList) },
+                                        onOpenReimbursement = { backStack.add(StarroadRoute.Reimbursement) },
+                                        onOpenReceivablePayable = { backStack.add(StarroadRoute.ReceivablePayable()) },
                                         onOpenBackup = { backStack.add(StarroadRoute.Backup) },
                                         onOpenRecycle = { backStack.add(StarroadRoute.RecycleBin) },
                                         onOpenSettings = { backStack.add(StarroadRoute.SettingsRoot) },
@@ -596,6 +639,9 @@ internal fun StarroadApp(
                             editDetailId = route.editDetailId,
                             initialDateMs = route.initialDateMs,
                             initialAccountId = route.initialAccountId,
+                            initialDetailType = route.initialDetailType,
+                            initialIsPre = route.initialIsPre,
+                            initialBx = route.initialBx,
                             accountingSettings = accountingSettings,
                             currentBook = currentBook,
                             books = books,
@@ -616,6 +662,85 @@ internal fun StarroadApp(
                             },
                             detailRepository = detailRepository,
                             onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.CycleList> {
+                        CycleListPage(
+                            plans = cyclePlans,
+                            accounts = accounts,
+                            currencies = currencies,
+                            cycleRepository = cycleRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onCreatePlan = { type ->
+                                backStack.add(StarroadRoute.CycleEdit(planId = null, initialCycleType = type))
+                            },
+                            onEditPlan = { id, type ->
+                                backStack.add(StarroadRoute.CycleEdit(planId = id, initialCycleType = type))
+                            },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.CycleEdit> { route ->
+                        CycleEditPage(
+                            planId = route.planId,
+                            initialCycleType = route.initialCycleType,
+                            currentBook = currentBook,
+                            accounts = accounts,
+                            accountGroups = accountGroups,
+                            balances = balances,
+                            currencies = currencies,
+                            bigCategories = bigCategories,
+                            smallCategories = smallCategories,
+                            plans = cyclePlans,
+                            amountsHidden = appearance.amountsHidden,
+                            onToggleAmountsHidden = onToggleAmountsHidden,
+                            cycleRepository = cycleRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.Reimbursement> {
+                        ReimbursementPage(
+                            currentBook = currentBook,
+                            details = allDetails,
+                            accounts = accounts,
+                            accountGroups = accountGroups,
+                            balances = balances,
+                            currencies = currencies,
+                            amountsHidden = appearance.amountsHidden,
+                            onToggleAmountsHidden = onToggleAmountsHidden,
+                            detailRepository = detailRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onCreateReimburseExpense = {
+                                backStack.add(StarroadRoute.DetailCreate(initialDetailType = 0, initialBx = true))
+                            },
+                            onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
+                            onOpenSettings = { backStack.add(StarroadRoute.ReimbursementSettings) },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.ReceivablePayable> { route ->
+                        ReceivablePayablePage(
+                            initialTab = route.initialTab,
+                            currentBook = currentBook,
+                            details = allDetails,
+                            accounts = accounts,
+                            accountGroups = accountGroups,
+                            balances = balances,
+                            currencies = currencies,
+                            amountsHidden = appearance.amountsHidden,
+                            onToggleAmountsHidden = onToggleAmountsHidden,
+                            detailRepository = detailRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onCreatePreDetail = { type ->
+                                backStack.add(StarroadRoute.DetailCreate(initialDetailType = type, initialIsPre = true))
+                            },
+                            onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onShowNotice = ::showNotice,
                         )
                     }

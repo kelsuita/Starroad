@@ -223,6 +223,7 @@ class MainActivity : ComponentActivity() {
                                 prefs = prefs,
                                 importRepository = app.importRepository,
                                 detailRepository = app.detailRepository,
+                                cycleRepository = app.cycleRepository,
                                 masterDataRepository = app.masterDataRepository,
                                 appearance = appearance,
                                 accountingSettings = accountingSettings,
@@ -442,6 +443,7 @@ class MainActivity : ComponentActivity() {
     private fun triggerForegroundSync(app: StarroadApplication) {
         val prefs = app.preferences
         app.appScope.launch {
+            runCatching { app.cycleRepository.runDueCycles() }
             LocalBackupService.autoBackupIfDue(this@MainActivity, app.database, prefs)
             if (prefs.quickSyncEnabled() && prefs.webDavBackupConfigured()) {
                 val outcome = runCatching { QuickSync.check(this@MainActivity, app.database, prefs) }.getOrNull()

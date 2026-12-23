@@ -42,12 +42,16 @@ import com.kelsuita.starroad.data.HomeCustomConfig
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.HomeSummaryCalculator
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.NetAssetsSummary
+import com.kelsuita.starroad.domain.ReceivablePayableEngine
+import com.kelsuita.starroad.domain.ReimbursementEngine
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,6 +80,7 @@ internal fun HomePage(
     currentBook: BookEntity?,
     accounts: List<AccountEntity>,
     details: List<DetailEntity>,
+    cyclePlans: List<CyclePlanEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
     netAssets: NetAssetsSummary,
     monthStart: Int,
@@ -93,6 +98,9 @@ internal fun HomePage(
     onOpenCalendar: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenDetailList: () -> Unit,
+    onOpenCycle: () -> Unit = {},
+    onOpenReimbursement: () -> Unit = {},
+    onOpenReceivablePayable: () -> Unit = {},
     onEditDetail: (Long) -> Unit,
     onAddClick: () -> Unit,
     contentPadding: PaddingValues,
@@ -124,6 +132,24 @@ internal fun HomePage(
     val recentDetails = remember(details, recentCount, hideSystemDetails) {
         details.filter { it.isDeleted == 0 && it.isPre == 0 && (!hideSystemDetails || it.detailType != 4) }
             .take(recentCount.coerceIn(4, 6))
+    }
+    val pendingBxItems = remember(details, currentBook?.id) {
+        ReimbursementEngine.pendingItems(details, currentBook?.id)
+    }
+    val pendingBxTotal = remember(pendingBxItems) {
+        pendingBxItems.sumOf { ReimbursementEngine.remainingCents(it) }
+    }
+    val preReceivables = remember(details, currentBook?.id) {
+        ReceivablePayableEngine.receivables(details, currentBook?.id)
+    }
+    val prePayables = remember(details, currentBook?.id) {
+        ReceivablePayableEngine.payables(details, currentBook?.id)
+    }
+    val activeCycleCount = remember(cyclePlans, currentBook?.id) {
+        cyclePlans.count {
+            it.isDeleted == 0 && it.isPaused == 0 && !CycleEngine.isFinished(it) &&
+                (currentBook == null || it.bookId == currentBook.id)
+        }
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val timeFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
@@ -210,6 +236,73 @@ internal fun HomePage(
                             onCoverClick = onCoverClick,
                             onToggleHidden = onToggleAmountsHidden,
                         )
+                    }
+
+                    if (pendingBxItems.isNotEmpty() || preReceivables.isNotEmpty() || prePayables.isNotEmpty() || activeCycleCount > 0) {
+                        item(key = "home_summary_shortcuts") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                val rows = buildList<@Composable () -> Unit> {
+                                    if (pendingBxItems.isNotEmpty()) {
+                                        add {
+                                            BasicComponent(
+                                                title = tr("home.shortcut.reimburse", pendingBxItems.size),
+                                                startAction = {
+                                                    ColoredSymbolBadge(iconAccounting, SettingsAccents.Green, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                                },
+                                                endActions = {
+                                                    Text(
+                                                        Money.format(pendingBxTotal, baseCurrencyCode, hidden = amountsHidden),
+                                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                        color = SettingsAccents.Orange,
+                                                    )
+                                                },
+                                                onClick = onOpenReimbursement,
+                                            )
+                                        }
+                                    }
+                                    if (preReceivables.isNotEmpty() || prePayables.isNotEmpty()) {
+                                        val preTotal = preReceivables.sumOf { it.amountCents } - prePayables.sumOf { it.amountCents }
+                                        add {
+                                            BasicComponent(
+                                                title = tr("home.shortcut.pre", preReceivables.size, prePayables.size),
+                                                startAction = {
+                                                    ColoredSymbolBadge(iconDate, SettingsAccents.Orange, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                                },
+                                                endActions = {
+                                                    Text(
+                                                        Money.format(preTotal, baseCurrencyCode, hidden = amountsHidden),
+                                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                    )
+                                                },
+                                                onClick = onOpenReceivablePayable,
+                                            )
+                                        }
+                                    }
+                                    if (activeCycleCount > 0) {
+                                        add {
+                                            BasicComponent(
+                                                title = tr("home.shortcut.cycle", activeCycleCount),
+                                                startAction = {
+                                                    ColoredSymbolBadge(iconRefresh, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                                },
+                                                onClick = onOpenCycle,
+                                            )
+                                        }
+                                    }
+                                }
+                                rows.forEachIndexed { idx, row ->
+                                    row()
+                                    if (idx < rows.lastIndex) {
+                                        HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if (accounts.isEmpty()) {

@@ -33,6 +33,9 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 internal fun MorePage(
     onOpenAutoAccounting: () -> Unit,
+    onOpenCycle: () -> Unit,
+    onOpenReimbursement: () -> Unit,
+    onOpenReceivablePayable: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenRecycle: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -94,6 +97,21 @@ internal fun MorePage(
                                 title = tr("more.auto_accounting"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Teal, iconExtension) },
                                 onClick = onOpenAutoAccounting,
+                            )
+                            SettingsEntryRow(
+                                title = tr("more.cycle"),
+                                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconRefresh) },
+                                onClick = onOpenCycle,
+                            )
+                            SettingsEntryRow(
+                                title = tr("more.reimburse"),
+                                icon = { SettingsEntryIcon(SettingsAccents.Green, iconAccounting) },
+                                onClick = onOpenReimbursement,
+                            )
+                            SettingsEntryRow(
+                                title = tr("more.receivable_payable"),
+                                icon = { SettingsEntryIcon(SettingsAccents.Orange, iconDate) },
+                                onClick = onOpenReceivablePayable,
                             )
                         }
                     }

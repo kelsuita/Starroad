@@ -1,0 +1,564 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
+import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.repo.DetailRepository
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.Money
+import com.kelsuita.starroad.domain.ReceivablePayableEngine
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+@Composable
+internal fun ReceivablePayablePage(
+    initialTab: Int,
+    currentBook: BookEntity?,
+    details: List<DetailEntity>,
+    accounts: List<AccountEntity>,
+    accountGroups: List<AccountGroupEntity>,
+    balances: Map<Long, Long>,
+    currencies: Map<Int, CurrencyEntity>,
+    amountsHidden: Boolean,
+    onToggleAmountsHidden: () -> Unit,
+    detailRepository: DetailRepository,
+    onBack: () -> Unit,
+    onCreatePreDetail: (detailType: Int) -> Unit,
+    onEditDetail: (Long) -> Unit,
+    onShowNotice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val listState = rememberLazyListState()
+    val scrollBehavior = MiuixScrollBehavior()
+    val isScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+
+    var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) } // 0 receivable, 1 payable
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+    var showConfirmSheet by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
+    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val monthFmt = remember { SimpleDateFormat("yyyy年M月", Locale.CHINA) }
+    val dayFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
+
+    val receivables = remember(details, currentBook?.id) {
+        ReceivablePayableEngine.receivables(details, currentBook?.id)
+    }
+    val payables = remember(details, currentBook?.id) {
+        ReceivablePayableEngine.payables(details, currentBook?.id)
+    }
+    val shownItems = if (selectedTab == 0) receivables else payables
+    val totalCents = remember(shownItems) { shownItems.sumOf { it.amountCents } }
+    val grouped = remember(shownItems) {
+        shownItems.sortedByDescending { it.timeMs }.groupBy { monthFmt.format(Date(it.timeMs)) }.entries.toList()
+    }
+    val selectedList = remember(shownItems, selectedIds) { shownItems.filter { it.id in selectedIds } }
+    val selectedTotal = remember(selectedList) { selectedList.sumOf { it.amountCents } }
+
+    LaunchedEffect(shownItems) {
+        val valid = shownItems.mapTo(HashSet()) { it.id }
+        selectedIds = selectedIds.intersect(valid)
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr("pre.title"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                isContentScrolled = isScrolled,
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+                actions = {
+                    if (shownItems.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                selectedIds = if (selectedIds.size == shownItems.size) emptySet()
+                                else shownItems.mapTo(HashSet()) { it.id }
+                            },
+                        ) {
+                            Icon(iconSelectAll, tr("reimburse.select_all"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    }
+                    IconButton(onClick = { onCreatePreDetail(if (selectedTab == 0) 1 else 0) }) {
+                        Icon(iconAdd, tr("common.add"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+            )
+        },
+        bottomBar = {
+            if (selectedList.isNotEmpty()) {
+                Surface(color = MiuixTheme.colorScheme.surfaceContainer) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                tr("reimburse.selected_count", selectedList.size),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                            Text(
+                                Money.format(selectedTotal, baseCode, hidden = amountsHidden),
+                                style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.Bold),
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                        TextButton(
+                            text = tr("common.delete"),
+                            onClick = { showDeleteConfirm = true },
+                        )
+                        Button(
+                            onClick = { showConfirmSheet = true },
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text(
+                                tr(if (selectedTab == 0) "pre.confirm_receive" else "pre.confirm_pay"),
+                                color = MiuixTheme.colorScheme.onPrimary,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            CenteredContentBox {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "pre_tabs") {
+                        SegmentedTypeRow(
+                            tabs = listOf(tr("pre.tab_receivable"), tr("pre.tab_payable")),
+                            selectedIndex = selectedTab,
+                            onSelect = {
+                                selectedTab = it
+                                selectedIds = emptySet()
+                            },
+                        )
+                    }
+
+                    item(key = "pre_summary") {
+                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        tr(if (selectedTab == 0) "pre.total_receivable" else "pre.total_payable"),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                    Text(
+                                        tr("reimburse.item_count", shownItems.size),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                                Text(
+                                    Money.format(totalCents, baseCode, hidden = amountsHidden),
+                                    style = MiuixTheme.textStyles.title2.copy(fontWeight = FontWeight.Bold),
+                                    color = if (selectedTab == 0) incomeColor() else expenseColor(),
+                                )
+                            }
+                        }
+                    }
+
+                    if (grouped.isEmpty()) {
+                        item(key = "pre_empty") {
+                            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    ColoredSymbolBadge(
+                                        icon = iconDate,
+                                        color = MiuixTheme.colorScheme.primaryContainer,
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        sizeDp = 44,
+                                        iconSizeDp = 24,
+                                        cornerDp = 12,
+                                    )
+                                    Text(
+                                        tr(if (selectedTab == 0) "pre.empty_receivable" else "pre.empty_payable"),
+                                        style = MiuixTheme.textStyles.body1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(grouped, key = { "${selectedTab}_${it.key}" }) { (month, items) ->
+                            val isExpanded = expandedGroups[month] ?: true
+                            val groupTotal = items.sumOf { it.amountCents }
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                BasicComponent(
+                                    title = month,
+                                    onClick = { expandedGroups[month] = !isExpanded },
+                                    endActions = {
+                                        Text(
+                                            Money.format(groupTotal, baseCode, hidden = amountsHidden),
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        ExpandableGroupArrow(
+                                            expanded = isExpanded,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                )
+                                ExpandableGroupContent(expanded = isExpanded) {
+                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                    items.forEachIndexed { idx, item ->
+                                        val checked = item.id in selectedIds
+                                        val sub = buildList {
+                                            add(dayFmt.format(Date(item.timeMs)))
+                                            accountNames[item.accountId]?.let { add(it) }
+                                            if (!item.remark.isNullOrBlank()) add(item.remark)
+                                        }.joinToString(" · ")
+                                        BasicComponent(
+                                            title = item.smallTypeName ?: item.bigTypeName ?: tr(if (selectedTab == 0) "pre.tab_receivable" else "pre.tab_payable"),
+                                            summary = sub,
+                                            startAction = {
+                                                Checkbox(
+                                                    state = ToggleableState(checked),
+                                                    onClick = {
+                                                        selectedIds = if (checked) selectedIds - item.id else selectedIds + item.id
+                                                    },
+                                                )
+                                            },
+                                            endActions = {
+                                                Text(
+                                                    Money.format(item.amountCents, baseCode, hidden = amountsHidden),
+                                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                                    color = if (selectedTab == 0) incomeColor() else expenseColor(),
+                                                )
+                                                IconButton(onClick = { onEditDetail(item.id) }) {
+                                                    Icon(iconEdit, tr("common.edit"), modifier = Modifier.size(18.dp))
+                                                }
+                                            },
+                                            onClick = {
+                                                selectedIds = if (checked) selectedIds - item.id else selectedIds + item.id
+                                            },
+                                        )
+                                        if (idx < items.lastIndex) {
+                                            HorizontalDivider(Modifier.padding(start = 60.dp, end = 16.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    PreConfirmSheet(
+        show = showConfirmSheet,
+        isReceivable = selectedTab == 0,
+        selected = selectedList,
+        totalCents = selectedTotal,
+        baseCode = baseCode,
+        accounts = accounts,
+        accountGroups = accountGroups,
+        balances = balances,
+        currencies = currencies,
+        amountsHidden = amountsHidden,
+        onToggleAmountsHidden = onToggleAmountsHidden,
+        onConfirm = { accId, confirmTimeMs, actualCents, merge ->
+            showConfirmSheet = false
+            val ids = selectedList.map { it.id }
+            val noteSuffix = tr(if (selectedTab == 0) "pre.note_received" else "pre.note_paid")
+            scope.launch {
+                val ok = detailRepository.confirmPreDetails(
+                    selectedIds = ids,
+                    targetAccountId = accId,
+                    confirmTimeMs = confirmTimeMs,
+                    actualAmountCents = actualCents,
+                    merge = merge,
+                    noteSuffix = noteSuffix,
+                )
+                if (ok) {
+                    selectedIds = emptySet()
+                    onShowNotice(tr("pre.confirmed_done"))
+                } else {
+                    onShowNotice(tr("pre.confirmed_failed"))
+                }
+            }
+        },
+        onDismiss = { showConfirmSheet = false },
+    )
+
+    AppConfirmDialog(
+        show = showDeleteConfirm,
+        title = tr("pre.delete_title"),
+        summary = tr("pre.delete_summary", selectedList.size),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showDeleteConfirm = false
+            val ids = selectedList.map { it.id }
+            scope.launch {
+                detailRepository.softDeleteDetails(ids)
+                selectedIds = emptySet()
+                onShowNotice(tr("common.deleted"))
+            }
+        },
+        onDismissRequest = { showDeleteConfirm = false },
+    )
+}
+
+@Composable
+private fun PreConfirmSheet(
+    show: Boolean,
+    isReceivable: Boolean,
+    selected: List<DetailEntity>,
+    totalCents: Long,
+    baseCode: String,
+    accounts: List<AccountEntity>,
+    accountGroups: List<AccountGroupEntity>,
+    balances: Map<Long, Long>,
+    currencies: Map<Int, CurrencyEntity>,
+    amountsHidden: Boolean,
+    onToggleAmountsHidden: () -> Unit,
+    onConfirm: (accountId: Long, timeMs: Long, actualCents: Long?, merge: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val amountInput = rememberTextFieldState()
+    var targetAccountId by remember { mutableLongStateOf(0L) }
+    var confirmTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var merge by remember { mutableStateOf(false) }
+    var showAccountPicker by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+
+    LaunchedEffect(show, totalCents) {
+        if (show) {
+            amountInput.setTextAndPlaceCursorAtEnd(Money.format(totalCents, showSymbol = false, grouping = false))
+            confirmTimeMs = System.currentTimeMillis()
+            merge = false
+            if (targetAccountId == 0L || accounts.none { it.id == targetAccountId }) {
+                targetAccountId = selected.firstOrNull()?.accountId?.takeIf { id -> accounts.any { it.id == id } }
+                    ?: accounts.firstOrNull()?.id ?: 0L
+            }
+        }
+    }
+
+    val parsedActual = Money.yuanStringToCents(amountInput.text.toString())
+    val showSplitHint = selected.size == 1 && parsedActual != null && parsedActual in 1 until totalCents
+    val targetAcc = accounts.firstOrNull { it.id == targetAccountId }
+
+    AppBottomSheet(
+        show = show,
+        title = tr(if (isReceivable) "pre.confirm_receive" else "pre.confirm_pay"),
+        onDismissRequest = onDismiss,
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (selected.size == 1) {
+                TextField(
+                    state = amountInput,
+                    label = tr("pre.actual_amount"),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (showSplitHint) {
+                Text(
+                    text = tr(
+                        "pre.split_preview",
+                        Money.format(parsedActual, baseCode),
+                        Money.format(totalCents - parsedActual, baseCode),
+                    ),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                cornerRadius = AppCardRadius,
+                insideMargin = PaddingValues(0.dp),
+            ) {
+                BasicComponent(
+                    title = tr("reimburse.target_account"),
+                    endActions = {
+                        Text(targetAcc?.name ?: tr("detail.create.account_pick"), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                    },
+                    onClick = { showAccountPicker = true },
+                )
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                BasicComponent(
+                    title = tr("reimburse.confirm_date"),
+                    endActions = {
+                        Text(dayFmt.format(Date(confirmTimeMs)), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                    },
+                    onClick = { showDatePicker = true },
+                )
+                if (selected.size > 1) {
+                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                    SwitchPreference(
+                        title = tr("pre.merge_toggle"),
+                        summary = tr("pre.merge_summary"),
+                        checked = merge,
+                        onCheckedChange = { merge = it },
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    if (targetAccountId > 0L) {
+                        onConfirm(
+                            targetAccountId,
+                            confirmTimeMs,
+                            if (selected.size == 1) parsedActual else null,
+                            merge,
+                        )
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(
+                    tr(if (isReceivable) "pre.confirm_receive" else "pre.confirm_pay"),
+                    color = MiuixTheme.colorScheme.onPrimary,
+                )
+            }
+        }
+    }
+
+    AccountPickerSheet(
+        show = showAccountPicker,
+        accounts = accounts,
+        accountGroups = accountGroups,
+        balances = balances,
+        currencies = currencies,
+        selectedAccountId = targetAccountId,
+        amountsHidden = amountsHidden,
+        onToggleAmountsHidden = onToggleAmountsHidden,
+        canMulti = false,
+        totalAmountCents = parsedActual ?: totalCents,
+        initialMulti = emptyList(),
+        onSelectSingle = { targetAccountId = it.id },
+        onConfirmMulti = {},
+        onDismiss = { showAccountPicker = false },
+    )
+    DateTimePickerSheet(
+        show = showDatePicker,
+        initialTimeMs = confirmTimeMs,
+        onConfirm = { confirmTimeMs = it },
+        onDismiss = { showDatePicker = false },
+    )
+}
