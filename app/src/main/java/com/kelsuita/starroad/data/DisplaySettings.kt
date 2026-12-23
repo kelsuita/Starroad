@@ -74,11 +74,29 @@ data class FeatureSwitches(
     val incomeBigCategory: Boolean = true,
 )
 
+object ChartCardIds {
+    const val EXPENSE = "expense"
+    const val INCOME = "income"
+    const val COMPARE = "compare"
+    const val SUMMARY = "summary"
+
+    val defaultOrder: List<String> = listOf(EXPENSE, INCOME, COMPARE, SUMMARY)
+}
+
+@Serializable
+data class ChartHomeConfig(
+    val showSummary: Boolean = true,
+    val showTagNone: Boolean = true,
+    val showShopNone: Boolean = true,
+    val cardOrder: List<String> = ChartCardIds.defaultOrder,
+)
+
 @Serializable
 data class DisplaySettings(
     val home: HomeCustomConfig = HomeCustomConfig(),
     val dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     val features: FeatureSwitches = FeatureSwitches(),
+    val chart: ChartHomeConfig = ChartHomeConfig(),
 )
 
 @Serializable

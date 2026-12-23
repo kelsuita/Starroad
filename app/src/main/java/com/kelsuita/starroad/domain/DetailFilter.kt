@@ -22,6 +22,10 @@ data class DetailFilterCriteria(
     val onlyWithImage: Boolean = false,
     val onlyPre: Boolean = false,
     val hideSystem: Boolean = true,
+    val excludeNotInclude: Boolean = false,
+    val excludeBx: Boolean = false,
+    val onlyNoTag: Boolean = false,
+    val onlyNoShop: Boolean = false,
 ) {
     val activeFilterCount: Int
         get() {
@@ -37,6 +41,10 @@ data class DetailFilterCriteria(
             if (onlyWithImage) c++
             if (onlyPre) c++
             if (!hideSystem) c++
+            if (excludeNotInclude) c++
+            if (excludeBx) c++
+            if (onlyNoTag) c++
+            if (onlyNoShop) c++
             return c
         }
 }
@@ -75,6 +83,10 @@ object DetailFilterEngine {
                 if (d.isPre != 0) return@filter false
             }
             if (criteria.hideSystem && d.detailType == 4) return@filter false
+            if (criteria.excludeNotInclude && d.isNotInclude != 0) return@filter false
+            if (criteria.excludeBx && d.bx != 0) return@filter false
+            if (criteria.onlyNoTag && d.tagId != 0L) return@filter false
+            if (criteria.onlyNoShop && d.shopId != 0L) return@filter false
             if (criteria.range != null && !criteria.range.contains(d.timeMs)) return@filter false
             if (criteria.detailTypes.isNotEmpty() && d.detailType !in criteria.detailTypes) return@filter false
             if (criteria.accountIds.isNotEmpty() && d.accountId !in criteria.accountIds && d.account2Id !in criteria.accountIds) {

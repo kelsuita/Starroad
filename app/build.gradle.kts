@@ -219,6 +219,9 @@ dependencies {
     implementation("io.github.kyant0:backdrop:2.0.2")
     implementation("io.github.kyant0:shapes:1.2.1")
 
+    // Vico 3.4.0 charts (no Material 3 wrapper)
+    implementation("com.patrykandpatrick.vico:compose:3.4.0")
+
     // Room 2.8.5
     implementation("androidx.room:room-runtime:2.8.5")
     implementation("androidx.room:room-ktx:2.8.5")
