@@ -1,0 +1,28 @@
+# Gradle / Android build outputs
+.gradle/
+build/
+app/build/
+.kotlin/
+*.hprof
+*.apk
+*.aab
+*.ap_
+*.dex
+*.apk.idsig
+
+# Local environment & IDE
+local.properties
+.idea/
+*.iml
+.vscode/
+.temp/
+.DS_Store
+Thumbs.db
+
+# Signing keys & credentials (NEVER commit)
+starroad-release.keystore
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.pfx
