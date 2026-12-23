@@ -631,6 +631,8 @@ internal fun CreditsPage(
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         CreditRow("Room", tr("about.credits_room"), "Android", "https://developer.android.com/training/data-storage/room")
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        CreditRow("Vico", tr("about.credits_vico"), "GitHub", "https://github.com/patrykandpatrick/vico")
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("kotlinx.serialization", tr("about.credits_serialization"), "GitHub", "https://github.com/Kotlin/kotlinx.serialization")
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         CreditRow("OkHttp", tr("about.credits_okhttp"), "GitHub", "https://github.com/square/okhttp")

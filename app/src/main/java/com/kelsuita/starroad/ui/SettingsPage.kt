@@ -40,6 +40,7 @@ internal fun SettingsPage(
     onOpenBookData: () -> Unit,
     onOpenTheme: () -> Unit,
     onOpenAccountingSettings: () -> Unit,
+    onOpenChartSettings: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenSecurity: () -> Unit,
     onOpenExtension: () -> Unit,
@@ -126,6 +127,11 @@ internal fun SettingsPage(
                                 title = tr("settings.accounting"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Orange, iconAccounting) },
                                 onClick = onOpenAccountingSettings,
+                            )
+                            SettingsEntryRow(
+                                title = tr("settings.chart"),
+                                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconChart) },
+                                onClick = onOpenChartSettings,
                             )
                             SettingsEntryRow(
                                 title = tr("settings.notifications"),

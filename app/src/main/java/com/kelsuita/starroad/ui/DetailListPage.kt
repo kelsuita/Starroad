@@ -51,6 +51,7 @@ import com.kelsuita.starroad.domain.DatePeriods
 import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
+import com.kelsuita.starroad.domain.PeriodRange
 import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
 import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
 import java.text.SimpleDateFormat
@@ -93,6 +94,9 @@ internal fun DetailListPage(
     monthStart: Int,
     amountsHidden: Boolean,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),
+    drillTitle: String? = null,
+    initialCriteria: DetailFilterCriteria? = null,
+    fixedRange: PeriodRange? = null,
     detailRepository: DetailRepository,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -115,7 +119,7 @@ internal fun DetailListPage(
 
     var viewMode by remember { mutableIntStateOf(0) } // 0 = month, 1 = year, 2 = all
     var anchorDate by remember { mutableStateOf(LocalDate.now(zone)) }
-    var filterCriteria by remember { mutableStateOf(DetailFilterCriteria()) }
+    var filterCriteria by remember { mutableStateOf(initialCriteria ?: DetailFilterCriteria()) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
     // Multi-select mode (NO export button per §5.2 & §6)
@@ -133,8 +137,9 @@ internal fun DetailListPage(
     }
 
     val anchorMs = remember(anchorDate) { anchorDate.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val activeRange = remember(viewMode, anchorMs, monthStart) {
-        when (viewMode) {
+    val activeRange = remember(viewMode, anchorMs, monthStart, fixedRange) {
+        if (fixedRange != null) fixedRange
+        else when (viewMode) {
             0 -> DatePeriods.monthRange(anchorMs, monthStart, zone)
             1 -> DatePeriods.yearRange(anchorMs, monthStart, zone)
             else -> null
@@ -159,7 +164,7 @@ internal fun DetailListPage(
         }
     }
 
-    val periodLabel = when (viewMode) {
+    val periodLabel = drillTitle ?: when (viewMode) {
         0 -> tr("detail.list.month_title", anchorDate.year, anchorDate.monthValue)
         1 -> tr("detail.list.year_title", anchorDate.year)
         else -> tr("detail.list.mode_all")
@@ -285,39 +290,41 @@ internal fun DetailListPage(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     // Date granularity segmented bar + arrows
-                    item(key = "period_bar") {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            IconButton(
-                                onClick = {
-                                    anchorDate = if (viewMode == 0) anchorDate.minusMonths(1) else anchorDate.minusYears(1)
-                                },
-                                enabled = viewMode != 2,
+                    if (drillTitle == null && fixedRange == null) {
+                        item(key = "period_bar") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
-                                Icon(iconBack, null, tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
-                            }
-                            Box(Modifier.weight(1f)) {
-                                SegmentedTypeRow(
-                                    tabs = listOf(
-                                        tr("detail.list.mode_month"),
-                                        tr("detail.list.mode_year"),
-                                        tr("detail.list.mode_all"),
-                                    ),
-                                    selectedIndex = viewMode,
-                                    onSelect = { viewMode = it },
-                                    insideCard = true,
-                                )
-                            }
-                            IconButton(
-                                onClick = {
-                                    anchorDate = if (viewMode == 0) anchorDate.plusMonths(1) else anchorDate.plusYears(1)
-                                },
-                                enabled = viewMode != 2,
-                            ) {
-                                Icon(iconChevronForward, null, tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                                IconButton(
+                                    onClick = {
+                                        anchorDate = if (viewMode == 0) anchorDate.minusMonths(1) else anchorDate.minusYears(1)
+                                    },
+                                    enabled = viewMode != 2,
+                                ) {
+                                    Icon(iconBack, null, tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                                }
+                                Box(Modifier.weight(1f)) {
+                                    SegmentedTypeRow(
+                                        tabs = listOf(
+                                            tr("detail.list.mode_month"),
+                                            tr("detail.list.mode_year"),
+                                            tr("detail.list.mode_all"),
+                                        ),
+                                        selectedIndex = viewMode,
+                                        onSelect = { viewMode = it },
+                                        insideCard = true,
+                                    )
+                                }
+                                IconButton(
+                                    onClick = {
+                                        anchorDate = if (viewMode == 0) anchorDate.plusMonths(1) else anchorDate.plusYears(1)
+                                    },
+                                    enabled = viewMode != 2,
+                                ) {
+                                    Icon(iconChevronForward, null, tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                                }
                             }
                         }
                     }

@@ -38,6 +38,7 @@ import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.ExtensionSettings
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.ReminderSettings
+import com.kelsuita.starroad.data.db.AppConfigEntity
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.navTabOrderForPreset
@@ -47,7 +48,9 @@ import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
+import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.NetAssetsCalculator
+import com.kelsuita.starroad.domain.PeriodRange
 import com.kelsuita.starroad.domain.ReimbursementEngine
 import com.kelsuita.starroad.sync.QuickSync
 import com.kelsuita.starroad.sync.WebDavBackup
@@ -69,11 +72,13 @@ import com.kelsuita.starroad.ui.BookManagePage
 import com.kelsuita.starroad.ui.BookPickerSheet
 import com.kelsuita.starroad.ui.CalendarPage
 import com.kelsuita.starroad.ui.CategoryManagePage
-import com.kelsuita.starroad.ui.ChartPlaceholderPage
+import com.kelsuita.starroad.ui.ChartPage
+import com.kelsuita.starroad.ui.ChartSettingsPage
 import com.kelsuita.starroad.ui.CommonRemarkManagePage
 import com.kelsuita.starroad.ui.CreatePreferencesPage
 import com.kelsuita.starroad.ui.CreditsPage
 import com.kelsuita.starroad.ui.CurrencyManagePage
+import com.kelsuita.starroad.ui.CustomChartHomePage
 import com.kelsuita.starroad.ui.CustomHomeSettingsPage
 import com.kelsuita.starroad.ui.CycleEditPage
 import com.kelsuita.starroad.ui.CycleListPage
@@ -162,7 +167,24 @@ internal sealed interface StarroadRoute : NavKey {
     ) : StarroadRoute
     @Serializable data object Reimbursement : StarroadRoute
     @Serializable data class ReceivablePayable(val initialTab: Int = 0) : StarroadRoute
-    @Serializable data object DetailList : StarroadRoute
+    @Serializable data class DetailList(
+        val drillTitle: String? = null,
+        val startMs: Long? = null,
+        val endMs: Long? = null,
+        val detailType: Int? = null,
+        val smallTypeId: Long = 0L,
+        val bigTypeId: Long = 0L,
+        val tagId: Long = 0L,
+        val shopId: Long = 0L,
+        val accountId: Long = 0L,
+        val onlyNoTag: Boolean = false,
+        val onlyNoShop: Boolean = false,
+        val excludeNotInclude: Boolean = false,
+        val excludeBx: Boolean = false,
+        val allBooks: Boolean = false,
+    ) : StarroadRoute
+    @Serializable data object ChartSettings : StarroadRoute
+    @Serializable data object CustomChartHome : StarroadRoute
     @Serializable data object DetailSearch : StarroadRoute
     @Serializable data object Calendar : StarroadRoute
     @Serializable data object AccountSort : StarroadRoute
@@ -508,7 +530,7 @@ internal fun StarroadApp(
                                         onOpenSearch = { backStack.add(StarroadRoute.DetailSearch) },
                                         onOpenCalendar = { backStack.add(StarroadRoute.Calendar) },
                                         onOpenBackup = { backStack.add(StarroadRoute.Backup) },
-                                        onOpenDetailList = { backStack.add(StarroadRoute.DetailList) },
+                                        onOpenDetailList = { backStack.add(StarroadRoute.DetailList()) },
                                         onOpenCycle = { backStack.add(StarroadRoute.CycleList) },
                                         onOpenReimbursement = { backStack.add(StarroadRoute.Reimbursement) },
                                         onOpenReceivablePayable = { backStack.add(StarroadRoute.ReceivablePayable()) },
@@ -548,7 +570,43 @@ internal fun StarroadApp(
                                         onOpenAccountDetail = { id -> backStack.add(StarroadRoute.AccountDetail(id)) },
                                         contentPadding = shellPadding,
                                     )
-                                    2 -> ChartPlaceholderPage(contentPadding = shellPadding)
+                                    2 -> ChartPage(
+                                        books = books,
+                                        currentBook = currentBook,
+                                        allDetails = allDetails,
+                                        accounts = accounts,
+                                        members = members,
+                                        currencies = currencies,
+                                        monthStart = monthStart,
+                                        weekStart = weekStart,
+                                        displaySettings = displaySettings,
+                                        amountsHidden = appearance.amountsHidden,
+                                        onToggleAmountsHidden = onToggleAmountsHidden,
+                                        onOpenAddAccount = { backStack.add(StarroadRoute.AccountEdit(null)) },
+                                        onOpenChartSettings = { backStack.add(StarroadRoute.ChartSettings) },
+                                        onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
+                                        onDrillDown = { req ->
+                                            backStack.add(
+                                                StarroadRoute.DetailList(
+                                                    drillTitle = req.title,
+                                                    startMs = req.range?.startMs,
+                                                    endMs = req.range?.endMs,
+                                                    detailType = req.detailType,
+                                                    smallTypeId = req.smallTypeId,
+                                                    bigTypeId = req.bigTypeId,
+                                                    tagId = req.tagId,
+                                                    shopId = req.shopId,
+                                                    accountId = req.accountId,
+                                                    onlyNoTag = req.onlyNoTag,
+                                                    onlyNoShop = req.onlyNoShop,
+                                                    excludeNotInclude = true,
+                                                    excludeBx = true,
+                                                    allBooks = req.allBooks,
+                                                ),
+                                            )
+                                        },
+                                        contentPadding = shellPadding,
+                                    )
                                     else -> MorePage(
                                         onOpenAutoAccounting = { backStack.add(StarroadRoute.AutoAccounting) },
                                         onOpenCycle = { backStack.add(StarroadRoute.CycleList) },
@@ -745,11 +803,33 @@ internal fun StarroadApp(
                         )
                     }
 
-                    entry<StarroadRoute.DetailList> {
+                    entry<StarroadRoute.DetailList> { route ->
+                        val drillDetails = if (route.allBooks) allDetails else bookDetails
+                        val range = if (route.startMs != null && route.endMs != null) {
+                            PeriodRange(route.startMs, route.endMs)
+                        } else {
+                            null
+                        }
+                        val initialCriteria = if (route.drillTitle != null) {
+                            DetailFilterCriteria(
+                                detailTypes = route.detailType?.let { setOf(it) } ?: emptySet(),
+                                smallTypeIds = if (route.smallTypeId > 0L) setOf(route.smallTypeId) else emptySet(),
+                                bigTypeIds = if (route.bigTypeId > 0L) setOf(route.bigTypeId) else emptySet(),
+                                tagIds = if (route.tagId > 0L) setOf(route.tagId) else emptySet(),
+                                shopIds = if (route.shopId > 0L) setOf(route.shopId) else emptySet(),
+                                accountIds = if (route.accountId > 0L) setOf(route.accountId) else emptySet(),
+                                onlyNoTag = route.onlyNoTag,
+                                onlyNoShop = route.onlyNoShop,
+                                excludeNotInclude = route.excludeNotInclude,
+                                excludeBx = route.excludeBx,
+                            )
+                        } else {
+                            null
+                        }
                         DetailListPage(
                             currentBook = currentBook,
                             books = books,
-                            details = bookDetails,
+                            details = drillDetails,
                             accounts = accounts,
                             smallCategories = smallCategories,
                             tags = tags,
@@ -758,6 +838,9 @@ internal fun StarroadApp(
                             monthStart = monthStart,
                             amountsHidden = appearance.amountsHidden,
                             dataDisplay = displaySettings.dataDisplay,
+                            drillTitle = route.drillTitle,
+                            initialCriteria = initialCriteria,
+                            fixedRange = range,
                             detailRepository = detailRepository,
                             onBack = { backStack.removeLastOrNull() },
                             onOpenSearch = { backStack.add(StarroadRoute.DetailSearch) },
@@ -765,6 +848,39 @@ internal fun StarroadApp(
                             onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onCreateDetail = { backStack.add(StarroadRoute.DetailCreate()) },
                             onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.ChartSettings> {
+                        ChartSettingsPage(
+                            monthStart = monthStart,
+                            weekStart = weekStart,
+                            onUpdateMonthStart = { day ->
+                                scope.launch {
+                                    database.appConfigDao().put(
+                                        AppConfigEntity(DatabaseSeeder.KEY_MONTH_START, day.coerceIn(1, 28).toString()),
+                                    )
+                                }
+                            },
+                            onUpdateWeekStart = { day ->
+                                scope.launch {
+                                    database.appConfigDao().put(
+                                        AppConfigEntity(DatabaseSeeder.KEY_WEEK_START, day.coerceIn(1, 7).toString()),
+                                    )
+                                }
+                            },
+                            onOpenCustomChartHome = { backStack.add(StarroadRoute.CustomChartHome) },
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.CustomChartHome> {
+                        CustomChartHomePage(
+                            config = displaySettings.chart,
+                            onUpdate = { next ->
+                                onUpdateDisplaySettings(displaySettings.copy(chart = next))
+                            },
+                            onBack = { backStack.removeLastOrNull() },
                         )
                     }
 
@@ -847,6 +963,7 @@ internal fun StarroadApp(
                             onOpenBookData = { backStack.add(StarroadRoute.BookData) },
                             onOpenTheme = { backStack.add(StarroadRoute.ThemeSettings) },
                             onOpenAccountingSettings = { backStack.add(StarroadRoute.AccountingSettings) },
+                            onOpenChartSettings = { backStack.add(StarroadRoute.ChartSettings) },
                             onOpenNotifications = { backStack.add(StarroadRoute.Notifications) },
                             onOpenSecurity = { backStack.add(StarroadRoute.AppLock) },
                             onOpenExtension = { backStack.add(StarroadRoute.Extension) },
