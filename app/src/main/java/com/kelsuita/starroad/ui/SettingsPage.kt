@@ -41,6 +41,7 @@ internal fun SettingsPage(
     onOpenTheme: () -> Unit,
     onOpenAccountingSettings: () -> Unit,
     onOpenNotifications: () -> Unit,
+    onOpenSecurity: () -> Unit,
     onOpenExtension: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenRecycle: () -> Unit,
@@ -138,7 +139,7 @@ internal fun SettingsPage(
                             SettingsEntryRow(
                                 title = tr("settings.security"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Green, iconSecurity) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenSecurity,
                             )
                             SettingsEntryRow(
                                 title = tr("settings.extension"),

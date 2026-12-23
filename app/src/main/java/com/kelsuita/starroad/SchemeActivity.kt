@@ -33,6 +33,20 @@ class SchemeActivity : ComponentActivity() {
             finish()
             return
         }
+        val lock = app.preferences.appLockSettings()
+        if (lock.enabled) {
+            val bootCount = runCatching {
+                android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
+            }.getOrDefault(-1)
+            val elapsed = android.os.SystemClock.elapsedRealtime()
+            val unlocked = lock.persistUnlocked &&
+                app.preferences.hasValidPersistedUnlock(bootCount, elapsed, lock.lockAfterReboot)
+            if (!unlocked) {
+                Toast.makeText(this, tr("scheme.error_locked"), Toast.LENGTH_SHORT).show()
+                finish()
+                return
+            }
+        }
         val uri = intent?.data
         if (uri == null) {
             Toast.makeText(this, tr("scheme.error_param"), Toast.LENGTH_SHORT).show()

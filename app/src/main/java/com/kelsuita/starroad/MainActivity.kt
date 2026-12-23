@@ -1,15 +1,25 @@
 package com.kelsuita.starroad
 
 import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -17,22 +27,35 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowInsetsControllerCompat
+import com.kelsuita.starroad.data.AppLock
+import com.kelsuita.starroad.data.AppLockSettings
 import com.kelsuita.starroad.data.AppUpdates
+import com.kelsuita.starroad.data.Biometrics
 import com.kelsuita.starroad.data.KEY_COLOR_VALUES
 import com.kelsuita.starroad.data.UpdateNotifications
 import com.kelsuita.starroad.data.normalizeUiScale
 import com.kelsuita.starroad.data.withMonet
+import com.kelsuita.starroad.sync.LocalBackupService
+import com.kelsuita.starroad.sync.QuickSync
+import com.kelsuita.starroad.sync.QuickSyncOutcome
 import com.kelsuita.starroad.sync.ReminderNotifications
 import com.kelsuita.starroad.sync.ReminderScheduler
+import com.kelsuita.starroad.sync.WebDavBackup
+import com.kelsuita.starroad.sync.WebDavBackupScheduler
+import com.kelsuita.starroad.sync.WebDavSettings
+import com.kelsuita.starroad.ui.AppLockGate
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalExpenseRedIncomeGreen
 import com.kelsuita.starroad.ui.LocalStockPalette
 import com.kelsuita.starroad.ui.StarroadBackPreview
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
@@ -59,6 +82,24 @@ private fun monetSeedColor(context: Context): Color? {
 class MainActivity : ComponentActivity() {
     private var resumeTick by mutableIntStateOf(0)
     private var pendingDeepRoute by mutableStateOf<String?>(null)
+    private var appLocked by mutableStateOf(false)
+    private var lockSettings by mutableStateOf(AppLockSettings())
+    private var pausedAt = 0L
+    private var quickSyncConflict by mutableStateOf<WebDavBackup?>(null)
+    private var pinPepper: ByteArray? = null
+
+    private val screenOffReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != Intent.ACTION_SCREEN_OFF) return
+            val prefs = (application as StarroadApplication).preferences
+            val settings = prefs.appLockSettings()
+            if (!settings.enabled || !settings.lockOnScreenOff) return
+            prefs.clearAppLockPersistedUnlock()
+            lockSettings = settings
+            appLocked = true
+            pausedAt = 0L
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -67,11 +108,22 @@ class MainActivity : ComponentActivity() {
 
         val app = application as StarroadApplication
         val prefs = app.preferences
+        pinPepper = WebDavSettings.pinPepper(this)
+        ContextCompat.registerReceiver(
+            this,
+            screenOffReceiver,
+            IntentFilter(Intent.ACTION_SCREEN_OFF),
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         UpdateNotifications.ensureChannel(this)
         ReminderNotifications.ensureChannels(this)
-        if (savedInstanceState == null) {
+        if (savedInstanceState != null) {
+            appLocked = savedInstanceState.getBoolean(STATE_APP_LOCKED, false)
+            pausedAt = savedInstanceState.getLong(STATE_PAUSED_AT, 0L)
+        } else {
             handleLaunchIntent(intent)
         }
+        refreshAppLock(initial = savedInstanceState == null)
 
         setContent {
             var appearance by remember { mutableStateOf(prefs.appearance()) }
@@ -129,6 +181,15 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightStatusBars = !dark
                     isAppearanceLightNavigationBars = !dark
                 }
+                val blockCapture = appLocked || !lockSettings.allowScreenshots
+                if (blockCapture) {
+                    window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    setRecentsScreenshotEnabled(!(lockSettings.enabled || !lockSettings.allowScreenshots))
+                }
             }
 
             val baseDensity = LocalDensity.current
@@ -138,6 +199,8 @@ class MainActivity : ComponentActivity() {
                     fontScale = baseDensity.fontScale,
                 )
             }
+
+            val biometricAvailable = remember(resumeTick) { Biometrics.isAvailable(this@MainActivity) }
 
             CompositionLocalProvider(
                 LocalDensity provides scaledDensity,
@@ -153,74 +216,240 @@ class MainActivity : ComponentActivity() {
                         MiuixTheme.colorScheme
                     }
                     MiuixTheme(colors = scheme) {
-                        StarroadApp(
-                            activity = this,
-                            database = app.database,
-                            importRepository = app.importRepository,
-                            detailRepository = app.detailRepository,
-                            masterDataRepository = app.masterDataRepository,
-                            appearance = appearance,
-                            accountingSettings = accountingSettings,
-                            displaySettings = displaySettings,
-                            reminderSettings = reminderSettings,
-                            extensionSettings = extensionSettings,
-                            developerMode = developerMode,
-                            monetAvailable = monetAvailable,
-                            dark = dark,
-                            pendingDeepRoute = pendingDeepRoute,
-                            onClearDeepRoute = { pendingDeepRoute = null },
-                            onToggleAmountsHidden = {
-                                val next = appearance.copy(amountsHidden = !appearance.amountsHidden)
-                                prefs.setAppearance(next)
-                                appearance = next
-                            },
-                            onUpdateAppearance = { next ->
-                                prefs.setAppearance(next)
-                                appearance = next
-                            },
-                            onUpdateAccountingSettings = { next ->
-                                prefs.setAccountingSettings(next)
-                                accountingSettings = next
-                            },
-                            onUpdateDisplaySettings = { next ->
-                                prefs.setDisplaySettings(next)
-                                displaySettings = next
-                            },
-                            onUpdateReminderSettings = { next ->
-                                prefs.setReminderSettings(next)
-                                reminderSettings = next
-                            },
-                            onUpdateExtensionSettings = { next ->
-                                prefs.setExtensionSettings(next)
-                                extensionSettings = next
-                            },
-                            onSetDeveloperMode = { enabled ->
-                                prefs.setDeveloperMode(enabled)
-                                developerMode = enabled
-                                if (!enabled) appearance = prefs.appearance()
-                            },
-                            onLanguageChange = { lang ->
-                                prefs.setLanguage(lang)
-                            },
-                        )
+                        Box(Modifier.fillMaxSize()) {
+                            StarroadApp(
+                                activity = this@MainActivity,
+                                database = app.database,
+                                prefs = prefs,
+                                importRepository = app.importRepository,
+                                detailRepository = app.detailRepository,
+                                masterDataRepository = app.masterDataRepository,
+                                appearance = appearance,
+                                accountingSettings = accountingSettings,
+                                displaySettings = displaySettings,
+                                reminderSettings = reminderSettings,
+                                extensionSettings = extensionSettings,
+                                lockSettings = lockSettings,
+                                biometricAvailable = biometricAvailable,
+                                developerMode = developerMode,
+                                monetAvailable = monetAvailable,
+                                dark = dark,
+                                pendingDeepRoute = pendingDeepRoute,
+                                quickSyncConflict = quickSyncConflict,
+                                onClearDeepRoute = { pendingDeepRoute = null },
+                                onClearQuickSyncConflict = { quickSyncConflict = null },
+                                onReloadAllSettings = {
+                                    appearance = prefs.appearance()
+                                    accountingSettings = prefs.accountingSettings()
+                                    displaySettings = prefs.displaySettings()
+                                    reminderSettings = prefs.reminderSettings()
+                                    extensionSettings = prefs.extensionSettings()
+                                    developerMode = prefs.developerMode()
+                                },
+                                onToggleAmountsHidden = {
+                                    val next = appearance.copy(amountsHidden = !appearance.amountsHidden)
+                                    prefs.setAppearance(next)
+                                    appearance = next
+                                },
+                                onUpdateAppearance = { next ->
+                                    prefs.setAppearance(next)
+                                    appearance = next
+                                },
+                                onUpdateAccountingSettings = { next ->
+                                    prefs.setAccountingSettings(next)
+                                    accountingSettings = next
+                                },
+                                onUpdateDisplaySettings = { next ->
+                                    prefs.setDisplaySettings(next)
+                                    displaySettings = next
+                                },
+                                onUpdateReminderSettings = { next ->
+                                    prefs.setReminderSettings(next)
+                                    reminderSettings = next
+                                },
+                                onUpdateExtensionSettings = { next ->
+                                    prefs.setExtensionSettings(next)
+                                    extensionSettings = next
+                                },
+                                onUpdateLockSettings = { next ->
+                                    prefs.setAppLockAutoSeconds(next.autoLockSeconds)
+                                    prefs.setAppLockOnScreenOff(next.lockOnScreenOff)
+                                    prefs.setAppLockAllowScreenshots(next.allowScreenshots)
+                                    prefs.setAppLockPersistUnlocked(next.persistUnlocked)
+                                    prefs.setAppLockAfterReboot(next.lockAfterReboot)
+                                    prefs.setAppLockBiometric(next.biometricEnabled)
+                                    prefs.setAppLockBioConfirm(next.biometricRequireConfirmation)
+                                    prefs.setAppLockBioTimeout(next.biometricTimeoutSeconds)
+                                    prefs.setAppLockBioAuto(next.autoUnlockBiometric)
+                                    lockSettings = prefs.appLockSettings()
+                                },
+                                onSaveLockPassword = { pw, enable ->
+                                    val hash = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                        AppLock.hashPin(pw, pepper = pinPepper)
+                                    }
+                                    prefs.savePinHash(hash, pw.length, enable)
+                                    if (enable) {
+                                        prefs.recordUnlock(false, System.currentTimeMillis(), deviceBootCount(), SystemClock.elapsedRealtime())
+                                    }
+                                    lockSettings = prefs.appLockSettings()
+                                    true
+                                },
+                                onVerifyLockPassword = { pw -> verifyStoredPassword(prefs, pw) },
+                                onDisableAndClearLock = {
+                                    prefs.clearPinAndDisableLock()
+                                    lockSettings = prefs.appLockSettings()
+                                    appLocked = false
+                                },
+                                onLockNow = {
+                                    if (lockSettings.enabled) {
+                                        prefs.clearAppLockPersistedUnlock()
+                                        appLocked = true
+                                    }
+                                },
+                                onSetDeveloperMode = { enabled ->
+                                    prefs.setDeveloperMode(enabled)
+                                    developerMode = enabled
+                                    if (!enabled) appearance = prefs.appearance()
+                                },
+                                onLanguageChange = { lang ->
+                                    prefs.setLanguage(lang)
+                                },
+                            )
+
+                            AnimatedVisibility(
+                                visible = appLocked,
+                                enter = EnterTransition.None,
+                                exit = fadeOut(tween(260)),
+                            ) {
+                                AppLockGate(
+                                    settings = lockSettings,
+                                    interactive = appLocked,
+                                    onVerifyPassword = { candidate ->
+                                        val ok = verifyStoredPassword(prefs, candidate)
+                                        if (ok) prefs.clearPinFailures() else prefs.recordPinFailure()
+                                        ok
+                                    },
+                                    retryAfterMillis = { prefs.pinRetryAfterMillis() },
+                                    failedAttempts = { prefs.pinFailedAttempts() },
+                                    biometricAllowed = {
+                                        !AppLock.biometricExpired(
+                                            prefs.lastPinUnlockAt(),
+                                            System.currentTimeMillis(),
+                                            lockSettings.biometricTimeoutSeconds,
+                                        )
+                                    },
+                                    onUnlocked = { usedBiometric ->
+                                        prefs.recordUnlock(
+                                            usedBiometric = usedBiometric,
+                                            now = System.currentTimeMillis(),
+                                            bootCount = deviceBootCount(),
+                                            elapsedMs = SystemClock.elapsedRealtime(),
+                                        )
+                                        appLocked = false
+                                        triggerForegroundSync(app)
+                                    },
+                                    onExit = { finish() },
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(screenOffReceiver) }
+        super.onDestroy()
+    }
+
+    override fun onPause() {
+        if (!isChangingConfigurations) {
+            val now = System.currentTimeMillis()
+            pausedAt = now
+            val prefs = (application as StarroadApplication).preferences
+            val settings = prefs.appLockSettings()
+            if (settings.enabled && settings.persistUnlocked && !appLocked) {
+                prefs.setAppLockBackgroundAt(now)
+            }
+        }
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
         val app = application as StarroadApplication
+        val prefs = app.preferences
+        refreshAppLock()
         AppUpdates.checkOnOpen(this, BuildConfig.VERSION_NAME)
-        ReminderScheduler.sync(this, app.preferences.reminderSettings())
+        ReminderScheduler.sync(this, prefs.reminderSettings())
+        WebDavBackupScheduler.ensure(this, prefs)
+        if (!appLocked) {
+            triggerForegroundSync(app)
+        }
         resumeTick++
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(STATE_APP_LOCKED, appLocked)
+        outState.putLong(STATE_PAUSED_AT, pausedAt)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         handleLaunchIntent(intent)
+    }
+
+    private fun verifyStoredPassword(prefs: com.kelsuita.starroad.data.PreferencesStore, candidate: String): Boolean {
+        val stored = prefs.pinHash()
+        if (stored.isBlank()) return false
+        return AppLock.verifyPin(candidate, stored, pepper = pinPepper)
+    }
+
+    private fun deviceBootCount(): Int = runCatching {
+        Settings.Global.getInt(contentResolver, Settings.Global.BOOT_COUNT, -1)
+    }.getOrDefault(-1)
+
+    private fun refreshAppLock(initial: Boolean = false) {
+        val prefs = (application as StarroadApplication).preferences
+        val settings = prefs.appLockSettings()
+        lockSettings = settings
+        if (!settings.enabled || !AppLock.usable(settings)) {
+            appLocked = false
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (initial) {
+            val persisted = settings.persistUnlocked &&
+                prefs.hasValidPersistedUnlock(deviceBootCount(), SystemClock.elapsedRealtime(), settings.lockAfterReboot)
+            if (!persisted) {
+                appLocked = true
+            } else {
+                val bgAt = prefs.appLockBackgroundAt()
+                val elapsed = if (bgAt > 0L) now - bgAt else -1L
+                appLocked = AppLock.shouldLock(true, settings.autoLockSeconds, elapsed)
+            }
+        } else if (!appLocked && pausedAt > 0L) {
+            if (AppLock.shouldLock(true, settings.autoLockSeconds, now - pausedAt)) {
+                appLocked = true
+            }
+            pausedAt = 0L
+        }
+    }
+
+    private fun triggerForegroundSync(app: StarroadApplication) {
+        val prefs = app.preferences
+        app.appScope.launch {
+            LocalBackupService.autoBackupIfDue(this@MainActivity, app.database, prefs)
+            if (prefs.quickSyncEnabled() && prefs.webDavBackupConfigured()) {
+                val outcome = runCatching { QuickSync.check(this@MainActivity, app.database, prefs) }.getOrNull()
+                if (outcome is QuickSyncOutcome.CloudConflict) {
+                    quickSyncConflict = outcome.backup
+                }
+            }
+        }
     }
 
     private fun handleLaunchIntent(intent: Intent?) {
@@ -236,5 +465,10 @@ class MainActivity : ComponentActivity() {
             pendingDeepRoute = route
             intent.removeExtra(ReminderNotifications.EXTRA_OPEN_ROUTE)
         }
+    }
+
+    private companion object {
+        const val STATE_APP_LOCKED = "starroad_app_locked"
+        const val STATE_PAUSED_AT = "starroad_paused_at"
     }
 }

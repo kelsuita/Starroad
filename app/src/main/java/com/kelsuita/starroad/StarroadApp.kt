@@ -24,15 +24,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.AccountingSettings
 import com.kelsuita.starroad.data.AppLanguage
+import com.kelsuita.starroad.data.AppLockSettings
 import com.kelsuita.starroad.data.AppUpdates
 import com.kelsuita.starroad.data.Appearance
+import com.kelsuita.starroad.data.BackupArchive
 import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.ExtensionSettings
+import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.ReminderSettings
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
@@ -43,6 +47,10 @@ import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.NetAssetsCalculator
+import com.kelsuita.starroad.sync.QuickSync
+import com.kelsuita.starroad.sync.WebDavBackup
+import com.kelsuita.starroad.sync.WebDavBackupLock
+import com.kelsuita.starroad.sync.WebDavBackupService
 import com.kelsuita.starroad.sync.lch.LchImportRepository
 import com.kelsuita.starroad.ui.AboutPage
 import com.kelsuita.starroad.ui.AccountDetailPage
@@ -51,6 +59,7 @@ import com.kelsuita.starroad.ui.AccountSortPage
 import com.kelsuita.starroad.ui.AccountingSettingsPage
 import com.kelsuita.starroad.ui.AccountsPage
 import com.kelsuita.starroad.ui.ActionOptionsPage
+import com.kelsuita.starroad.ui.AppLockSettingsPage
 import com.kelsuita.starroad.ui.AutoAccountingPage
 import com.kelsuita.starroad.ui.BackupPage
 import com.kelsuita.starroad.ui.BookDataSettingsPage
@@ -73,12 +82,14 @@ import com.kelsuita.starroad.ui.ExtensionPage
 import com.kelsuita.starroad.ui.FeatureSwitchesPage
 import com.kelsuita.starroad.ui.HomePage
 import com.kelsuita.starroad.ui.LinkSettingsPage
+import com.kelsuita.starroad.ui.LocalBackupPage
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.MemberManagePage
 import com.kelsuita.starroad.ui.MorePage
 import com.kelsuita.starroad.ui.NavigationBarSettingsPage
 import com.kelsuita.starroad.ui.NotificationSettingsPage
+import com.kelsuita.starroad.ui.QuickSyncConflictDialog
 import com.kelsuita.starroad.ui.RecycleBinPage
 import com.kelsuita.starroad.ui.ReimbursementSettingsPage
 import com.kelsuita.starroad.ui.RemarkSettingsPage
@@ -89,6 +100,7 @@ import com.kelsuita.starroad.ui.TagManagePage
 import com.kelsuita.starroad.ui.ThemeSettingsPage
 import com.kelsuita.starroad.ui.UpdateAvailableDialog
 import com.kelsuita.starroad.ui.UrlSchemeDocsPage
+import com.kelsuita.starroad.ui.WebDavBackupPage
 import com.kelsuita.starroad.ui.iconAccounts
 import com.kelsuita.starroad.ui.iconChart
 import com.kelsuita.starroad.ui.iconHome
@@ -99,6 +111,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
@@ -166,7 +179,10 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object RecycleBin : StarroadRoute
     @Serializable data object About : StarroadRoute
     @Serializable data object Credits : StarroadRoute
+    @Serializable data object AppLock : StarroadRoute
     @Serializable data object Backup : StarroadRoute
+    @Serializable data object LocalBackup : StarroadRoute
+    @Serializable data object WebDavBackup : StarroadRoute
     @Serializable data object AutoAccounting : StarroadRoute
 }
 
@@ -174,6 +190,7 @@ internal sealed interface StarroadRoute : NavKey {
 internal fun StarroadApp(
     activity: ComponentActivity?,
     database: StarroadDatabase,
+    prefs: PreferencesStore,
     importRepository: LchImportRepository,
     detailRepository: DetailRepository,
     masterDataRepository: MasterDataRepository,
@@ -182,20 +199,31 @@ internal fun StarroadApp(
     displaySettings: DisplaySettings,
     reminderSettings: ReminderSettings,
     extensionSettings: ExtensionSettings,
+    lockSettings: AppLockSettings,
+    biometricAvailable: Boolean,
     developerMode: Boolean,
     monetAvailable: Boolean,
     dark: Boolean,
     pendingDeepRoute: String?,
+    quickSyncConflict: WebDavBackup?,
     onClearDeepRoute: () -> Unit,
+    onClearQuickSyncConflict: () -> Unit,
+    onReloadAllSettings: () -> Unit,
     onToggleAmountsHidden: () -> Unit,
     onUpdateAppearance: (Appearance) -> Unit,
     onUpdateAccountingSettings: (AccountingSettings) -> Unit,
     onUpdateDisplaySettings: (DisplaySettings) -> Unit,
     onUpdateReminderSettings: (ReminderSettings) -> Unit,
     onUpdateExtensionSettings: (ExtensionSettings) -> Unit,
+    onUpdateLockSettings: (AppLockSettings) -> Unit,
+    onSaveLockPassword: suspend (String, Boolean) -> Boolean,
+    onVerifyLockPassword: (String) -> Boolean,
+    onDisableAndClearLock: () -> Unit,
+    onLockNow: () -> Unit,
     onSetDeveloperMode: (Boolean) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
 ) {
+    val context = LocalContext.current
     val pageBackground = MiuixTheme.colorScheme.background
     val blurActive = LocalBlurActive.current
     val modalBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
@@ -695,6 +723,7 @@ internal fun StarroadApp(
                             onOpenTheme = { backStack.add(StarroadRoute.ThemeSettings) },
                             onOpenAccountingSettings = { backStack.add(StarroadRoute.AccountingSettings) },
                             onOpenNotifications = { backStack.add(StarroadRoute.Notifications) },
+                            onOpenSecurity = { backStack.add(StarroadRoute.AppLock) },
                             onOpenExtension = { backStack.add(StarroadRoute.Extension) },
                             onOpenBackup = { backStack.add(StarroadRoute.Backup) },
                             onOpenRecycle = { backStack.add(StarroadRoute.RecycleBin) },
@@ -995,12 +1024,48 @@ internal fun StarroadApp(
                         CreditsPage(onBack = { backStack.removeLastOrNull() })
                     }
 
+                    entry<StarroadRoute.AppLock> {
+                        AppLockSettingsPage(
+                            settings = lockSettings,
+                            biometricAvailable = biometricAvailable,
+                            onUpdateSettings = onUpdateLockSettings,
+                            onSavePassword = onSaveLockPassword,
+                            onVerifyPassword = onVerifyLockPassword,
+                            onDisableAndClearPassword = onDisableAndClearLock,
+                            onLockNow = onLockNow,
+                            onOpenBackup = { backStack.add(StarroadRoute.Backup) },
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
                     entry<StarroadRoute.Backup> {
                         BackupPage(
                             importRepository = importRepository,
                             importLogs = importLogs,
                             onBack = { backStack.removeLastOrNull() },
-                            onPendingItemClick = { showNotice(tr("settings.node_pending")) },
+                            onOpenLocalBackup = { backStack.add(StarroadRoute.LocalBackup) },
+                            onOpenWebDavBackup = { backStack.add(StarroadRoute.WebDavBackup) },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.LocalBackup> {
+                        LocalBackupPage(
+                            database = database,
+                            prefs = prefs,
+                            onRestored = onReloadAllSettings,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.WebDavBackup> {
+                        WebDavBackupPage(
+                            database = database,
+                            prefs = prefs,
+                            onRestored = onReloadAllSettings,
+                            onBack = { backStack.removeLastOrNull() },
                             onShowNotice = ::showNotice,
                         )
                     }
@@ -1026,6 +1091,47 @@ internal fun StarroadApp(
                 download = updateDownload,
                 onDismiss = { AppUpdates.dismissDialog() },
                 onShowNotice = ::showNotice,
+            )
+
+            QuickSyncConflictDialog(
+                show = quickSyncConflict != null,
+                remoteName = quickSyncConflict?.name.orEmpty(),
+                onUseCloud = {
+                    val remote = quickSyncConflict ?: return@QuickSyncConflictDialog
+                    onClearQuickSyncConflict()
+                    scope.launch {
+                        runCatching {
+                            WebDavBackupLock.withLock {
+                                val service = WebDavBackupService(context, database, prefs)
+                                val payload = service.restore(remote, null)
+                                try {
+                                    BackupArchive.applyPayload(context, database, prefs, payload)
+                                    prefs.recordSync(remote.name, prefs.lastLocalChangeAt())
+                                } finally {
+                                    payload.close()
+                                }
+                            }
+                        }.onSuccess {
+                            onReloadAllSettings()
+                            showNotice(tr("backup.restore_done"))
+                        }.onFailure {
+                            backStack.add(StarroadRoute.WebDavBackup)
+                            showNotice(tr("backup.restore_failed", it.message ?: ""))
+                        }
+                    }
+                },
+                onOverwriteCloud = {
+                    onClearQuickSyncConflict()
+                    scope.launch {
+                        runCatching { QuickSync.overwriteCloud(context, database, prefs) }
+                            .onSuccess { showNotice(tr("backup.export_success", it.name)) }
+                            .onFailure { showNotice(tr("backup.export_failed", it.message ?: "")) }
+                    }
+                },
+                onDefer = {
+                    quickSyncConflict?.let { QuickSync.defer(prefs, it) }
+                    onClearQuickSyncConflict()
+                },
             )
         }
     }
