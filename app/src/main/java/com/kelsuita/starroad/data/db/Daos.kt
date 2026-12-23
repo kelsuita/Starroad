@@ -36,6 +36,9 @@ interface BookDao {
     @Query("SELECT * FROM book ORDER BY sort_order ASC, id ASC")
     fun observeAll(): Flow<List<BookEntity>>
 
+    @Query("SELECT * FROM book ORDER BY sort_order ASC, id ASC")
+    suspend fun getAll(): List<BookEntity>
+
     @Query("SELECT * FROM book WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     fun observeActive(): Flow<List<BookEntity>>
 
@@ -87,6 +90,9 @@ interface CurrencyDao {
     @Query("SELECT * FROM currency WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     suspend fun getActive(): List<CurrencyEntity>
 
+    @Query("SELECT * FROM currency ORDER BY sort_order ASC, id ASC")
+    suspend fun getAll(): List<CurrencyEntity>
+
     @Query("SELECT * FROM currency WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): CurrencyEntity?
 
@@ -123,6 +129,9 @@ interface AccountDao {
     @Query("SELECT * FROM account WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     suspend fun getActiveAccounts(): List<AccountEntity>
 
+    @Query("SELECT * FROM account ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllAccounts(): List<AccountEntity>
+
     @Query("SELECT * FROM account WHERE is_deleted = 1 ORDER BY sort_order ASC, id ASC")
     fun observeDeletedAccounts(): Flow<List<AccountEntity>>
 
@@ -158,6 +167,9 @@ interface AccountDao {
 
     @Query("SELECT * FROM account_group WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     suspend fun getActiveGroups(): List<AccountGroupEntity>
+
+    @Query("SELECT * FROM account_group ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllGroups(): List<AccountGroupEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGroup(item: AccountGroupEntity): Long
@@ -252,6 +264,12 @@ interface CategoryDao {
     @Query("SELECT COUNT(*) FROM category_big WHERE book_id = :bookId")
     suspend fun countBigForBook(bookId: Long): Int
 
+    @Query("SELECT * FROM category_big ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllBig(): List<CategoryBigEntity>
+
+    @Query("SELECT * FROM category_small ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllSmall(): List<CategorySmallEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBigAll(items: List<CategoryBigEntity>)
 
@@ -275,6 +293,12 @@ interface TagDao {
 
     @Query("SELECT * FROM tag WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TagEntity?
+
+    @Query("SELECT * FROM tag_group ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllGroups(): List<TagGroupEntity>
+
+    @Query("SELECT * FROM tag ORDER BY sort_order ASC, id ASC")
+    suspend fun getAll(): List<TagEntity>
 
     @Query("SELECT COALESCE(MAX(sort_order), 0) FROM tag WHERE book_id = :bookId")
     suspend fun maxSortOrder(bookId: Long): Long
@@ -327,6 +351,12 @@ interface ShopDao {
     @Query("SELECT * FROM shop WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): ShopEntity?
 
+    @Query("SELECT * FROM shop_group ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllGroups(): List<ShopGroupEntity>
+
+    @Query("SELECT * FROM shop ORDER BY sort_order ASC, id ASC")
+    suspend fun getAll(): List<ShopEntity>
+
     @Query("SELECT COALESCE(MAX(sort_order), 0) FROM shop WHERE book_id = :bookId")
     suspend fun maxSortOrder(bookId: Long): Long
 
@@ -375,6 +405,9 @@ interface MemberDao {
     @Query("SELECT * FROM member WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): MemberEntity?
 
+    @Query("SELECT * FROM member ORDER BY sort_order ASC, id ASC")
+    suspend fun getAll(): List<MemberEntity>
+
     @Query("SELECT COUNT(*) FROM member WHERE book_id = :bookId")
     suspend fun countForBook(bookId: Long): Int
 
@@ -419,6 +452,15 @@ interface DetailDao {
 
     @Query("SELECT * FROM detail WHERE book_id = :bookId AND is_deleted = 0")
     suspend fun getActiveByBook(bookId: Long): List<DetailEntity>
+
+    @Query("SELECT * FROM detail ORDER BY id ASC")
+    suspend fun getAllDetails(): List<DetailEntity>
+
+    @Query("SELECT * FROM detail_link ORDER BY id ASC")
+    suspend fun getAllLinks(): List<DetailLinkEntity>
+
+    @Query("SELECT * FROM location ORDER BY id ASC")
+    suspend fun getAllLocations(): List<LocationEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDetail(item: DetailEntity): Long
@@ -480,6 +522,15 @@ interface DetailDao {
 
 @Dao
 interface BudgetDao {
+    @Query("SELECT * FROM budget_group ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllGroups(): List<BudgetGroupEntity>
+
+    @Query("SELECT * FROM budget_item ORDER BY sort_order ASC, id ASC")
+    suspend fun getAllItems(): List<BudgetItemEntity>
+
+    @Query("SELECT * FROM budget_item_filter ORDER BY id ASC")
+    suspend fun getAllFilters(): List<BudgetItemFilterEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGroups(items: List<BudgetGroupEntity>)
 
@@ -503,6 +554,12 @@ interface BudgetDao {
 interface ImportDao {
     @Query("SELECT * FROM import_log ORDER BY imported_at_ms DESC, id DESC LIMIT 10")
     fun observeLogs(): Flow<List<ImportLogEntity>>
+
+    @Query("SELECT * FROM import_log ORDER BY id ASC")
+    suspend fun getAllLogs(): List<ImportLogEntity>
+
+    @Query("SELECT * FROM import_residual ORDER BY id ASC")
+    suspend fun getAllResiduals(): List<ImportResidualEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: ImportLogEntity)

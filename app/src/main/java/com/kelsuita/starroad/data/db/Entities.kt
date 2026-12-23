@@ -5,7 +5,9 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import kotlinx.serialization.Serializable
 
+@Serializable
 @Entity(tableName = "app_config")
 data class AppConfigEntity(
     @PrimaryKey
@@ -15,6 +17,7 @@ data class AppConfigEntity(
     val value: String,
 )
 
+@Serializable
 @Entity(tableName = "book")
 data class BookEntity(
     @PrimaryKey(autoGenerate = true)
@@ -50,6 +53,7 @@ data class BookEntity(
     val createdAtMs: Long = 0,
 )
 
+@Serializable
 @Entity(tableName = "currency")
 data class CurrencyEntity(
     @PrimaryKey(autoGenerate = true)
@@ -73,6 +77,7 @@ data class CurrencyEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(tableName = "account_group")
 data class AccountGroupEntity(
     @PrimaryKey(autoGenerate = true)
@@ -90,6 +95,7 @@ data class AccountGroupEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(
     tableName = "account",
     indices = [Index(value = ["currency_id"], name = "idx_account_currency")],
@@ -156,6 +162,7 @@ data class AccountEntity(
     val expireShowOnly: Int = 0,
 )
 
+@Serializable
 @Entity(
     tableName = "category_big",
     indices = [Index(value = ["book_id", "detail_type", "is_deleted"], name = "idx_category_big_book")],
@@ -182,6 +189,7 @@ data class CategoryBigEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(
     tableName = "category_small",
     indices = [Index(value = ["book_id", "big_type_id", "is_deleted"], name = "idx_category_small_book")],
@@ -214,6 +222,7 @@ data class CategorySmallEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(tableName = "tag_group")
 data class TagGroupEntity(
     @PrimaryKey(autoGenerate = true)
@@ -229,6 +238,7 @@ data class TagGroupEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(
     tableName = "tag",
     indices = [Index(value = ["book_id", "is_deleted"], name = "idx_tag_book")],
@@ -255,6 +265,7 @@ data class TagEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(tableName = "shop_group")
 data class ShopGroupEntity(
     @PrimaryKey(autoGenerate = true)
@@ -270,6 +281,7 @@ data class ShopGroupEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(
     tableName = "shop",
     indices = [Index(value = ["book_id", "is_deleted"], name = "idx_shop_book")],
@@ -292,6 +304,7 @@ data class ShopEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(
     tableName = "member",
     indices = [Index(value = ["book_id", "is_deleted"], name = "idx_member_book")],
@@ -314,6 +327,7 @@ data class MemberEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(tableName = "detail_link")
 data class DetailLinkEntity(
     @PrimaryKey(autoGenerate = true)
@@ -323,6 +337,7 @@ data class DetailLinkEntity(
     val name: String? = null,
 )
 
+@Serializable
 @Entity(tableName = "location")
 data class LocationEntity(
     @PrimaryKey(autoGenerate = true)
@@ -338,6 +353,7 @@ data class LocationEntity(
     val addressDetail: String? = null,
 )
 
+@Serializable
 @Entity(
     tableName = "detail",
     indices = [
@@ -447,6 +463,7 @@ data class DetailEntity(
     val createdAtMs: Long = 0,
 )
 
+@Serializable
 @Entity(tableName = "budget_group")
 data class BudgetGroupEntity(
     @PrimaryKey(autoGenerate = true)
@@ -462,6 +479,7 @@ data class BudgetGroupEntity(
     val isDeleted: Int = 0,
 )
 
+@Serializable
 @Entity(
     tableName = "budget_item",
     indices = [Index(value = ["book_id", "detail_type"], name = "idx_budget_item_book")],
@@ -512,6 +530,7 @@ data class BudgetItemEntity(
     val filtersRaw: String? = null,
 )
 
+@Serializable
 @Entity(
     tableName = "budget_item_filter",
     foreignKeys = [
@@ -536,6 +555,7 @@ data class BudgetItemFilterEntity(
     val refId: Long,
 )
 
+@Serializable
 @Entity(tableName = "import_log")
 data class ImportLogEntity(
     @PrimaryKey(autoGenerate = true)
@@ -551,6 +571,7 @@ data class ImportLogEntity(
     val statsJson: String = "{}",
 )
 
+@Serializable
 @Entity(
     tableName = "import_residual",
     indices = [Index(value = ["entity_name"], name = "idx_residual_entity")],
