@@ -1,0 +1,202 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.DetailFilterCriteria
+import com.kelsuita.starroad.domain.DetailFilterEngine
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SearchBar
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * Standard Miuix SearchBar + InputField search page (NOT full-screen GlassSearchOverlay per §5.2).
+ */
+@Composable
+internal fun DetailSearchPage(
+    currentBook: BookEntity?,
+    details: List<DetailEntity>,
+    accounts: List<AccountEntity>,
+    smallCategories: List<CategorySmallEntity>,
+    tags: List<TagEntity>,
+    shops: List<ShopEntity>,
+    currencies: Map<Int, CurrencyEntity>,
+    amountsHidden: Boolean,
+    onBack: () -> Unit,
+    onEditDetail: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+
+    var query by remember { mutableStateOf("") }
+    var searchHistory by remember { mutableStateOf(listOf<String>()) }
+    var criteria by remember { mutableStateOf(DetailFilterCriteria(hideSystem = false)) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    val results = remember(details, query, criteria) {
+        if (query.isBlank() && criteria.activeFilterCount == 0) {
+            emptyList()
+        } else {
+            DetailFilterEngine.filter(details, criteria.copy(keyword = query))
+        }
+    }
+    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr("detail.search.title"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { showFilterSheet = true }) {
+                        Icon(
+                            iconFilter,
+                            tr("common.filter"),
+                            tint = if (criteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                .padding(top = innerPadding.calculateTopPadding())
+                .imePadding()
+                .navigationBarsPadding(),
+        ) {
+            CenteredContentBox {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "search_bar") {
+                        SearchBar(
+                            inputField = {
+                                InputField(
+                                    query = query,
+                                    onQueryChange = { query = it },
+                                    onSearch = {
+                                        val q = query.trim()
+                                        if (q.isNotEmpty()) {
+                                            searchHistory = (listOf(q) + searchHistory.filterNot { it == q }).take(10)
+                                        }
+                                    },
+                                    expanded = false,
+                                    onExpandedChange = {},
+                                    label = tr("detail.search.placeholder"),
+                                )
+                            },
+                            expanded = false,
+                            onExpandedChange = {},
+                        ) {}
+                    }
+
+                    if (query.isBlank() && searchHistory.isNotEmpty()) {
+                        item(key = "history") {
+                            SmallTitle(tr("detail.search.history"), insideMargin = PaddingValues(bottom = 6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                searchHistory.forEach { term ->
+                                    ActionCapsule(label = term, onClick = { query = term })
+                                }
+                            }
+                        }
+                    }
+
+                    if ((query.isNotBlank() || criteria.activeFilterCount > 0) && results.isEmpty()) {
+                        item(key = "empty") {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                                Text(
+                                    text = tr("detail.search.empty"),
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                    } else if (results.isNotEmpty()) {
+                        item(key = "results_card") {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                results.forEachIndexed { idx, d ->
+                                    DetailListRow(
+                                        detail = d,
+                                        accountName = accountNames[d.accountId],
+                                        currencyCode = currencies[d.currencyId]?.code ?: baseCode,
+                                        amountsHidden = amountsHidden,
+                                        onClick = { onEditDetail(d.id) },
+                                    )
+                                    if (idx < results.lastIndex) {
+                                        HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    DetailFilterSheet(
+        show = showFilterSheet,
+        initial = criteria,
+        accounts = accounts,
+        smallCategories = smallCategories,
+        tags = tags,
+        shops = shops,
+        onApply = { criteria = it },
+        onDismiss = { showFilterSheet = false },
+    )
+}

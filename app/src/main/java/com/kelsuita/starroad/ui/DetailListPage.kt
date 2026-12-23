@@ -1,0 +1,617 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.InterceptBack
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.repo.DetailRepository
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.DatePeriods
+import com.kelsuita.starroad.domain.DetailFilterCriteria
+import com.kelsuita.starroad.domain.DetailFilterEngine
+import com.kelsuita.starroad.domain.Money
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
+import java.text.SimpleDateFormat
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
+import top.yukonga.miuix.kmp.basic.FloatingToolbar
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.ToolbarPosition
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+@Composable
+internal fun DetailListPage(
+    currentBook: BookEntity?,
+    books: List<BookEntity>,
+    details: List<DetailEntity>,
+    accounts: List<AccountEntity>,
+    smallCategories: List<CategorySmallEntity>,
+    tags: List<TagEntity>,
+    shops: List<ShopEntity>,
+    currencies: Map<Int, CurrencyEntity>,
+    monthStart: Int,
+    amountsHidden: Boolean,
+    detailRepository: DetailRepository,
+    onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenCalendar: () -> Unit,
+    onEditDetail: (Long) -> Unit,
+    onCreateDetail: () -> Unit,
+    onShowNotice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val zone = remember { ZoneId.systemDefault() }
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val listState = rememberLazyListState()
+    val scrollBehavior = MiuixScrollBehavior()
+    val isScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+
+    var viewMode by remember { mutableIntStateOf(0) } // 0 = month, 1 = year, 2 = all
+    var anchorDate by remember { mutableStateOf(LocalDate.now(zone)) }
+    var filterCriteria by remember { mutableStateOf(DetailFilterCriteria()) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    // Multi-select mode (NO export button per §5.2 & §6)
+    var selectionMode by remember { mutableStateOf(false) }
+    var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showMoveBookSheet by remember { mutableStateOf(false) }
+
+    // Expandable groups state for Year/All view (first group expanded by default)
+    val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
+
+    InterceptBack(enabled = selectionMode) {
+        selectionMode = false
+        selectedIds = emptySet()
+    }
+
+    val anchorMs = remember(anchorDate) { anchorDate.atStartOfDay(zone).toInstant().toEpochMilli() }
+    val activeRange = remember(viewMode, anchorMs, monthStart) {
+        when (viewMode) {
+            0 -> DatePeriods.monthRange(anchorMs, monthStart, zone)
+            1 -> DatePeriods.yearRange(anchorMs, monthStart, zone)
+            else -> null
+        }
+    }
+    val filtered = remember(details, filterCriteria, activeRange) {
+        DetailFilterEngine.filter(details, filterCriteria.copy(range = activeRange))
+    }
+    val summary = remember(filtered) { DetailFilterEngine.summarize(filtered) }
+    val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
+    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+
+    val dayGroups = remember(filtered, viewMode) {
+        if (viewMode == 0) DetailFilterEngine.groupByDay(filtered, zone) else emptyList()
+    }
+    val periodGroups = remember(filtered, viewMode) {
+        when (viewMode) {
+            1 -> DetailFilterEngine.groupByMonth(filtered, zone)
+            2 -> DetailFilterEngine.groupByYear(filtered, zone)
+            else -> emptyList()
+        }
+    }
+
+    val periodLabel = when (viewMode) {
+        0 -> tr("detail.list.month_title", anchorDate.year, anchorDate.monthValue)
+        1 -> tr("detail.list.year_title", anchorDate.year)
+        else -> tr("detail.list.mode_all")
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            if (selectionMode) {
+                StarroadTopAppBar(
+                    title = tr("detail.list.selected_count", selectedIds.size),
+                    expandable = false,
+                    glass = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = pageBackdrop,
+                    isContentScrolled = isScrolled,
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = {
+                        IconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) {
+                            Icon(iconClose, tr("common.cancel"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    },
+                    actions = {
+                        IconButton(
+                            onClick = {
+                                val all = filtered.map { it.id }.toSet()
+                                selectedIds = if (selectedIds.size == all.size) emptySet() else all
+                            },
+                        ) {
+                            Icon(iconSelectAll, tr("common.select_all"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    },
+                )
+            } else {
+                StarroadTopAppBar(
+                    title = periodLabel,
+                    expandable = false,
+                    glass = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = pageBackdrop,
+                    isContentScrolled = isScrolled,
+                    scrollBehavior = scrollBehavior,
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onOpenSearch) {
+                            Icon(iconSearch, tr("common.search"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                        IconButton(onClick = { showFilterSheet = true }) {
+                            Icon(
+                                iconFilter,
+                                tr("common.filter"),
+                                tint = if (filterCriteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                        IconButton(onClick = onOpenCalendar) {
+                            Icon(iconDate, tr("detail.calendar.title"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    },
+                )
+            }
+        },
+        floatingActionButton = {
+            if (!selectionMode) {
+                FloatingActionButton(
+                    onClick = onCreateDetail,
+                    modifier = Modifier.navigationBarsPadding(),
+                ) {
+                    Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        },
+        floatingToolbarPosition = ToolbarPosition.BottomCenter,
+        floatingToolbar = {
+            if (selectionMode && selectedIds.isNotEmpty()) {
+                // Multi-select batch toolbar: Move Book + Delete (explicitly NO Export per §5.2 & §6)
+                FloatingToolbar(modifier = Modifier.navigationBarsPadding()) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(
+                            text = tr("detail.list.action_move_book"),
+                            onClick = { showMoveBookSheet = true },
+                        )
+                        TextButton(
+                            text = tr("detail.list.action_delete"),
+                            onClick = { showDeleteConfirm = true },
+                            colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(
+                                textColor = MiuixTheme.colorScheme.error,
+                            ),
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            CenteredContentBox {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .navigationBarsPadding(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = 96.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Date granularity segmented bar + arrows
+                    item(key = "period_bar") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            IconButton(
+                                onClick = {
+                                    anchorDate = if (viewMode == 0) anchorDate.minusMonths(1) else anchorDate.minusYears(1)
+                                },
+                                enabled = viewMode != 2,
+                            ) {
+                                Icon(iconBack, null, tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                            }
+                            Box(Modifier.weight(1f)) {
+                                SegmentedTypeRow(
+                                    tabs = listOf(
+                                        tr("detail.list.mode_month"),
+                                        tr("detail.list.mode_year"),
+                                        tr("detail.list.mode_all"),
+                                    ),
+                                    selectedIndex = viewMode,
+                                    onSelect = { viewMode = it },
+                                    insideCard = true,
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    anchorDate = if (viewMode == 0) anchorDate.plusMonths(1) else anchorDate.plusYears(1)
+                                },
+                                enabled = viewMode != 2,
+                            ) {
+                                Icon(iconChevronForward, null, tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                            }
+                        }
+                    }
+
+                    // Three-column summary card
+                    item(key = "summary_card") {
+                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                SummaryCell(tr("detail.list.income_label"), Money.format(summary.incomeCents, baseCode, hidden = amountsHidden), incomeColor(), Modifier.weight(1f))
+                                SummaryCell(tr("detail.list.expense_label"), Money.format(summary.expenseCents, baseCode, hidden = amountsHidden), expenseColor(), Modifier.weight(1f))
+                                SummaryCell(tr("detail.list.balance_label"), Money.format(summary.balanceCents, baseCode, hidden = amountsHidden), MiuixTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            }
+                        }
+                    }
+
+                    if (filtered.isEmpty()) {
+                        item(key = "empty") {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    ColoredSymbolBadge(iconNotes, MiuixTheme.colorScheme.primaryContainer, 44, 22, 12, MiuixTheme.colorScheme.primary)
+                                    Text(tr("detail.list.empty_title"), style = MiuixTheme.textStyles.headline2)
+                                    Text(tr("detail.list.empty_summary"), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                }
+                            }
+                        }
+                    } else if (viewMode == 0) {
+                        // Monthly view: non-collapsible day headers per §5.2
+                        items(dayGroups, key = { it.date.toString() }) { group ->
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = group.date.format(DateTimeFormatter.ofPattern("MM-dd EEEE", Locale.CHINA)),
+                                        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                    Text(
+                                        text = tr(
+                                            "detail.list.day_summary",
+                                            Money.format(group.incomeCents, baseCode, showSymbol = false, hidden = amountsHidden),
+                                            Money.format(group.expenseCents, baseCode, showSymbol = false, hidden = amountsHidden),
+                                        ),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    group.items.forEachIndexed { idx, d ->
+                                        DetailListRow(
+                                            detail = d,
+                                            accountName = accountNames[d.accountId],
+                                            currencyCode = currencies[d.currencyId]?.code ?: baseCode,
+                                            amountsHidden = amountsHidden,
+                                            selectionMode = selectionMode,
+                                            selected = d.id in selectedIds,
+                                            onClick = {
+                                                if (selectionMode) {
+                                                    selectedIds = if (d.id in selectedIds) selectedIds - d.id else selectedIds + d.id
+                                                } else {
+                                                    onEditDetail(d.id)
+                                                }
+                                            },
+                                            onLongClick = {
+                                                selectionMode = true
+                                                selectedIds = selectedIds + d.id
+                                            },
+                                        )
+                                        if (idx < group.items.lastIndex) {
+                                            HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // Year/All view: COUI expandable groups (first expanded by default per §5.2)
+                        items(periodGroups.size, key = { periodGroups[it].key }) { idx ->
+                            val group = periodGroups[idx]
+                            val expanded = expandedGroups[group.key] ?: (idx == 0)
+                            val title = if (group.month != null) {
+                                tr("detail.list.group_month_label", group.year, group.month)
+                            } else {
+                                tr("detail.list.year_title", group.year)
+                            }
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                BasicComponent(
+                                    modifier = Modifier.semantics {
+                                        if (expanded) collapse { expandedGroups[group.key] = false; true }
+                                        else expand { expandedGroups[group.key] = true; true }
+                                    },
+                                    title = title,
+                                    summary = tr(
+                                        "detail.list.day_summary",
+                                        Money.format(group.incomeCents, baseCode, showSymbol = false, hidden = amountsHidden),
+                                        Money.format(group.expenseCents, baseCode, showSymbol = false, hidden = amountsHidden),
+                                    ),
+                                    onClick = { expandedGroups[group.key] = !expanded },
+                                    endActions = {
+                                        Text(
+                                            text = Money.format(group.balanceCents, baseCode, hidden = amountsHidden),
+                                            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        ExpandableGroupArrow(
+                                            expanded = expanded,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                )
+                                ExpandableGroupContent(expanded = expanded) {
+                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                    group.items.forEachIndexed { i, d ->
+                                        DetailListRow(
+                                            detail = d,
+                                            accountName = accountNames[d.accountId],
+                                            currencyCode = currencies[d.currencyId]?.code ?: baseCode,
+                                            amountsHidden = amountsHidden,
+                                            selectionMode = selectionMode,
+                                            selected = d.id in selectedIds,
+                                            onClick = {
+                                                if (selectionMode) {
+                                                    selectedIds = if (d.id in selectedIds) selectedIds - d.id else selectedIds + d.id
+                                                } else {
+                                                    onEditDetail(d.id)
+                                                }
+                                            },
+                                            onLongClick = {
+                                                selectionMode = true
+                                                selectedIds = selectedIds + d.id
+                                            },
+                                        )
+                                        if (i < group.items.lastIndex) {
+                                            HorizontalDivider(Modifier.padding(start = 62.dp, end = 16.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    DetailFilterSheet(
+        show = showFilterSheet,
+        initial = filterCriteria,
+        accounts = accounts,
+        smallCategories = smallCategories,
+        tags = tags,
+        shops = shops,
+        onApply = { filterCriteria = it },
+        onDismiss = { showFilterSheet = false },
+    )
+
+    BookPickerSheet(
+        show = showMoveBookSheet,
+        books = books,
+        currentBookId = currentBook?.id ?: 1L,
+        title = tr("detail.list.move_book_title"),
+        onSelect = { target ->
+            val ids = selectedIds
+            scope.launch {
+                detailRepository.moveDetailsToBook(ids, target.id)
+                selectionMode = false
+                selectedIds = emptySet()
+                onShowNotice(tr("common.moved"))
+            }
+        },
+        onDismiss = { showMoveBookSheet = false },
+    )
+
+    AppConfirmDialog(
+        show = showDeleteConfirm,
+        title = tr("detail.list.delete_confirm_title"),
+        summary = tr("detail.list.delete_confirm_message", selectedIds.size),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showDeleteConfirm = false
+            val ids = selectedIds
+            scope.launch {
+                detailRepository.softDeleteDetails(ids)
+                selectionMode = false
+                selectedIds = emptySet()
+                onShowNotice(tr("common.deleted_count", ids.size))
+            }
+        },
+        onDismissRequest = { showDeleteConfirm = false },
+    )
+}
+
+@Composable
+private fun SummaryCell(label: String, value: String, color: androidx.compose.ui.graphics.Color, modifier: Modifier) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(value, style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun DetailListRow(
+    detail: DetailEntity,
+    accountName: String?,
+    currencyCode: String,
+    amountsHidden: Boolean,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val isExpense = detail.detailType == 0
+    val isIncome = detail.detailType == 1
+    val amountColor = when {
+        isExpense -> expenseColor()
+        isIncome -> incomeColor()
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val title = detail.smallTypeName?.takeIf { it.isNotBlank() }
+        ?: detail.bigTypeName?.takeIf { it.isNotBlank() }
+        ?: when (detail.detailType) {
+            0 -> tr("detail.type.expense")
+            1 -> tr("detail.type.income")
+            2 -> tr("detail.type.transfer")
+            3 -> tr("detail.type.borrow")
+            else -> tr("detail.type.system")
+        }
+    val subParts = buildList {
+        if (!detail.remark.isNullOrBlank()) add(detail.remark)
+        if (!accountName.isNullOrBlank()) add(accountName)
+        if (!detail.tagName.isNullOrBlank()) add(detail.tagName)
+        if (!detail.shopName.isNullOrBlank()) add(detail.shopName)
+        if (detail.timeMs > 0L) add(timeFmt.format(Date(detail.timeMs)))
+    }
+    val badgeColor = when (detail.detailType) {
+        0 -> SettingsAccents.Red
+        1 -> SettingsAccents.Green
+        2 -> SettingsAccents.Blue
+        3 -> SettingsAccents.Orange
+        else -> SettingsAccents.Gray
+    }
+    val sign = when {
+        isExpense -> "-"
+        isIncome -> "+"
+        else -> ""
+    }
+    val amtText = if (amountsHidden) {
+        Money.MASKED
+    } else {
+        sign + Money.format(abs(detail.amountCents), currencyCode = currencyCode)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+    ) {
+        BasicComponent(
+            title = title,
+            summary = subParts.joinToString(" · "),
+            startAction = {
+                if (selectionMode) {
+                    Checkbox(
+                        state = ToggleableState(selected),
+                        onClick = onClick,
+                    )
+                } else {
+                    ColoredSymbolBadge(
+                        icon = if (detail.detailType == 2) iconRefresh else iconAccounting,
+                        color = badgeColor,
+                        sizeDp = 34,
+                        iconSizeDp = 18,
+                        cornerDp = 10,
+                    )
+                }
+            },
+            endActions = {
+                Text(
+                    text = amtText,
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                    color = amountColor,
+                    maxLines = 1,
+                )
+            },
+        )
+    }
+}

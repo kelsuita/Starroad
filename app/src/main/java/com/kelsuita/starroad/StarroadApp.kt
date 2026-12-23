@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.Appearance
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.NetAssetsCalculator
@@ -37,7 +38,12 @@ import com.kelsuita.starroad.sync.lch.LchImportRepository
 import com.kelsuita.starroad.ui.AccountsPage
 import com.kelsuita.starroad.ui.AutoAccountingPage
 import com.kelsuita.starroad.ui.BackupPage
+import com.kelsuita.starroad.ui.BookPickerSheet
+import com.kelsuita.starroad.ui.CalendarPage
 import com.kelsuita.starroad.ui.ChartPlaceholderPage
+import com.kelsuita.starroad.ui.DetailCreatePage
+import com.kelsuita.starroad.ui.DetailListPage
+import com.kelsuita.starroad.ui.DetailSearchPage
 import com.kelsuita.starroad.ui.HomePage
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
@@ -83,6 +89,10 @@ import top.yukonga.miuix.kmp.utils.springAnimateToPage
 @Serializable
 internal sealed interface StarroadRoute : NavKey {
     @Serializable data object Root : StarroadRoute
+    @Serializable data class DetailCreate(val editDetailId: Long? = null, val initialDateMs: Long? = null) : StarroadRoute
+    @Serializable data object DetailList : StarroadRoute
+    @Serializable data object DetailSearch : StarroadRoute
+    @Serializable data object Calendar : StarroadRoute
     @Serializable data object SettingsRoot : StarroadRoute
     @Serializable data object Backup : StarroadRoute
     @Serializable data object AutoAccounting : StarroadRoute
@@ -93,6 +103,7 @@ internal fun StarroadApp(
     activity: ComponentActivity?,
     database: StarroadDatabase,
     importRepository: LchImportRepository,
+    detailRepository: DetailRepository,
     appearance: Appearance,
     dark: Boolean,
     onToggleAmountsHidden: () -> Unit,
@@ -116,6 +127,7 @@ internal fun StarroadApp(
     var isNavigatingTab by remember { mutableStateOf(false) }
     var navJob by remember { mutableStateOf<Job?>(null) }
     var navBarInteracting by remember { mutableStateOf(false) }
+    var showHomeBookPicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { page ->
@@ -161,6 +173,23 @@ internal fun StarroadApp(
     val monthStart = (configMap[DatabaseSeeder.KEY_MONTH_START]?.toIntOrNull() ?: 1).coerceIn(1, 28)
     val weekStart = (configMap[DatabaseSeeder.KEY_WEEK_START]?.toIntOrNull() ?: 1).coerceIn(1, 7)
     val recentCount = (configMap[DatabaseSeeder.KEY_HOME_DETAIL_COUNT]?.toIntOrNull() ?: 4).coerceIn(4, 6)
+    val defaultAccountId = configMap[DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID]?.toLongOrNull() ?: 0L
+
+    val bigCategories by remember(database, effectiveBookId) {
+        database.categoryDao().observeBig(effectiveBookId)
+    }.collectAsState(emptyList())
+    val smallCategories by remember(database, effectiveBookId) {
+        database.categoryDao().observeSmall(effectiveBookId)
+    }.collectAsState(emptyList())
+    val tags by remember(database, effectiveBookId) {
+        database.tagDao().observeActive(effectiveBookId)
+    }.collectAsState(emptyList())
+    val shops by remember(database, effectiveBookId) {
+        database.shopDao().observeActive(effectiveBookId)
+    }.collectAsState(emptyList())
+    val members by remember(database, effectiveBookId) {
+        database.memberDao().observeActive(effectiveBookId)
+    }.collectAsState(emptyList())
 
     val currencies = remember(currenciesList) { currenciesList.associateBy { it.id.toInt() } }
     val bookDetails = remember(allDetails, effectiveBookId) { allDetails.filter { it.bookId == effectiveBookId } }
@@ -218,7 +247,7 @@ internal fun StarroadApp(
             activity = activity,
             appearance = appearance,
             backStackSize = backStack.size,
-            backDialogsOpen = false,
+            backDialogsOpen = showHomeBookPicker,
             visibleTab = selectedTab,
             pagerState = pagerState,
             onReturnHome = { selectTab(0) },
@@ -288,8 +317,13 @@ internal fun StarroadApp(
                                         recentCount = recentCount,
                                         amountsHidden = appearance.amountsHidden,
                                         onToggleAmountsHidden = onToggleAmountsHidden,
+                                        onOpenBookPicker = { showHomeBookPicker = true },
+                                        onOpenSearch = { backStack.add(StarroadRoute.DetailSearch) },
+                                        onOpenCalendar = { backStack.add(StarroadRoute.Calendar) },
                                         onOpenBackup = { backStack.add(StarroadRoute.Backup) },
-                                        onAddClick = { showNotice(tr("home.record_coming_soon")) },
+                                        onOpenDetailList = { backStack.add(StarroadRoute.DetailList) },
+                                        onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
+                                        onAddClick = { backStack.add(StarroadRoute.DetailCreate()) },
                                         contentPadding = shellPadding,
                                     )
                                     1 -> AccountsPage(
@@ -390,6 +424,84 @@ internal fun StarroadApp(
                         }
                     }
 
+                    entry<StarroadRoute.DetailCreate> { route ->
+                        DetailCreatePage(
+                            editDetailId = route.editDetailId,
+                            initialDateMs = route.initialDateMs,
+                            currentBook = currentBook,
+                            books = books,
+                            accounts = accounts,
+                            accountGroups = accountGroups,
+                            balances = balances,
+                            currencies = currencies,
+                            bigCategories = bigCategories,
+                            smallCategories = smallCategories,
+                            tags = tags,
+                            shops = shops,
+                            members = members,
+                            defaultAccountId = defaultAccountId,
+                            amountsHidden = appearance.amountsHidden,
+                            onToggleAmountsHidden = onToggleAmountsHidden,
+                            onSwitchBook = { bookId ->
+                                scope.launch { detailRepository.switchCurrentBook(bookId) }
+                            },
+                            detailRepository = detailRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.DetailList> {
+                        DetailListPage(
+                            currentBook = currentBook,
+                            books = books,
+                            details = bookDetails,
+                            accounts = accounts,
+                            smallCategories = smallCategories,
+                            tags = tags,
+                            shops = shops,
+                            currencies = currencies,
+                            monthStart = monthStart,
+                            amountsHidden = appearance.amountsHidden,
+                            detailRepository = detailRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenSearch = { backStack.add(StarroadRoute.DetailSearch) },
+                            onOpenCalendar = { backStack.add(StarroadRoute.Calendar) },
+                            onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
+                            onCreateDetail = { backStack.add(StarroadRoute.DetailCreate()) },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.DetailSearch> {
+                        DetailSearchPage(
+                            currentBook = currentBook,
+                            details = bookDetails,
+                            accounts = accounts,
+                            smallCategories = smallCategories,
+                            tags = tags,
+                            shops = shops,
+                            currencies = currencies,
+                            amountsHidden = appearance.amountsHidden,
+                            onBack = { backStack.removeLastOrNull() },
+                            onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
+                        )
+                    }
+
+                    entry<StarroadRoute.Calendar> {
+                        CalendarPage(
+                            currentBook = currentBook,
+                            details = bookDetails,
+                            accounts = accounts,
+                            currencies = currencies,
+                            weekStart = weekStart,
+                            amountsHidden = appearance.amountsHidden,
+                            onBack = { backStack.removeLastOrNull() },
+                            onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
+                            onCreateForDate = { ms -> backStack.add(StarroadRoute.DetailCreate(initialDateMs = ms)) },
+                        )
+                    }
+
                     entry<StarroadRoute.SettingsRoot> {
                         SettingsPage(
                             currentBookName = currentBook?.name ?: tr("common.default_book"),
@@ -414,6 +526,16 @@ internal fun StarroadApp(
                     }
                 }
             }
+
+            BookPickerSheet(
+                show = showHomeBookPicker,
+                books = books,
+                currentBookId = effectiveBookId,
+                onSelect = { target ->
+                    scope.launch { detailRepository.switchCurrentBook(target.id) }
+                },
+                onDismiss = { showHomeBookPicker = false },
+            )
         }
     }
 }

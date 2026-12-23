@@ -105,6 +105,7 @@ class MainActivity : ComponentActivity() {
                         activity = this,
                         database = app.database,
                         importRepository = app.importRepository,
+                        detailRepository = app.detailRepository,
                         appearance = appearance,
                         dark = dark,
                         onToggleAmountsHidden = {

@@ -5,6 +5,7 @@ import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.sync.lch.LchImportRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,8 @@ class StarroadApplication : Application() {
         private set
     lateinit var importRepository: LchImportRepository
         private set
+    lateinit var detailRepository: DetailRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -28,6 +31,7 @@ class StarroadApplication : Application() {
         PredictiveBack.apply(applicationInfo, preferences.appearance().predictiveBackEnabled)
         database = StarroadDatabase.getInstance(this)
         importRepository = LchImportRepository(database)
+        detailRepository = DetailRepository(database)
         appScope.launch {
             DatabaseSeeder.seedIfNeeded(database)
         }

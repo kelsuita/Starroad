@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -40,6 +40,7 @@ import com.kelsuita.starroad.domain.NetAssetsSummary
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -52,6 +53,7 @@ import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -70,7 +72,12 @@ internal fun HomePage(
     recentCount: Int,
     amountsHidden: Boolean,
     onToggleAmountsHidden: () -> Unit,
+    onOpenBookPicker: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenDetailList: () -> Unit,
+    onEditDetail: (Long) -> Unit,
     onAddClick: () -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
@@ -113,7 +120,30 @@ internal fun HomePage(
                 backdrop = pageBackdrop,
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    IconButton(onClick = onOpenBookPicker) {
+                        Icon(
+                            imageVector = iconBook,
+                            contentDescription = tr("picker.book.title"),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                },
                 actions = {
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(
+                            imageVector = iconSearch,
+                            contentDescription = tr("common.search"),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                    IconButton(onClick = onOpenCalendar) {
+                        Icon(
+                            imageVector = iconDate,
+                            contentDescription = tr("detail.calendar.title"),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
                     IconButton(onClick = onOpenBackup) {
                         Icon(
                             imageVector = iconBackupData,
@@ -173,10 +203,7 @@ internal fun HomePage(
 
                     if (accounts.isEmpty()) {
                         item(key = "home_empty_accounts") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                            ) {
+                            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -205,20 +232,14 @@ internal fun HomePage(
                                         onClick = onOpenBackup,
                                         colors = ButtonDefaults.buttonColorsPrimary(),
                                     ) {
-                                        Text(
-                                            text = tr("home.go_import"),
-                                            color = MiuixTheme.colorScheme.onPrimary,
-                                        )
+                                        Text(tr("home.go_import"), color = MiuixTheme.colorScheme.onPrimary)
                                     }
                                 }
                             }
                         }
                     } else if (recentDetails.isEmpty()) {
                         item(key = "home_empty_details") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                            ) {
+                            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(20.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -247,10 +268,24 @@ internal fun HomePage(
                         }
                     } else {
                         item(key = "home_recent_title") {
-                            SmallTitle(
-                                text = tr("home.recent_details"),
-                                insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
-                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                SmallTitle(
+                                    text = tr("home.recent_details"),
+                                    insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                                )
+                                Text(
+                                    text = tr("home.more_details"),
+                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                    color = MiuixTheme.colorScheme.primary,
+                                    modifier = Modifier
+                                        .clickable(onClick = onOpenDetailList)
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                         item(key = "home_recent_card") {
                             Card(
@@ -296,7 +331,7 @@ internal fun HomePage(
                                         Money.MASKED
                                     } else {
                                         signPrefix + Money.format(
-                                            kotlin.math.abs(item.amountCents),
+                                            abs(item.amountCents),
                                             currencyCode = currencies[item.currencyId]?.code ?: baseCurrencyCode,
                                         )
                                     }
@@ -320,6 +355,7 @@ internal fun HomePage(
                                                 maxLines = 1,
                                             )
                                         },
+                                        onClick = { onEditDetail(item.id) },
                                     )
                                     if (index < recentDetails.lastIndex) {
                                         HorizontalDivider(
@@ -355,16 +391,8 @@ private fun HomeCoverCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF)),
-                    ),
-                )
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.34f)),
-                    ),
-                )
+                .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF))))
+                .background(Brush.verticalGradient(colors = listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.34f))))
                 .padding(horizontal = 20.dp, vertical = 18.dp),
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
@@ -402,11 +430,7 @@ private fun HomeCoverCard(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = secondLabel,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = Color.White.copy(alpha = 0.78f),
-                        )
+                        Text(secondLabel, style = MiuixTheme.textStyles.footnote1, color = Color.White.copy(alpha = 0.78f))
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = secondAmount,
@@ -417,11 +441,7 @@ private fun HomeCoverCard(
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = thirdLabel,
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = Color.White.copy(alpha = 0.78f),
-                        )
+                        Text(thirdLabel, style = MiuixTheme.textStyles.footnote1, color = Color.White.copy(alpha = 0.78f))
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = thirdAmount,
