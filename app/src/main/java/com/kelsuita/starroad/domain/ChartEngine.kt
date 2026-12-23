@@ -260,7 +260,9 @@ object ChartEngine {
                         DatePeriods.startOfDayMs(LocalDate.of(y + 1, 1, 1), zoneId),
                     )
                 } else {
-                    val years = eligible.map { Instant.ofEpochMilli(it.timeMs).atZone(zoneId).year }
+                    val years = eligible
+                        .map { Instant.ofEpochMilli(it.timeMs).atZone(zoneId).year }
+                        .filter { it in 1900..2200 }
                     val minY = years.minOrNull() ?: anchorDate.year
                     val maxY = years.maxOrNull() ?: anchorDate.year
                     for (y in minY..maxY) {

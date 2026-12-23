@@ -837,12 +837,24 @@ private fun VicoTrendCard(
     val axisLabelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val modelProducer = remember { CartesianChartModelProducer() }
     val hasData = remember(points) { points.any { it.expenseCents > 0L || it.incomeCents > 0L } }
+    // Vico's aligned horizontal axis placer divides by the x step; a single data point yields a
+    // zero x length/step and NaNs that loop forever in getLabelValues. Pad to two slots.
+    val chartPoints = remember(points) {
+        when {
+            points.size >= 2 -> points
+            points.size == 1 -> listOf(
+                points[0],
+                points[0].copy(label = "", expenseCents = 0L, incomeCents = 0L),
+            )
+            else -> points
+        }
+    }
 
-    LaunchedEffect(points, lineMode) {
+    LaunchedEffect(chartPoints, lineMode, hasData) {
         if (hasData) {
             modelProducer.runTransaction {
-                val expSeries = points.map { it.expenseCents / 100.0 }
-                val incSeries = points.map { it.incomeCents / 100.0 }
+                val expSeries = chartPoints.map { it.expenseCents / 100.0 }
+                val incSeries = chartPoints.map { it.incomeCents / 100.0 }
                 if (lineMode) {
                     lineModel {
                         series(expSeries)
@@ -858,10 +870,10 @@ private fun VicoTrendCard(
         }
     }
 
-    val xFormatter = remember(points) {
+    val xFormatter = remember(chartPoints) {
         CartesianValueFormatter { _, value, _ ->
             val i = value.roundToInt()
-            points.getOrNull(i)?.label ?: ""
+            chartPoints.getOrNull(i)?.label ?: ""
         }
     }
     val yFormatter = remember {
