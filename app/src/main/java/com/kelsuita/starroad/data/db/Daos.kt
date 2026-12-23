@@ -534,6 +534,45 @@ interface DetailDao {
 
 @Dao
 interface BudgetDao {
+    @Query("SELECT * FROM budget_group WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
+    fun observeGroupsByBook(bookId: Long): Flow<List<BudgetGroupEntity>>
+
+    @Query("SELECT * FROM budget_item WHERE book_id = :bookId AND is_hide = 0 ORDER BY is_default DESC, sort_order ASC, id ASC")
+    fun observeItemsByBook(bookId: Long): Flow<List<BudgetItemEntity>>
+
+    @Query("SELECT * FROM budget_item ORDER BY is_default DESC, sort_order ASC, id ASC")
+    fun observeAllItems(): Flow<List<BudgetItemEntity>>
+
+    @Query("SELECT * FROM budget_item_filter ORDER BY id ASC")
+    fun observeAllFilters(): Flow<List<BudgetItemFilterEntity>>
+
+    @Query("SELECT * FROM budget_item WHERE id = :id LIMIT 1")
+    suspend fun getItemById(id: Long): BudgetItemEntity?
+
+    @Query("SELECT * FROM budget_item_filter WHERE budget_item_id = :itemId ORDER BY id ASC")
+    suspend fun getFiltersForItem(itemId: Long): List<BudgetItemFilterEntity>
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM budget_item WHERE book_id = :bookId")
+    suspend fun maxItemSortOrder(bookId: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGroup(item: BudgetGroupEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertItem(item: BudgetItemEntity): Long
+
+    @Update
+    suspend fun updateItem(item: BudgetItemEntity)
+
+    @Query("UPDATE budget_item SET is_default = 0 WHERE book_id = :bookId AND detail_type = :detailType")
+    suspend fun clearDefaultInBook(bookId: Long, detailType: Int)
+
+    @Query("DELETE FROM budget_item_filter WHERE budget_item_id = :itemId")
+    suspend fun deleteFiltersForItem(itemId: Long)
+
+    @Query("DELETE FROM budget_item WHERE id = :id")
+    suspend fun deleteItemById(id: Long)
+
     @Query("SELECT * FROM budget_group ORDER BY sort_order ASC, id ASC")
     suspend fun getAllGroups(): List<BudgetGroupEntity>
 
@@ -616,5 +655,38 @@ interface CyclePlanDao {
     suspend fun setPaused(id: Long, paused: Int, nowMs: Long)
 
     @Query("DELETE FROM cycle_plan")
+    suspend fun clearAll()
+}
+
+@Dao
+interface TemplateDao {
+    @Query("SELECT * FROM template WHERE book_id = :bookId ORDER BY sort_order ASC, id ASC")
+    fun observeByBook(bookId: Long): Flow<List<TemplateEntity>>
+
+    @Query("SELECT * FROM template ORDER BY sort_order ASC, id ASC")
+    suspend fun getAll(): List<TemplateEntity>
+
+    @Query("SELECT * FROM template WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): TemplateEntity?
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM template WHERE book_id = :bookId")
+    suspend fun maxSortOrder(bookId: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: TemplateEntity): Long
+
+    @Update
+    suspend fun update(item: TemplateEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<TemplateEntity>)
+
+    @Query("UPDATE template SET sort_order = :order WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, order: Long)
+
+    @Query("DELETE FROM template WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM template")
     suspend fun clearAll()
 }

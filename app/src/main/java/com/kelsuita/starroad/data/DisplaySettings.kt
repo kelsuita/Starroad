@@ -24,6 +24,19 @@ object HomeModuleIds {
     )
 }
 
+object HomeQuickEntryIds {
+    const val BUDGET = "budget"
+    const val TEMPLATE = "template"
+    const val CYCLE = "cycle"
+    const val REIMBURSE = "reimburse"
+    const val PRE = "pre"
+    const val SEARCH = "search"
+    const val CALENDAR = "calendar"
+
+    val defaultEntries: List<String> = listOf(BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE)
+    val all: List<String> = listOf(BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE, SEARCH, CALENDAR)
+}
+
 @Serializable
 data class HomeCustomConfig(
     val coverTextDark: Boolean = false,
@@ -37,6 +50,7 @@ data class HomeCustomConfig(
     val hideBudgetMore: Boolean = false,
     val coverClickToBook: Boolean = false,
     val moduleOrder: List<String> = HomeModuleIds.defaultOrder,
+    val quickEntries: List<String> = HomeQuickEntryIds.defaultEntries,
 )
 
 @Serializable

@@ -24,6 +24,7 @@ data class DetailFilterCriteria(
     val hideSystem: Boolean = true,
     val excludeNotInclude: Boolean = false,
     val excludeBx: Boolean = false,
+    val excludeReimbursement: Boolean = false,
     val onlyNoTag: Boolean = false,
     val onlyNoShop: Boolean = false,
 ) {
@@ -43,6 +44,7 @@ data class DetailFilterCriteria(
             if (!hideSystem) c++
             if (excludeNotInclude) c++
             if (excludeBx) c++
+            if (excludeReimbursement) c++
             if (onlyNoTag) c++
             if (onlyNoShop) c++
             return c
@@ -85,6 +87,7 @@ object DetailFilterEngine {
             if (criteria.hideSystem && d.detailType == 4) return@filter false
             if (criteria.excludeNotInclude && d.isNotInclude != 0) return@filter false
             if (criteria.excludeBx && d.bx != 0) return@filter false
+            if (criteria.excludeReimbursement && d.isReimbursement != 0) return@filter false
             if (criteria.onlyNoTag && d.tagId != 0L) return@filter false
             if (criteria.onlyNoShop && d.shopId != 0L) return@filter false
             if (criteria.range != null && !criteria.range.contains(d.timeMs)) return@filter false

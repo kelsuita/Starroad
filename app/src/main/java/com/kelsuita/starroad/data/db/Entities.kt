@@ -668,3 +668,64 @@ data class CyclePlanEntity(
     @ColumnInfo(name = "updated_at_ms")
     val updatedAtMs: Long = 0,
 )
+
+@Serializable
+@Entity(
+    tableName = "template",
+    indices = [Index(value = ["book_id", "sort_order"], name = "idx_template_book")],
+)
+data class TemplateEntity(
+    @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "id")
+    val id: Long = 0,
+    @ColumnInfo(name = "book_id")
+    val bookId: Long,
+    @ColumnInfo(name = "name")
+    val name: String,
+    @ColumnInfo(name = "detail_type")
+    val detailType: Int = 0,
+    @ColumnInfo(name = "amount_cents")
+    val amountCents: Long = 0,
+    @ColumnInfo(name = "currency_id")
+    val currencyId: Int = 0,
+    @ColumnInfo(name = "big_type_id")
+    val bigTypeId: Long = 0,
+    @ColumnInfo(name = "big_type_name")
+    val bigTypeName: String? = null,
+    @ColumnInfo(name = "small_type_id")
+    val smallTypeId: Long = 0,
+    @ColumnInfo(name = "small_type_name")
+    val smallTypeName: String? = null,
+    @ColumnInfo(name = "account_id")
+    val accountId: Long = 0,
+    @ColumnInfo(name = "account2_id")
+    val account2Id: Long = 0,
+    @ColumnInfo(name = "tag_id")
+    val tagId: Long = 0,
+    @ColumnInfo(name = "tag_name")
+    val tagName: String? = null,
+    @ColumnInfo(name = "shop_id")
+    val shopId: Long = 0,
+    @ColumnInfo(name = "shop_name")
+    val shopName: String? = null,
+    @ColumnInfo(name = "member_id")
+    val memberId: Long = 0,
+    @ColumnInfo(name = "remark")
+    val remark: String? = null,
+    @ColumnInfo(name = "preferential_cents")
+    val preferentialCents: Long = 0,
+    @ColumnInfo(name = "is_pre")
+    val isPre: Int = 0,
+    @ColumnInfo(name = "bx")
+    val bx: Int = 0,
+    @ColumnInfo(name = "is_reimbursement")
+    val isReimbursement: Int = 0,
+    @ColumnInfo(name = "is_not_include")
+    val isNotInclude: Int = 0,
+    @ColumnInfo(name = "is_auto_save")
+    val isAutoSave: Int = 0,
+    @ColumnInfo(name = "sort_order")
+    val sortOrder: Long = 0,
+    @ColumnInfo(name = "created_at_ms")
+    val createdAtMs: Long = 0,
+)

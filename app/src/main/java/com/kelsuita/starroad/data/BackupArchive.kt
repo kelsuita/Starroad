@@ -24,6 +24,7 @@ import com.kelsuita.starroad.data.db.ShopGroupEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TagGroupEntity
+import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.sync.WebDavSettings
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
@@ -78,6 +79,7 @@ data class BackupData(
     val importLogs: List<ImportLogEntity> = emptyList(),
     val importResiduals: List<ImportResidualEntity> = emptyList(),
     val cyclePlans: List<CyclePlanEntity> = emptyList(),
+    val templates: List<TemplateEntity> = emptyList(),
     val appearance: Appearance = Appearance(),
     val accountingSettings: AccountingSettings = AccountingSettings(),
     val displaySettings: DisplaySettings = DisplaySettings(),
@@ -87,7 +89,7 @@ data class BackupData(
 ) {
     companion object {
         const val FORMAT = "starroad-backup"
-        const val VERSION = 2
+        const val VERSION = 3
         const val MAX_BYTES = 64 * 1024 * 1024
 
         private val codec = Json {
@@ -198,6 +200,7 @@ object BackupArchive {
                 importLogs = database.importDao().getAllLogs(),
                 importResiduals = database.importDao().getAllResiduals(),
                 cyclePlans = database.cyclePlanDao().getAll(),
+                templates = database.templateDao().getAll(),
                 appearance = prefs.appearance(),
                 accountingSettings = prefs.accountingSettings(),
                 displaySettings = prefs.displaySettings(),
@@ -386,6 +389,7 @@ object BackupArchive {
             database.budgetDao().clearFilters()
             database.budgetDao().clearItems()
             database.budgetDao().clearGroups()
+            database.templateDao().clearAll()
             database.cyclePlanDao().clearAll()
             database.detailDao().clearDetails()
             database.detailDao().clearLinks()
@@ -422,6 +426,7 @@ object BackupArchive {
             database.detailDao().insertLocations(data.locations)
             database.detailDao().insertDetails(data.details)
             database.cyclePlanDao().insertAll(data.cyclePlans)
+            database.templateDao().insertAll(data.templates)
             database.budgetDao().insertGroups(data.budgetGroups)
             database.budgetDao().insertItems(data.budgetItems)
             database.budgetDao().insertFilters(data.budgetItemFilters)
