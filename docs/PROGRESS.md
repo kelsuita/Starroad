@@ -54,7 +54,13 @@
 - [x] 新增 `CycleListPage` / `CycleEditPage`、`ReimbursementPage`、`ReceivablePayablePage`，扩展 `DetailCreatePage` 报销/应收应付/不计入预算胶囊，解锁「更多」页卡 1 全部 4 项入口，接线首页/账户页非空摘要卡及前台 `onResume` 补生成
 - [x] `zh-CN.json` 增至 1006 条，`Stage2ARulesTest` 及全部 43/43 单测通过
 
-- [ ] Vico 统计图表 + 图表下钻 + 图表设置 / 自定义报表首页
+### 节点 2B（已完成）
+- [x] 引入 Vico `3.4.0`（`com.patrykandpatrick.vico:compose:3.4.0`，无 Material 3 包装），经 `javap` 核对精确 API 并在鸣谢页补充 Vico 条目
+- [x] 新增 `ChartHomeConfig` / `ChartCardIds`、`DetailFilterCriteria` 下钻过滤字段与纯领域 `ChartEngine`（6 维度、净额、排除不计入/报销待处理/预报账、保留 `isReimbursement`、「无标签/无商家」显隐保持总额不变、趋势与周期小结）
+- [x] 新增 `ChartPage`（替换 `ChartPlaceholderPage`）：Vico 圆环图 + 柱状/折线收支对比 + 报表小结、6 维度切换、单账本/全部账本切换、点击排行/柱点下钻至 `DetailListPage`
+- [x] 新增 `ChartSettingsPage`（`每月起始日` 1–28、`每周起始日` 周一–周日）与 `CustomChartHomePage`（3 项开关 + 长按拖动排序），解锁设置页卡 2「报表与统计」入口
+- [x] `zh-CN.json` 增至 1062 条，`Stage2BRulesTest` 及全部 47/47 单测通过
+
 - [ ] 预算、模板与快捷入口
 - [ ] 设置搜索（`GlassSearchOverlay`）与宽屏双栏设置（`TabletSettingsScreen`）
 
