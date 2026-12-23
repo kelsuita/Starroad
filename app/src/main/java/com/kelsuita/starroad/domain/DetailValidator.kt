@@ -36,6 +36,8 @@ data class DetailForm(
     val remark: String = "",
     val preferentialCents: Long = 0L,
     val isPre: Boolean = false,
+    val bx: Int = 0,
+    val isReimbursement: Boolean = false,
     val isNotInclude: Boolean = false,
     val borrowDateMs: Long = 0L,
     val refunds: List<RefundDraft> = emptyList(),
@@ -55,6 +57,8 @@ enum class DetailValidationError(val messageKey: String) {
     MISSING_ACCOUNT("detail.error.missing_account"),
     ACCOUNT_INACTIVE("detail.error.account_inactive"),
     PRE_WITH_REFUND("detail.error.pre_with_refund"),
+    PRE_WITH_REIMBURSE("detail.error.pre_with_reimburse"),
+    REIMBURSE_EXPENSE_ONLY("detail.error.reimburse_expense_only"),
     MEMBER_SPLIT_MISMATCH("detail.error.member_split_mismatch"),
     SAME_TRANSFER_ACCOUNT("detail.error.same_account"),
     MISSING_BORROW_DATE("detail.error.missing_borrow_date"),
@@ -101,7 +105,13 @@ object DetailValidator {
             }
         }
 
-        // Rule 6: Pre-recorded entries cannot carry refunds
+        // Rule 6: Pre-recorded entries cannot carry refunds or reimbursement flags; reimbursement is expense-only
+        if (form.bx != 0 && form.detailType != 0) {
+            return DetailValidationError.REIMBURSE_EXPENSE_ONLY
+        }
+        if (form.isPre && form.bx != 0) {
+            return DetailValidationError.PRE_WITH_REIMBURSE
+        }
         if (form.isPre && form.refunds.isNotEmpty()) {
             return DetailValidationError.PRE_WITH_REFUND
         }
