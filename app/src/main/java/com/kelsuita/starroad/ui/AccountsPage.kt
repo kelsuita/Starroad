@@ -1,0 +1,461 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.Money
+import com.kelsuita.starroad.domain.NetAssetsSummary
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+private data class AccountDisplayGroup(
+    val key: Long,
+    val title: String,
+    val accounts: List<AccountEntity>,
+    val totalCents: Long,
+    val initialClosed: Boolean,
+    val persistedGroupId: Long?,
+)
+
+@Composable
+internal fun AccountsPage(
+    accounts: List<AccountEntity>,
+    accountGroups: List<AccountGroupEntity>,
+    balances: Map<Long, Long>,
+    currencies: Map<Int, CurrencyEntity>,
+    netAssets: NetAssetsSummary,
+    amountsHidden: Boolean,
+    onToggleAmountsHidden: () -> Unit,
+    onSetGroupClosed: (Long, Boolean) -> Unit,
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+) {
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val listState = rememberLazyListState()
+    val scrollBehavior = MiuixScrollBehavior()
+    val isScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+
+    // Ephemeral fallback map for synthetic groups (like Hidden) not backed by account_group table.
+    val ephemeralExpanded = remember { mutableStateMapOf<Long, Boolean>() }
+
+    val displayGroups = remember(accounts, accountGroups, balances, currencies) {
+        buildAccountGroups(accounts, accountGroups, balances, currencies)
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr("accounts.title"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                isContentScrolled = isScrolled,
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            CenteredContentBox {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 24.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "accounts_cover") {
+                        AccountsCoverCard(
+                            netAssets = netAssets,
+                            amountsHidden = amountsHidden,
+                            onToggleHidden = onToggleAmountsHidden,
+                        )
+                    }
+
+                    if (displayGroups.isEmpty()) {
+                        item(key = "accounts_empty") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    ColoredSymbolBadge(
+                                        icon = iconAccounts,
+                                        color = MiuixTheme.colorScheme.primaryContainer,
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        sizeDp = 44,
+                                        iconSizeDp = 24,
+                                        cornerDp = 12,
+                                    )
+                                    Text(
+                                        text = tr("accounts.empty_title"),
+                                        style = MiuixTheme.textStyles.headline2,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = tr("accounts.empty_summary"),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(displayGroups, key = { it.key }) { group ->
+                            val expanded = if (group.persistedGroupId != null) {
+                                !group.initialClosed
+                            } else {
+                                ephemeralExpanded[group.key] ?: !group.initialClosed
+                            }
+                            val toggle: (Boolean) -> Unit = { target ->
+                                if (group.persistedGroupId != null) {
+                                    onSetGroupClosed(group.persistedGroupId, !target)
+                                } else {
+                                    ephemeralExpanded[group.key] = target
+                                }
+                            }
+                            AccountExpandableGroupCard(
+                                group = group,
+                                expanded = expanded,
+                                amountsHidden = amountsHidden,
+                                balances = balances,
+                                currencies = currencies,
+                                onToggle = { toggle(!expanded) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountExpandableGroupCard(
+    group: AccountDisplayGroup,
+    expanded: Boolean,
+    amountsHidden: Boolean,
+    balances: Map<Long, Long>,
+    currencies: Map<Int, CurrencyEntity>,
+    onToggle: () -> Unit,
+) {
+    val headerTitle = if (expanded) {
+        group.title
+    } else {
+        tr("accounts.group.collapsed_count", group.title, group.accounts.size)
+    }
+    val stateLabel = tr(if (expanded) "accounts.expanded_state" else "accounts.collapsed_state")
+    // One single Miuix Card(insideMargin = 0) holds header + COUI ExpandableGroupContent
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(0.dp),
+    ) {
+        BasicComponent(
+            modifier = Modifier.semantics {
+                stateDescription = stateLabel
+                if (expanded) {
+                    collapse {
+                        onToggle()
+                        true
+                    }
+                } else {
+                    expand {
+                        onToggle()
+                        true
+                    }
+                }
+            },
+            title = headerTitle,
+            onClick = onToggle,
+            endActions = {
+                Text(
+                    text = Money.format(group.totalCents, hidden = amountsHidden),
+                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                )
+                Spacer(Modifier.width(6.dp))
+                // Explicitly pass Miuix arrow color; never invoke ExpandableGroupDefaults.arrowColor()
+                ExpandableGroupArrow(
+                    expanded = expanded,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            },
+        )
+        ExpandableGroupContent(expanded = expanded) {
+            HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp))
+            group.accounts.forEachIndexed { index, account ->
+                val cur = currencies[account.currencyId]
+                val code = cur?.code ?: "CNY"
+                val bal = balances[account.id] ?: 0L
+                val summaryParts = buildList {
+                    if (!account.remark.isNullOrBlank()) add(account.remark)
+                    if (!account.cardNum.isNullOrBlank()) add(account.cardNum)
+                    if (account.type == 2 && account.creditLimitCents > 0L) {
+                        add(tr("accounts.credit_limit", Money.format(account.creditLimitCents, code, hidden = amountsHidden)))
+                    }
+                    if (account.isRecordNetAssets == 0) add(tr("accounts.not_in_net_assets"))
+                }
+                BasicComponent(
+                    title = account.name,
+                    summary = summaryParts.joinToString(" · "),
+                    startAction = {
+                        ColoredSymbolBadge(
+                            icon = if (account.type == 2) iconBankCard else iconWallet,
+                            color = accountBadgeColor(account.type),
+                            sizeDp = 34,
+                            iconSizeDp = 18,
+                            cornerDp = 10,
+                        )
+                    },
+                    endActions = {
+                        Text(
+                            text = Money.format(bal, currencyCode = code, hidden = amountsHidden),
+                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    },
+                )
+                if (index < group.accounts.lastIndex) {
+                    HorizontalDivider(modifier = Modifier.padding(start = 62.dp, end = 16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountsCoverCard(
+    netAssets: NetAssetsSummary,
+    amountsHidden: Boolean,
+    onToggleHidden: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(0.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(Color(0xFF182240), Color(0xFF324D8E)),
+                    ),
+                )
+                .clickable(onClick = onToggleHidden)
+                .padding(horizontal = 20.dp, vertical = 18.dp),
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = tr("accounts.net_assets"),
+                        style = MiuixTheme.textStyles.body2,
+                        color = Color.White.copy(alpha = 0.85f),
+                    )
+                    IconButton(onClick = onToggleHidden, modifier = Modifier.size(32.dp)) {
+                        Icon(
+                            imageVector = if (amountsHidden) iconHide else iconShow,
+                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                            tint = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = Money.format(netAssets.netAssetsCents, hidden = amountsHidden),
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("accounts.total_assets"),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = Color.White.copy(alpha = 0.78f),
+                        )
+                        Text(
+                            text = Money.format(netAssets.totalAssetsCents, hidden = amountsHidden),
+                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = tr("accounts.total_liabilities"),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = Color.White.copy(alpha = 0.78f),
+                        )
+                        Text(
+                            text = Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden),
+                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                            color = Color.White,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun accountBadgeColor(type: Int): Color = when (type) {
+    0 -> SettingsAccents.Green
+    1 -> SettingsAccents.Blue
+    2 -> SettingsAccents.Red
+    3 -> SettingsAccents.Teal
+    4 -> SettingsAccents.Orange
+    5 -> SettingsAccents.Purple
+    7 -> Color(0xFFE65100)
+    else -> SettingsAccents.Gray
+}
+
+private fun groupNameForType(type: Int): String = when (type) {
+    0 -> tr("accounts.group.cash")
+    1 -> tr("accounts.group.debit")
+    2 -> tr("accounts.group.credit")
+    3 -> tr("accounts.group.network")
+    4 -> tr("accounts.group.investment")
+    5 -> tr("accounts.group.prepaid")
+    6 -> tr("accounts.group.virtual")
+    7 -> tr("accounts.group.borrow")
+    else -> tr("accounts.group.custom")
+}
+
+private fun buildAccountGroups(
+    accounts: List<AccountEntity>,
+    persistedGroups: List<AccountGroupEntity>,
+    balances: Map<Long, Long>,
+    currencies: Map<Int, CurrencyEntity>,
+): List<AccountDisplayGroup> {
+    val active = accounts.filter { it.isDeleted == 0 }
+    if (active.isEmpty()) return emptyList()
+
+    val visible = active.filter { it.isHidden == 0 }
+    val hidden = active.filter { it.isHidden != 0 }
+    val groupMap = persistedGroups.associateBy { it.id }
+
+    fun totalInCny(items: List<AccountEntity>): Long = items
+        .filter { it.isRecordNetAssets != 0 }
+        .sumOf { acc ->
+            val raw = balances[acc.id] ?: 0L
+            if (acc.currencyId == 0) raw
+            else Money.convertToBaseCents(raw, currencies[acc.currencyId]?.rate ?: 1.0)
+        }
+
+    val byType = visible.groupBy { it.type }
+    val sortedTypes = byType.keys.sortedBy { type ->
+        groupMap[type.toLong()]?.sortOrder ?: (type.toLong() + 1000L)
+    }
+
+    val result = mutableListOf<AccountDisplayGroup>()
+    for (type in sortedTypes) {
+        val list = byType[type].orEmpty()
+        if (list.isEmpty()) continue
+        val meta = groupMap[type.toLong()]
+        result += AccountDisplayGroup(
+            key = type.toLong(),
+            title = meta?.name?.takeIf { it.isNotBlank() } ?: groupNameForType(type),
+            accounts = list,
+            totalCents = totalInCny(list),
+            initialClosed = (meta?.isClosed ?: 0) != 0,
+            persistedGroupId = meta?.id,
+        )
+    }
+    if (hidden.isNotEmpty()) {
+        result += AccountDisplayGroup(
+            key = -999L,
+            title = tr("accounts.group.hidden"),
+            accounts = hidden,
+            totalCents = totalInCny(hidden),
+            initialClosed = true,
+            persistedGroupId = null,
+        )
+    }
+    return result
+}
