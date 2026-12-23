@@ -1136,5 +1136,9 @@
   "template.save_failed": "保存模板失败",
   "template.delete_title": "删除模板？",
   "template.delete_summary": "删除后不会影响已生成的历史明细。",
-  "template.auto_saved_done": "已按模板「%1$s」自动记账"
+  "template.auto_saved_done": "已按模板「%1$s」自动记账",
+  "settings.search_hint": "搜索设置",
+  "settings.search_quick_title": "常用设置",
+  "settings.search_empty_hint": "试试搜索“莫奈”、“坚果云”、“月起始日”或“指纹”",
+  "settings.search_no_results": "未找到匹配的设置项"
 }

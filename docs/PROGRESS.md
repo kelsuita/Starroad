@@ -68,7 +68,13 @@
 - [x] 首页接线预算进度卡、可自定义快捷入口胶囊栏、FAB 长按动作（首次弹选择并记住：模板 / 语音记账）；更多页卡 1 补充预算管理与记账模板；`MainActivity.onResume` 补齐预算结转结算
 - [x] `zh-CN.json` 增至 1138 条，`Stage2CRulesTest` 及全部 50/50 单测离线通过
 
-- [ ] 设置搜索（`GlassSearchOverlay`）与宽屏双栏设置（`TabletSettingsScreen`）
+### 节点 2D（已完成，阶段 2 收官）
+- [x] 纯领域搜索引擎 `SettingsSearchEngine`（多词 AND 匹配、同义词/旧称关键词、确定性相关性排序）
+- [x] 统一设置路由登记表 `SettingsRegistry`（`SETTINGS_SECONDARY_ROOTS`、`settingsParentRoot`、`settingsEffectiveRoot`、`settingsRouteChain`、`settingsPageTitle`、动态显隐 `buildSettingsSearchIndex` 与单双栏共用 `SettingsDetailContent`）
+- [x] 新增 `SettingsScrollColumn` 与 `LocalHideTopBarBack`，在主题/导航/自定义首页/明细样式/功能开关/开发者选项/记账设置/偏好设置/报销设置/报表设置/通知与提醒/应用锁/扩展功能/备份与恢复/关于页补齐 `preferenceFlashTarget` 滚动高亮定位
+- [x] 单栏 `SettingsPage` 接入顶栏搜索与 Miuix `GlassSearchOverlay`（含 `InterceptBack` 收起与常用设置快捷跳转）；新增宽屏双栏 `TabletSettingsScreen`（共享 5 组目录、`holdDownState` 父模块高亮、内联搜索触发、`settingsPaneStack` 子栈及二级根隐藏返回键）
+- [x] `StarroadApp` 托管 `settingsPaneStack` 与搜索态，支持窄屏 ↔ 宽屏尺寸变化时无损保留当前设置页与子栈
+- [x] `zh-CN.json` 增至 1142 条，`Stage2DRulesTest` 及全部 53/53 单测离线通过
 
 ## 阶段 3（收尾与后置项）
 - [ ] 「移除最近任务」开关与实现
