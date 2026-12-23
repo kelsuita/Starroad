@@ -74,8 +74,12 @@ internal fun AccountsPage(
     currencies: Map<Int, CurrencyEntity>,
     netAssets: NetAssetsSummary,
     amountsHidden: Boolean,
+    accountSortMode: Int,
     onToggleAmountsHidden: () -> Unit,
     onSetGroupClosed: (Long, Boolean) -> Unit,
+    onOpenAddAccount: () -> Unit,
+    onOpenSortAccounts: () -> Unit,
+    onOpenAccountDetail: (Long) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -91,8 +95,8 @@ internal fun AccountsPage(
     // Ephemeral fallback map for synthetic groups (like Hidden) not backed by account_group table.
     val ephemeralExpanded = remember { mutableStateMapOf<Long, Boolean>() }
 
-    val displayGroups = remember(accounts, accountGroups, balances, currencies) {
-        buildAccountGroups(accounts, accountGroups, balances, currencies)
+    val displayGroups = remember(accounts, accountGroups, balances, currencies, accountSortMode) {
+        buildAccountGroups(accounts, accountGroups, balances, currencies, accountSortMode)
     }
 
     Scaffold(
@@ -107,6 +111,14 @@ internal fun AccountsPage(
                 backdrop = pageBackdrop,
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
+                actions = {
+                    IconButton(onClick = onOpenAddAccount) {
+                        Icon(iconAdd, tr("account.title_new"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                    IconButton(onClick = onOpenSortAccounts) {
+                        Icon(iconSort, tr("account.sort.title"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
             )
         },
     ) { innerPadding ->
@@ -192,6 +204,7 @@ internal fun AccountsPage(
                                 balances = balances,
                                 currencies = currencies,
                                 onToggle = { toggle(!expanded) },
+                                onAccountClick = onOpenAccountDetail,
                             )
                         }
                     }
@@ -209,6 +222,7 @@ private fun AccountExpandableGroupCard(
     balances: Map<Long, Long>,
     currencies: Map<Int, CurrencyEntity>,
     onToggle: () -> Unit,
+    onAccountClick: (Long) -> Unit,
 ) {
     val headerTitle = if (expanded) {
         group.title
@@ -288,6 +302,7 @@ private fun AccountExpandableGroupCard(
                             maxLines = 1,
                         )
                     },
+                    onClick = { onAccountClick(account.id) },
                 )
                 if (index < group.accounts.lastIndex) {
                     HorizontalDivider(modifier = Modifier.padding(start = 62.dp, end = 16.dp))
@@ -412,9 +427,16 @@ private fun buildAccountGroups(
     persistedGroups: List<AccountGroupEntity>,
     balances: Map<Long, Long>,
     currencies: Map<Int, CurrencyEntity>,
+    sortMode: Int,
 ): List<AccountDisplayGroup> {
     val active = accounts.filter { it.isDeleted == 0 }
     if (active.isEmpty()) return emptyList()
+
+    fun sortItems(items: List<AccountEntity>): List<AccountEntity> = when (sortMode) {
+        1 -> items.sortedByDescending { balances[it.id] ?: 0L }
+        2 -> items.sortedBy { balances[it.id] ?: 0L }
+        else -> items.sortedWith(compareBy<AccountEntity> { it.sortOrder }.thenBy { it.id })
+    }
 
     val visible = active.filter { it.isHidden == 0 }
     val hidden = active.filter { it.isHidden != 0 }
@@ -441,7 +463,7 @@ private fun buildAccountGroups(
         result += AccountDisplayGroup(
             key = type.toLong(),
             title = meta?.name?.takeIf { it.isNotBlank() } ?: groupNameForType(type),
-            accounts = list,
+            accounts = sortItems(list),
             totalCents = totalInCny(list),
             initialClosed = (meta?.isClosed ?: 0) != 0,
             persistedGroupId = meta?.id,
@@ -451,7 +473,7 @@ private fun buildAccountGroups(
         result += AccountDisplayGroup(
             key = -999L,
             title = tr("accounts.group.hidden"),
-            accounts = hidden,
+            accounts = sortItems(hidden),
             totalCents = totalInCny(hidden),
             initialClosed = true,
             persistedGroupId = null,

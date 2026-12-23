@@ -16,6 +16,8 @@ import top.yukonga.miuix.kmp.icon.symbol.Currency
 import top.yukonga.miuix.kmp.icon.symbol.Date
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
+import top.yukonga.miuix.kmp.icon.symbol.DrawerListHandle
+import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Filter
 import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Hide
@@ -36,6 +38,7 @@ import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.icon.symbol.Show
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
 import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
 import top.yukonga.miuix.kmp.icon.symbol.Tags
@@ -83,3 +86,6 @@ internal val iconMoveBook: ImageVector by lazy { MiuixIcons.Symbol.MoveFile.toIm
 internal val iconCurrency: ImageVector by lazy { MiuixIcons.Symbol.Currency.toImageVector() }
 internal val iconNotes: ImageVector by lazy { MiuixIcons.Symbol.Notes.toImageVector() }
 internal val iconOk: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() }
+internal val iconEdit: ImageVector by lazy { MiuixIcons.Symbol.Edit.toImageVector() }
+internal val iconSort: ImageVector by lazy { MiuixIcons.Symbol.Sort1.toImageVector() }
+internal val iconDragHandle: ImageVector by lazy { MiuixIcons.Symbol.DrawerListHandle.toImageVector() }

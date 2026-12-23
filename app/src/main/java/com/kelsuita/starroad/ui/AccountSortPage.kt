@@ -1,0 +1,154 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.AccountingSettings
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
+import com.kelsuita.starroad.data.repo.MasterDataRepository
+import com.kelsuita.starroad.data.tr
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun AccountSortPage(
+    accounts: List<AccountEntity>,
+    groups: List<AccountGroupEntity>,
+    settings: AccountingSettings,
+    onUpdateSettings: (AccountingSettings) -> Unit,
+    masterRepo: MasterDataRepository,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr("account.sort.title"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                .navigationBarsPadding(),
+        ) {
+            CenteredContentBox {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = 28.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            AppDropdownPreference(
+                                title = tr("account.sort.mode"),
+                                items = listOf(
+                                    tr("account.sort.mode_custom"),
+                                    tr("account.sort.mode_balance_desc"),
+                                    tr("account.sort.mode_balance_asc"),
+                                ),
+                                selectedIndex = settings.accountSortMode,
+                                onSelectedIndexChange = { onUpdateSettings(settings.copy(accountSortMode = it)) },
+                            )
+                            SwitchPreference(
+                                title = tr("account.sort.credit_auto"),
+                                checked = settings.creditCardAutoSort,
+                                onCheckedChange = { onUpdateSettings(settings.copy(creditCardAutoSort = it)) },
+                            )
+                        }
+                    }
+
+                    if (groups.isNotEmpty()) {
+                        item {
+                            SmallTitle(tr("account.sort.groups_section"), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
+                            DragReorderCard(
+                                items = groups,
+                                itemKey = { it.id },
+                                onReorder = { ordered ->
+                                    scope.launch { masterRepo.reorderAccountGroups(ordered.map { it.id }) }
+                                },
+                            ) { g, _ ->
+                                BasicComponent(
+                                    title = g.name,
+                                    endActions = {
+                                        Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    if (settings.accountSortMode == 0 && accounts.isNotEmpty()) {
+                        item {
+                            SmallTitle(tr("account.sort.accounts_section"), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
+                            DragReorderCard(
+                                items = accounts,
+                                itemKey = { it.id },
+                                onReorder = { ordered ->
+                                    scope.launch { masterRepo.reorderAccounts(ordered.map { it.id }) }
+                                },
+                            ) { acc, _ ->
+                                BasicComponent(
+                                    title = acc.name,
+                                    summary = accountTypeLabel(acc.type),
+                                    startAction = {
+                                        ColoredSymbolBadge(
+                                            icon = if (acc.type == 2) iconBankCard else iconWallet,
+                                            color = SettingsAccents.Blue,
+                                            sizeDp = 30,
+                                            iconSizeDp = 16,
+                                            cornerDp = 8,
+                                        )
+                                    },
+                                    endActions = {
+                                        Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
