@@ -88,14 +88,12 @@ internal fun ReimbursementPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 pending, 1 completed
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -145,27 +143,21 @@ internal fun ReimbursementPage(
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (selectedTab == 0 && pending.isNotEmpty()) {
-                        IconButton(
+                        TopBarIconButton(
                             onClick = {
                                 selectedIds = if (selectedIds.size == pending.size) emptySet()
                                 else pending.mapTo(HashSet()) { it.id }
                             },
-                        ) {
-                            Icon(iconSelectAll, tr("reimburse.select_all"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                            icon = iconSelectAll,
+                            contentDescription = tr("reimburse.select_all"),
+                        )
                     }
-                    IconButton(onClick = onCreateReimburseExpense) {
-                        Icon(iconAdd, tr("reimburse.add"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(iconSettings, tr("settings.reimburse"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onCreateReimburseExpense, icon = iconAdd, contentDescription = tr("reimburse.add"), tint = MiuixTheme.colorScheme.onSurface)
+                    TopBarIconButton(onClick = onOpenSettings, icon = iconSettings, contentDescription = tr("settings.reimburse"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
         },
@@ -213,7 +205,7 @@ internal fun ReimbursementPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -272,8 +264,8 @@ internal fun ReimbursementPage(
                                 ) {
                                     ColoredSymbolBadge(
                                         icon = iconAccounting,
-                                        color = MiuixTheme.colorScheme.primaryContainer,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                         sizeDp = 44,
                                         iconSizeDp = 24,
                                         cornerDp = 12,
@@ -466,10 +458,10 @@ private fun ReimbursementConfirmSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TextField(
+            SheetTextField(
                 state = amountInput,
                 label = tr("reimburse.actual_amount"),
                 useLabelAsPlaceholder = true,
@@ -477,7 +469,7 @@ private fun ReimbursementConfirmSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
 
-            Card(
+            SheetCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(0.dp),

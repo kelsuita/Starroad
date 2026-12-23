@@ -82,6 +82,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -108,9 +109,10 @@ internal fun AppLockSettingsPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
 
     var showCreateOrChangeDialog by remember { mutableStateOf(false) }
     var dialogEnablePending by remember { mutableStateOf(false) }
@@ -162,10 +164,10 @@ internal fun AppLockSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -178,6 +180,8 @@ internal fun AppLockSettingsPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -416,12 +420,12 @@ private fun <T> RadioSheet(
         show = show,
         title = title,
         onDismissRequest = onDismiss,
-        endAction = { TextButton(text = tr("common.close"), onClick = onDismiss) },
+        endAction = { SheetTextAction(text = tr("common.close"), icon = iconClose, onClick = onDismiss) },
     ) { insets ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = insets.calculateBottomPadding() + 16.dp),
+                .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 16.dp),
         ) {
             items.forEachIndexed { idx, (value, label) ->
                 Row(
@@ -497,13 +501,14 @@ private fun PasswordSetupDialog(
                 Text(error, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
             }
             Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-                TextButton(
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (glass) 12.dp else 20.dp)) {
+                DialogTextButton(text = tr("common.cancel"), onClick = onDismiss, glass = glass, modifier = Modifier.weight(1f))
+                DialogTextButton(
                     text = tr("common.confirm"),
                     onClick = ::submit,
+                    glass = glass,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    role = GlassDialogButtonRole.Primary,
                 )
             }
         }
@@ -553,13 +558,14 @@ private fun PasswordVerifyDisableDialog(
                 Text(error, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
             }
             Spacer(Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-                TextButton(
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (glass) 12.dp else 20.dp)) {
+                DialogTextButton(text = tr("common.cancel"), onClick = onDismiss, glass = glass, modifier = Modifier.weight(1f))
+                DialogTextButton(
                     text = tr("app_lock.disable_confirm"),
                     onClick = ::submit,
+                    glass = glass,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
+                    destructive = true,
                 )
             }
         }
@@ -583,7 +589,7 @@ private fun PasswordField(
     onToggleVisible: () -> Unit,
 ) {
     val eye: @Composable () -> Unit = {
-        IconButton(onClick = onToggleVisible, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = onToggleVisible, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = if (visible) iconHide else iconShow,
                 contentDescription = tr(if (visible) "common.hide_amount" else "common.show_amount"),
@@ -645,6 +651,7 @@ internal fun AppLockGate(
     var bioMessage by remember { mutableStateOf("") }
     val interactiveNow by rememberUpdatedState(interactive)
     val unlockNow by rememberUpdatedState(onUnlocked)
+    val blurActive = LocalBlurActive.current
 
     fun startBiometric() {
         if (!interactiveNow || bioBusy) return
@@ -777,14 +784,14 @@ internal fun AppLockGate(
                 Box(
                     modifier = Modifier
                         .size(76.dp)
-                        .squircleSurface(color = MiuixTheme.colorScheme.primaryContainer, cornerRadius = 26.dp),
+                        .squircleSurface(color = MiuixTheme.colorScheme.tertiaryContainer, cornerRadius = 26.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = iconSecurity,
                         contentDescription = null,
                         modifier = Modifier.size(38.dp),
-                        tint = MiuixTheme.colorScheme.primary,
+                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                     )
                 }
                 Column(
@@ -808,37 +815,57 @@ internal fun AppLockGate(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    TextField(
-                        state = passwordState,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .offset(x = shake.value.dp)
-                            .focusRequester(focusRequester),
-                        enabled = interactive && !verifying && retryAfter <= 0L,
-                        label = tr("app_lock.password_label"),
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Password,
-                            imeAction = ImeAction.Done,
-                        ),
-                        onKeyboardAction = { submit() },
-                        outputTransformation = if (passwordVisible) null else StarroadPasswordMask,
-                        trailingIcon = {
-                            IconButton(
-                                onClick = { passwordVisible = !passwordVisible },
-                                enabled = interactive && !verifying,
-                                modifier = Modifier.size(32.dp),
-                            ) {
-                                Icon(
-                                    imageVector = if (passwordVisible) iconHide else iconShow,
-                                    contentDescription = tr(if (passwordVisible) "common.hide_amount" else "common.show_amount"),
-                                    modifier = Modifier.size(18.dp),
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                            }
-                        },
-                    )
+                    val gateFieldModifier = Modifier
+                        .fillMaxWidth()
+                        .offset(x = shake.value.dp)
+                        .focusRequester(focusRequester)
+                    val gateTrailingIcon: @Composable () -> Unit = {
+                        IconButton(
+                            onClick = { passwordVisible = !passwordVisible },
+                            enabled = interactive && !verifying,
+                            modifier = Modifier.size(40.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (passwordVisible) iconHide else iconShow,
+                                contentDescription = tr(if (passwordVisible) "common.hide_amount" else "common.show_amount"),
+                                modifier = Modifier.size(18.dp),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                    if (blurActive) {
+                        GlassTextField(
+                            state = passwordState,
+                            modifier = gateFieldModifier,
+                            enabled = interactive && !verifying && retryAfter <= 0L,
+                            label = tr("app_lock.password_label"),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                            onKeyboardAction = { submit() },
+                            outputTransformation = if (passwordVisible) null else StarroadPasswordMask,
+                            trailingIcon = gateTrailingIcon,
+                        )
+                    } else {
+                        TextField(
+                            state = passwordState,
+                            modifier = gateFieldModifier,
+                            enabled = interactive && !verifying && retryAfter <= 0L,
+                            label = tr("app_lock.password_label"),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Password,
+                                imeAction = ImeAction.Done,
+                            ),
+                            onKeyboardAction = { submit() },
+                            outputTransformation = if (passwordVisible) null else StarroadPasswordMask,
+                            trailingIcon = gateTrailingIcon,
+                        )
+                    }
                     if (unlockError.isNotEmpty() && retryAfter <= 0L) {
                         Text(unlockError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
                     }

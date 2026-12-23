@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -53,6 +54,8 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun BookManagePage(
@@ -68,9 +71,10 @@ internal fun BookManagePage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     val curList = remember(currencies) { currencies.sortedBy { it.sortOrder } }
 
     var editingBook by remember { mutableStateOf<BookEntity?>(null) }
@@ -130,15 +134,13 @@ internal fun BookManagePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = { openEditor(null) }) {
-                        Icon(iconAdd, tr("book.manage.new"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = { openEditor(null) }, icon = iconAdd, contentDescription = tr("book.manage.new"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
         },
@@ -151,7 +153,12 @@ internal fun BookManagePage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -218,14 +225,14 @@ internal fun BookManagePage(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlassTextField(
+            SheetTextField(
                 state = nameState,
                 label = tr("book.manage.name"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            GlassCard(insideMargin = PaddingValues(0.dp)) {
+            SheetCard(insideMargin = PaddingValues(0.dp)) {
                 if (curList.isNotEmpty()) {
                     AppDropdownPreference(
                         title = tr("book.manage.currency"),

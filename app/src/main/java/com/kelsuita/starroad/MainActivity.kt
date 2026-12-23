@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
             val colorSpec = ThemeColorSpec.entries.getOrElse(appearance.colorSpec) {
                 ThemeColorSpec.Spec2025
             }
-            val controller = remember(colorSchemeMode, keyColor, paletteStyle, colorSpec, dark) {
+            val baseController = remember(colorSchemeMode, keyColor, paletteStyle, colorSpec, dark) {
                 ThemeController(
                     colorSchemeMode = colorSchemeMode,
                     keyColor = keyColor,
@@ -175,6 +175,21 @@ class MainActivity : ComponentActivity() {
                     colorSpec = colorSpec,
                     isDark = dark,
                 )
+            }
+            val baseColors = baseController.currentColors()
+            val pureBlackOverride = dark && appearance.pureBlackBackground
+            val controller = remember(baseController, baseColors, pureBlackOverride) {
+                if (pureBlackOverride) {
+                    val blackColors = baseColors.copy(background = Color.Black, surface = Color.Black)
+                    ThemeController(
+                        colorSchemeMode = ColorSchemeMode.Dark,
+                        lightColors = blackColors,
+                        darkColors = blackColors,
+                        isDark = true,
+                    )
+                } else {
+                    baseController
+                }
             }
             val blurActive = appearance.blurEnabled &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -218,14 +233,7 @@ class MainActivity : ComponentActivity() {
                 LocalExpenseRedIncomeGreen provides appearance.expenseRedIncomeGreen,
             ) {
                 MiuixTheme(controller = controller) {
-                    val pureBlackOverride = dark && appearance.pureBlackBackground
-                    val scheme = if (pureBlackOverride) {
-                        MiuixTheme.colorScheme.copy(background = Color.Black, surface = Color.Black)
-                    } else {
-                        MiuixTheme.colorScheme
-                    }
-                    MiuixTheme(colors = scheme) {
-                        Box(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxSize()) {
                             StarroadApp(
                                 activity = this@MainActivity,
                                 database = app.database,
@@ -363,7 +371,6 @@ class MainActivity : ComponentActivity() {
                                     onExit = { finish() },
                                 )
                             }
-                        }
                     }
                 }
             }

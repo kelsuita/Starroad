@@ -90,14 +90,12 @@ internal fun CycleListPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 all, 1 periodic, 2 installment
     var showCreateSheet by remember { mutableStateOf(false) }
@@ -139,14 +137,10 @@ internal fun CycleListPage(
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = { showCreateSheet = true }) {
-                        Icon(iconAdd, tr("cycle.create"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = { showCreateSheet = true }, icon = iconAdd, contentDescription = tr("cycle.create"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
         },
@@ -162,7 +156,7 @@ internal fun CycleListPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -194,8 +188,8 @@ internal fun CycleListPage(
                                 ) {
                                     ColoredSymbolBadge(
                                         icon = iconRefresh,
-                                        color = MiuixTheme.colorScheme.primaryContainer,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                         sizeDp = 44,
                                         iconSizeDp = 24,
                                         cornerDp = 12,
@@ -312,7 +306,7 @@ internal fun CycleListPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             listOf(
                 Triple(CycleEngine.CYCLE_NORMAL, "cycle.type.normal", "cycle.type.normal_desc"),
@@ -355,7 +349,7 @@ internal fun CycleListPage(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                    .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
             ) {
                 if (!isFinished) {
                     BasicComponent(
@@ -535,9 +529,10 @@ internal fun CycleEditPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
 
     val existing = remember(planId, plans) { planId?.let { id -> plans.firstOrNull { it.id == id } } }
     val cycleType = existing?.cycleType ?: initialCycleType.coerceIn(0, 3)
@@ -710,15 +705,13 @@ internal fun CycleEditPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = ::submit) {
-                        Icon(iconOk, tr("common.save"), tint = MiuixTheme.colorScheme.primary)
-                    }
+                    TopBarIconButton(onClick = ::submit, icon = iconOk, contentDescription = tr("common.save"), tint = MiuixTheme.colorScheme.primary)
                 },
             )
         },
@@ -732,7 +725,9 @@ internal fun CycleEditPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
+                        .verticalScroll(scrollController.scrollState)
                         .imePadding()
                         .padding(
                             start = 16.dp,
@@ -1076,7 +1071,7 @@ internal fun CycleEditPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             listOf(
                 CycleEngine.FREQ_DAILY,

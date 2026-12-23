@@ -2,18 +2,25 @@ package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -22,6 +29,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 internal val LocalHideTopBarBack = compositionLocalOf { false }
 
+/**
+ * Top bar in either of Miuix 0.9.5's official styles:
+ * - [glass] true: OS4 [GlassTopAppBar] using [GlassTopAppBarDefaults.bandBrush] and the same
+ *   [MiuixScrollBehavior] / scroll state wiring as the official demo.
+ * - otherwise: the plain [TopAppBar] branch with the page color painted behind a transparent bar.
+ *
+ * Actions inside the bar should use [TopBarIconButton] so they switch to [GlassIconButton] only
+ * when the glass bar is actually active.
+ */
 @Composable
 internal fun StarroadTopAppBar(
     title: String,
@@ -41,44 +57,81 @@ internal fun StarroadTopAppBar(
     } else {
         navigationIcon
     }
+    val railInset = LocalRailInset.current
+    val contentModifier = if (railInset > 0.dp) Modifier.padding(start = railInset) else Modifier
     if (glass && backdrop != null) {
-        GlassTopAppBar(
-            title = title,
-            subtitle = subtitle,
-            expandable = expandable,
-            backdrop = backdrop,
-            isContentScrolled = isContentScrolled,
-            progressiveBlur = true,
-            bandBrush = Brush.verticalGradient(
-                listOf(pageBackground.copy(alpha = 0.92f), pageBackground.copy(alpha = 0f)),
-            ),
-            scrollBehavior = scrollBehavior,
-            centerObstructionStart = centerObstructionStart,
-            navigationIcon = resolvedNavigationIcon,
-            actions = actions,
-        )
-    } else if (expandable) {
-        TopAppBar(
-            title = title,
-            subtitle = subtitle,
-            modifier = Modifier.background(pageBackground),
-            color = Color.Transparent,
-            titleColor = MiuixTheme.colorScheme.onSurface,
-            largeTitleColor = MiuixTheme.colorScheme.onSurface,
-            scrollBehavior = scrollBehavior,
-            navigationIcon = resolvedNavigationIcon,
-            actions = actions,
-        )
+        val bandBrush = remember(pageBackground) {
+            GlassTopAppBarDefaults.bandBrush(pageBackground)
+        }
+        CompositionLocalProvider(LocalTopBarGlass provides true) {
+            GlassTopAppBar(
+                title = title,
+                subtitle = subtitle,
+                expandable = expandable,
+                backdrop = backdrop,
+                isContentScrolled = isContentScrolled,
+                progressiveBlur = true,
+                bandBrush = bandBrush,
+                scrollBehavior = scrollBehavior,
+                centerObstructionStart = centerObstructionStart,
+                contentModifier = contentModifier,
+                navigationIcon = resolvedNavigationIcon,
+                actions = actions,
+            )
+        }
     } else {
-        SmallTopAppBar(
-            title = title,
-            subtitle = subtitle,
-            modifier = Modifier.background(pageBackground),
-            color = Color.Transparent,
-            titleColor = MiuixTheme.colorScheme.onSurface,
-            scrollBehavior = scrollBehavior,
-            navigationIcon = resolvedNavigationIcon,
-            actions = actions,
-        )
+        CompositionLocalProvider(LocalTopBarGlass provides false) {
+            TopAppBar(
+                title = title,
+                subtitle = subtitle,
+                modifier = Modifier
+                    .background(pageBackground)
+                    .then(contentModifier),
+                expandable = expandable,
+                color = Color.Transparent,
+                titleColor = MiuixTheme.colorScheme.onSurface,
+                largeTitleColor = MiuixTheme.colorScheme.onSurface,
+                scrollBehavior = scrollBehavior,
+                centerObstructionStart = centerObstructionStart,
+                navigationIcon = resolvedNavigationIcon,
+                actions = actions,
+            )
+        }
     }
+}
+
+/** Top-bar action: [GlassIconButton] on the OS4 glass bar, standard [IconButton] otherwise. */
+@Composable
+internal fun TopBarIconButton(
+    onClick: () -> Unit,
+    icon: ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = MiuixTheme.colorScheme.onSurface,
+) {
+    if (LocalTopBarGlass.current) {
+        GlassIconButton(onClick = onClick, modifier = modifier) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                modifier = Modifier.size(28.dp),
+                tint = tint,
+            )
+        }
+    } else {
+        IconButton(onClick = onClick, modifier = modifier) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+            )
+        }
+    }
+}
+
+/** Remembered `overScrollVertical` offset bridge matching official Miuix demos. */
+@Composable
+internal fun rememberOverscrollOffsetHandler(scrollBehavior: ScrollBehavior): (Float) -> Unit {
+    val state = scrollBehavior.state
+    return remember(state) { { state.overscrollOffset = it } }
 }

@@ -111,7 +111,7 @@ internal fun PageScalePreference(
         (UI_SCALE_MAX * 100f).roundToInt(),
     )
     if (blurActive && modalBackdrop != null) {
-        GlassDialog(
+        AppGlassDialog(
             backdrop = modalBackdrop,
             show = showDialog,
             title = tr("settings.page_scale"),
@@ -119,7 +119,7 @@ internal fun PageScalePreference(
             onDismissRequest = { showDialog = false },
             onDismissFinished = { holdDown = false },
         ) {
-            GlassTextField(
+            SheetTextField(
                 state = input,
                 inputTransformation = InputTransformation {
                     if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
@@ -226,7 +226,7 @@ internal fun LiquidBarBlurPreference(
     }
 
     if (blurActive && modalBackdrop != null) {
-        GlassDialog(
+        AppGlassDialog(
             backdrop = modalBackdrop,
             show = enabled && showDialog,
             title = tr("settings.liquid_bar_blur_adjust"),
@@ -234,7 +234,7 @@ internal fun LiquidBarBlurPreference(
             onDismissRequest = { showDialog = false },
             onDismissFinished = { holdDown = false },
         ) {
-            GlassTextField(
+            SheetTextField(
                 state = input,
                 inputTransformation = digitTransform,
                 modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),

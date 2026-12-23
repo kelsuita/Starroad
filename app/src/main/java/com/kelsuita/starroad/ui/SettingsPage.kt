@@ -3,22 +3,27 @@ package com.kelsuita.starroad.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.BuildConfig
-import com.kelsuita.starroad.InterceptBack
 import com.kelsuita.starroad.StarroadRoute
 import com.kelsuita.starroad.data.FeatureSwitches
 import com.kelsuita.starroad.data.tr
@@ -27,8 +32,6 @@ import com.kelsuita.starroad.domain.SettingsSearchEntry
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -36,6 +39,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassSearchOverlay
+import top.yukonga.miuix.kmp.glass.GlassSearchOverlayDefaults
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -158,19 +162,29 @@ internal fun SettingsSearchOverlay(
     onSelect: (SettingsSearchEntry<StarroadRoute>) -> Unit,
 ) {
     val resultListState = rememberLazyListState()
+    val searchScrollBehavior = MiuixScrollBehavior()
     val scrollOffsetProvider = remember(resultListState) {
         {
             if (resultListState.firstVisibleItemIndex > 0) 1000f
             else resultListState.firstVisibleItemScrollOffset.toFloat()
         }
     }
-
-    InterceptBack(enabled = expanded) { onDismiss() }
+    val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val layoutDirection = LocalLayoutDirection.current
+    val cutout = WindowInsets.displayCutout.asPaddingValues()
+    val sideStart = maxOf(16.dp, cutout.calculateStartPadding(layoutDirection))
+    val sideEnd = maxOf(16.dp, cutout.calculateEndPadding(layoutDirection))
+    val headerReserve = statusTop +
+        GlassSearchOverlayDefaults.BarHeight +
+        GlassSearchOverlayDefaults.VerticalPadding * 2 +
+        8.dp
 
     GlassSearchOverlay(
         expanded = expanded,
         onDismissRequest = onDismiss,
         modifier = Modifier.fillMaxSize(),
+        scrollMaterialThreshold = GlassSearchOverlayDefaults.VerticalPadding + 8.dp,
         label = tr("settings.search_hint"),
         scrollOffset = scrollOffsetProvider,
         blurEnabled = blurActive,
@@ -187,9 +201,15 @@ internal fun SettingsSearchOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .scrollEndHaptic()
-                    .overScrollVertical()
+                    .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(searchScrollBehavior))
+                    .nestedScroll(searchScrollBehavior.nestedScrollConnection)
                     .navigationBarsPadding(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 28.dp),
+                contentPadding = PaddingValues(
+                    start = sideStart,
+                    end = sideEnd,
+                    top = headerReserve,
+                    bottom = navBottom + 16.dp,
+                ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (trimmed.isEmpty()) {
@@ -278,14 +298,12 @@ internal fun SettingsPage(
     onSelectSearchEntry: (SettingsSearchEntry<StarroadRoute>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward
 
     val searchEntries = remember(developerMode, features) {
         buildSettingsSearchIndex(developerMode, features)
@@ -308,22 +326,18 @@ internal fun SettingsPage(
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(
-                                imageVector = iconBack,
-                                contentDescription = tr("common.back"),
-                                tint = MiuixTheme.colorScheme.onSurface,
-                            )
-                        }
+                        TopBarIconButton(
+                            onClick = onBack,
+                            icon = iconBack,
+                            contentDescription = tr("common.back"),
+                        )
                     },
                     actions = {
-                        IconButton(onClick = { onSearchExpandedChange(true) }) {
-                            Icon(
-                                imageVector = iconSearch,
-                                contentDescription = tr("settings.search_hint"),
-                                tint = MiuixTheme.colorScheme.onSurface,
-                            )
-                        }
+                        TopBarIconButton(
+                            onClick = { onSearchExpandedChange(true) },
+                            icon = iconSearch,
+                            contentDescription = tr("settings.search_hint"),
+                        )
                     },
                 )
             },
@@ -339,7 +353,7 @@ internal fun SettingsPage(
                         modifier = Modifier
                             .fillMaxSize()
                             .scrollEndHaptic()
-                            .overScrollVertical()
+                            .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                             .nestedScroll(scrollBehavior.nestedScrollConnection)
                             .navigationBarsPadding(),
                         contentPadding = PaddingValues(

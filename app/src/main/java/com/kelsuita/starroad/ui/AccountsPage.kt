@@ -100,14 +100,12 @@ internal fun AccountsPage(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     // Ephemeral fallback map for synthetic groups (like Hidden) not backed by account_group table.
     val ephemeralExpanded = remember { mutableStateMapOf<Long, Boolean>() }
@@ -129,12 +127,16 @@ internal fun AccountsPage(
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(onClick = onOpenAddAccount) {
-                        Icon(iconAdd, tr("account.title_new"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
-                    IconButton(onClick = onOpenSortAccounts) {
-                        Icon(iconSort, tr("account.sort.title"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(
+                        onClick = onOpenAddAccount,
+                        icon = iconAdd,
+                        contentDescription = tr("account.title_new"),
+                    )
+                    TopBarIconButton(
+                        onClick = onOpenSortAccounts,
+                        icon = iconSort,
+                        contentDescription = tr("account.sort.title"),
+                    )
                 },
             )
         },
@@ -150,7 +152,7 @@ internal fun AccountsPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -209,8 +211,8 @@ internal fun AccountsPage(
                                 ) {
                                     ColoredSymbolBadge(
                                         icon = iconAccounts,
-                                        color = MiuixTheme.colorScheme.primaryContainer,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                         sizeDp = 44,
                                         iconSizeDp = 24,
                                         cornerDp = 12,
@@ -425,7 +427,7 @@ private fun AccountsCoverCard(
                             style = MiuixTheme.textStyles.body2,
                             color = fgSub,
                         )
-                        IconButton(onClick = onToggleHidden, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = onToggleHidden, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 imageVector = if (amountsHidden) iconHide else iconShow,
                                 contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),

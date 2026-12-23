@@ -6,6 +6,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,9 +16,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -28,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +44,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.state.ToggleableState
@@ -73,6 +82,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -131,14 +141,12 @@ internal fun HomePage(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
     val baseCurrencyCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
     val nowMs = remember(details.size) { System.currentTimeMillis() }
     var showTemplatePicker by remember { mutableStateOf(false) }
@@ -189,10 +197,42 @@ internal fun HomePage(
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val timeFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val fabBottomExtra = (contentPadding.calculateBottomPadding() - navInset).coerceAtLeast(0.dp)
+    val onFabLongClick = {
+        when (fabLongPressAction) {
+            1 -> showTemplatePicker = true
+            0 -> {
+                onVoiceQuickHint()
+                onAddClick()
+            }
+            else -> showFabLongPressChooser = true
+        }
+    }
+    val fabLongPressModifier = rememberFabLongPressModifier(onFabLongClick)
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = pageBackground,
+        floatingActionButtonPosition = when (fabPosition) {
+            1 -> FabPosition.Center
+            2 -> FabPosition.Start
+            else -> FabPosition.End
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onAddClick,
+                modifier = Modifier
+                    .padding(bottom = fabBottomExtra)
+                    .then(fabLongPressModifier),
+            ) {
+                Icon(
+                    imageVector = iconAdd,
+                    contentDescription = tr("home.add_record"),
+                    tint = MiuixTheme.colorScheme.onPrimary,
+                )
+            }
+        },
         topBar = {
             StarroadTopAppBar(
                 title = currentBook?.name ?: tr("common.default_book"),
@@ -203,36 +243,28 @@ internal fun HomePage(
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onOpenBookPicker) {
-                        Icon(
-                            imageVector = iconBook,
-                            contentDescription = tr("picker.book.title"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
+                    TopBarIconButton(
+                        onClick = onOpenBookPicker,
+                        icon = iconBook,
+                        contentDescription = tr("picker.book.title"),
+                    )
                 },
                 actions = {
-                    IconButton(onClick = onOpenSearch) {
-                        Icon(
-                            imageVector = iconSearch,
-                            contentDescription = tr("common.search"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                    IconButton(onClick = onOpenCalendar) {
-                        Icon(
-                            imageVector = iconDate,
-                            contentDescription = tr("detail.calendar.title"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                    IconButton(onClick = onOpenBackup) {
-                        Icon(
-                            imageVector = iconBackupData,
-                            contentDescription = tr("more.backup"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
+                    TopBarIconButton(
+                        onClick = onOpenSearch,
+                        icon = iconSearch,
+                        contentDescription = tr("common.search"),
+                    )
+                    TopBarIconButton(
+                        onClick = onOpenCalendar,
+                        icon = iconDate,
+                        contentDescription = tr("detail.calendar.title"),
+                    )
+                    TopBarIconButton(
+                        onClick = onOpenBackup,
+                        icon = iconBackupData,
+                        contentDescription = tr("more.backup"),
+                    )
                 },
             )
         },
@@ -248,7 +280,7 @@ internal fun HomePage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -407,8 +439,8 @@ internal fun HomePage(
                                 ) {
                                     ColoredSymbolBadge(
                                         icon = iconWallet,
-                                        color = MiuixTheme.colorScheme.primaryContainer,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                         sizeDp = 44,
                                         iconSizeDp = 24,
                                         cornerDp = 12,
@@ -443,8 +475,8 @@ internal fun HomePage(
                                 ) {
                                     ColoredSymbolBadge(
                                         icon = iconAccounting,
-                                        color = MiuixTheme.colorScheme.primaryContainer,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                         sizeDp = 44,
                                         iconSizeDp = 24,
                                         cornerDp = 12,
@@ -564,46 +596,6 @@ internal fun HomePage(
                     }
                 }
             }
-            val fabAlign = when (fabPosition) {
-                1 -> Alignment.BottomCenter
-                2 -> Alignment.BottomStart
-                else -> Alignment.BottomEnd
-            }
-            val onFabLongClick = {
-                when (fabLongPressAction) {
-                    1 -> showTemplatePicker = true
-                    0 -> {
-                        onVoiceQuickHint()
-                        onAddClick()
-                    }
-                    else -> showFabLongPressChooser = true
-                }
-            }
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MiuixTheme.colorScheme.primary,
-                modifier = Modifier
-                    .align(fabAlign)
-                    .padding(
-                        start = 16.dp,
-                        end = 16.dp,
-                        bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 16.dp,
-                    )
-                    .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .combinedClickable(
-                        onClick = onAddClick,
-                        onLongClick = onFabLongClick,
-                    ),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = iconAdd,
-                        contentDescription = tr("home.add_record"),
-                        tint = MiuixTheme.colorScheme.onPrimary,
-                    )
-                }
-            }
         }
     }
 
@@ -624,7 +616,7 @@ internal fun HomePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             BasicComponent(
                 title = tr("home.fab_long_press.template"),
@@ -657,7 +649,7 @@ internal fun HomePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             HomeQuickEntryIds.all.forEachIndexed { idx, entryId ->
                 val checked = entryId in homeConfig.quickEntries
@@ -775,7 +767,7 @@ private fun HomeCoverCard(
                             style = MiuixTheme.textStyles.body2,
                             color = fgSub,
                         )
-                        IconButton(onClick = onToggleHidden, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = onToggleHidden, modifier = Modifier.size(40.dp)) {
                             Icon(
                                 imageVector = if (amountsHidden) iconHide else iconShow,
                                 contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
@@ -821,6 +813,27 @@ private fun HomeCoverCard(
                             )
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun rememberFabLongPressModifier(onLongClick: () -> Unit): Modifier {
+    val currentOnLongClick by rememberUpdatedState(onLongClick)
+    return Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            val longPress = awaitLongPressOrCancellation(down.id)
+            if (longPress != null) {
+                currentOnLongClick()
+                longPress.consume()
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                    if (event.changes.none { it.pressed }) break
                 }
             }
         }

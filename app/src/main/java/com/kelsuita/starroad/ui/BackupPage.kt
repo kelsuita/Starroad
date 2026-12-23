@@ -61,14 +61,12 @@ internal fun BackupPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var pendingName by remember { mutableStateOf("") }
@@ -176,13 +174,7 @@ internal fun BackupPage(
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = iconBack,
-                            contentDescription = tr("common.back"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -198,7 +190,7 @@ internal fun BackupPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .navigationBarsPadding(),
                     contentPadding = PaddingValues(

@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -54,6 +55,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 internal fun CalendarPage(
@@ -71,9 +73,10 @@ internal fun CalendarPage(
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
     val wideLayout = isMiuixWideWindow()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
 
     var currentMonth by remember { mutableStateOf(YearMonth.from(today)) }
     var selectedDate by remember { mutableStateOf(today) }
@@ -265,18 +268,19 @@ internal fun CalendarPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    TextButton(
-                        text = tr("common.today"),
+                    TopBarIconButton(
                         onClick = {
                             currentMonth = YearMonth.from(today)
                             selectedDate = today
                         },
+                        icon = iconDate,
+                        contentDescription = tr("common.today"),
                     )
                 },
             )
@@ -286,7 +290,6 @@ internal fun CalendarPage(
                 onClick = {
                     onCreateForDate(selectedDate.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
                 },
-                modifier = Modifier.navigationBarsPadding(),
             ) {
                 Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
             }
@@ -306,13 +309,24 @@ internal fun CalendarPage(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Box(Modifier.weight(1f)) { gridCard() }
-                        LazyColumn(modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 88.dp)) {
+                        LazyColumn(
+                            state = scrollController.listState,
+                            modifier = Modifier
+                                .weight(1f)
+                                .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                                .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                            contentPadding = PaddingValues(bottom = 88.dp),
+                        ) {
                             item { dayListCard() }
                         }
                     }
                 } else {
                     LazyColumn(
-                        modifier = Modifier.fillMaxSize(),
+                        state = scrollController.listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                            .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {

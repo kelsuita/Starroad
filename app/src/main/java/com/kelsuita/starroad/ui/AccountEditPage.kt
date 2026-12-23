@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -38,6 +39,8 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun AccountEditPage(
@@ -50,9 +53,10 @@ internal fun AccountEditPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
 
     val nameState = rememberTextFieldState(existing?.name.orEmpty())
     val initBalState = rememberTextFieldState("")
@@ -115,16 +119,14 @@ internal fun AccountEditPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (existing != null) {
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(iconDelete, tr("account.edit.delete"), tint = MiuixTheme.colorScheme.error)
-                        }
+                        TopBarIconButton(onClick = { showDeleteConfirm = true }, icon = iconDelete, contentDescription = tr("account.edit.delete"), tint = MiuixTheme.colorScheme.error)
                     }
                 },
             )
@@ -139,7 +141,12 @@ internal fun AccountEditPage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -149,7 +156,7 @@ internal fun AccountEditPage(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                             TextField(
                                 state = nameState,
                                 label = tr("account.edit.name"),
@@ -189,7 +196,7 @@ internal fun AccountEditPage(
                     }
                     if (existing == null) {
                         item {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                                 TextField(
                                     state = initBalState,
                                     label = tr("account.edit.initial_balance"),
@@ -202,7 +209,7 @@ internal fun AccountEditPage(
                     }
                     if (typeIndex == 2) {
                         item {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                                 androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     TextField(
                                         state = creditLimitState,
@@ -230,7 +237,7 @@ internal fun AccountEditPage(
                         }
                     }
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                             androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 TextField(
                                     state = cardNumState,

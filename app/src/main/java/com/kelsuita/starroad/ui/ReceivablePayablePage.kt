@@ -89,14 +89,12 @@ internal fun ReceivablePayablePage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) } // 0 receivable, 1 payable
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -141,24 +139,20 @@ internal fun ReceivablePayablePage(
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (shownItems.isNotEmpty()) {
-                        IconButton(
+                        TopBarIconButton(
                             onClick = {
                                 selectedIds = if (selectedIds.size == shownItems.size) emptySet()
                                 else shownItems.mapTo(HashSet()) { it.id }
                             },
-                        ) {
-                            Icon(iconSelectAll, tr("reimburse.select_all"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                            icon = iconSelectAll,
+                            contentDescription = tr("reimburse.select_all"),
+                        )
                     }
-                    IconButton(onClick = { onCreatePreDetail(if (selectedTab == 0) 1 else 0) }) {
-                        Icon(iconAdd, tr("common.add"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = { onCreatePreDetail(if (selectedTab == 0) 1 else 0) }, icon = iconAdd, contentDescription = tr("common.add"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
         },
@@ -213,7 +207,7 @@ internal fun ReceivablePayablePage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -272,8 +266,8 @@ internal fun ReceivablePayablePage(
                                 ) {
                                     ColoredSymbolBadge(
                                         icon = iconDate,
-                                        color = MiuixTheme.colorScheme.primaryContainer,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                         sizeDp = 44,
                                         iconSizeDp = 24,
                                         cornerDp = 12,
@@ -462,11 +456,11 @@ private fun PreConfirmSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (selected.size == 1) {
-                TextField(
+                SheetTextField(
                     state = amountInput,
                     label = tr("pre.actual_amount"),
                     useLabelAsPlaceholder = true,
@@ -486,7 +480,7 @@ private fun PreConfirmSheet(
                 )
             }
 
-            Card(
+            SheetCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(0.dp),

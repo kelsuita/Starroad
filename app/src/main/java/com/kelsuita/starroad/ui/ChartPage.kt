@@ -93,6 +93,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -114,16 +115,31 @@ internal data class ChartDrillRequest(
     val allBooks: Boolean = false,
 )
 
-private val ChartPalette = listOf(
-    Color(0xFF3478F6),
-    Color(0xFFFF6B57),
-    Color(0xFF2CB67D),
-    Color(0xFFFFB020),
-    Color(0xFF8B5CF6),
-    Color(0xFF06B6D4),
-    Color(0xFFEC4899),
-    Color(0xFF64748B),
-)
+@Composable
+private fun rememberChartPalette(): List<Color> {
+    val scheme = MiuixTheme.colorScheme
+    return remember(
+        scheme.primary,
+        scheme.error,
+        scheme.primaryContainer,
+        scheme.tertiaryContainer,
+        scheme.onTertiaryContainer,
+        scheme.secondary,
+        scheme.onPrimaryVariant,
+        scheme.onSurfaceVariantSummary,
+    ) {
+        listOf(
+            scheme.primary,
+            scheme.error,
+            scheme.primaryContainer,
+            scheme.tertiaryContainer,
+            scheme.onTertiaryContainer,
+            scheme.secondary,
+            scheme.onPrimaryVariant,
+            scheme.onSurfaceVariantSummary,
+        )
+    }
+}
 
 @Composable
 internal fun ChartPage(
@@ -147,14 +163,12 @@ internal fun ChartPage(
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val today = remember { LocalDate.now(zone) }
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var allBooksScope by remember { mutableStateOf(false) }
     var showScopeSheet by remember { mutableStateOf(false) }
@@ -322,22 +336,24 @@ internal fun ChartPage(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     if (books.size > 1) {
-                        IconButton(onClick = { showScopeSheet = true }) {
-                            Icon(iconBook, tr("chart.scope_title"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(
+                            onClick = { showScopeSheet = true },
+                            icon = iconBook,
+                            contentDescription = tr("chart.scope_title"),
+                        )
                     }
                 },
                 actions = {
-                    IconButton(onClick = onToggleAmountsHidden) {
-                        Icon(
-                            imageVector = if (amountsHidden) iconHide else iconShow,
-                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                    IconButton(onClick = onOpenChartSettings) {
-                        Icon(iconSettings, tr("settings.chart"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(
+                        onClick = onToggleAmountsHidden,
+                        icon = if (amountsHidden) iconHide else iconShow,
+                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                    )
+                    TopBarIconButton(
+                        onClick = onOpenChartSettings,
+                        icon = iconSettings,
+                        contentDescription = tr("settings.chart"),
+                    )
                 },
             )
         },
@@ -353,7 +369,7 @@ internal fun ChartPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -373,8 +389,8 @@ internal fun ChartPage(
                                 ) {
                                     ColoredSymbolBadge(
                                         icon = iconChart,
-                                        color = MiuixTheme.colorScheme.primaryContainer,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                         sizeDp = 52,
                                         iconSizeDp = 28,
                                         cornerDp = 14,
@@ -431,19 +447,25 @@ internal fun ChartPage(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     ) {
-                                        Text(
-                                            text = periodLabel,
-                                            style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MiuixTheme.colorScheme.onSurface,
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(999.dp),
+                                            color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                        ) {
+                                            Text(
+                                                text = periodLabel,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                                                style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.SemiBold),
+                                                color = MiuixTheme.colorScheme.onSurface,
+                                            )
+                                        }
                                         if (!isCurrentPeriod) {
                                             Text(
                                                 text = tr("chart.back_today"),
                                                 style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
-                                                color = MiuixTheme.colorScheme.primary,
+                                                color = MiuixTheme.colorScheme.onTertiaryContainer,
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(999.dp))
-                                                    .background(MiuixTheme.colorScheme.primaryContainer)
+                                                    .background(MiuixTheme.colorScheme.tertiaryContainer)
                                                     .clickable { anchorDate = today }
                                                     .padding(horizontal = 8.dp, vertical = 3.dp),
                                             )
@@ -600,7 +622,7 @@ internal fun ChartPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             BasicComponent(
                 title = currentBook?.name ?: tr("common.default_book"),
@@ -641,9 +663,10 @@ private fun VicoPieCard(
     onSliceClick: (ChartSlice) -> Unit,
 ) {
     val modelProducer = remember { PieChartModelProducer() }
-    val sliceColors = remember(breakdown.slices) {
-        if (breakdown.slices.isEmpty()) listOf(ChartPalette.first())
-        else breakdown.slices.map { ChartPalette[it.colorIndex % ChartPalette.size] }
+    val chartPalette = rememberChartPalette()
+    val sliceColors = remember(breakdown.slices, chartPalette) {
+        if (breakdown.slices.isEmpty()) listOf(chartPalette.first())
+        else breakdown.slices.map { chartPalette[it.colorIndex % chartPalette.size] }
     }
 
     LaunchedEffect(breakdown.slices) {
@@ -739,7 +762,7 @@ private fun VicoPieCard(
                 val shownSlices = if (compactList) breakdown.slices.take(5) else breakdown.slices
                 Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     shownSlices.forEachIndexed { idx, slice ->
-                        val color = ChartPalette[slice.colorIndex % ChartPalette.size]
+                        val color = chartPalette[slice.colorIndex % chartPalette.size]
                         val pct = (slice.fraction * 100f).let { "%.1f%%".format(it) }
                         Column(
                             modifier = Modifier
@@ -901,8 +924,9 @@ private fun VicoTrendCard(
                     )
                 }
             } else {
+                val axisTextStyle = MiuixTheme.textStyles.footnote1.copy(color = axisLabelColor)
                 val axisText = rememberTextComponent(
-                    style = TextStyle(color = axisLabelColor, fontSize = 11.sp),
+                    style = axisTextStyle,
                 )
                 val layer = if (lineMode) {
                     val expLine = remember(expColor) {

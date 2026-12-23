@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
@@ -42,6 +43,8 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
  * Standard Miuix SearchBar + InputField search page (NOT full-screen GlassSearchOverlay per §5.2).
@@ -60,9 +63,10 @@ internal fun DetailSearchPage(
     onEditDetail: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
 
     var query by remember { mutableStateOf("") }
     var searchHistory by remember { mutableStateOf(listOf<String>()) }
@@ -89,19 +93,18 @@ internal fun DetailSearchPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = { showFilterSheet = true }) {
-                        Icon(
-                            iconFilter,
-                            tr("common.filter"),
-                            tint = if (criteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
+                    TopBarIconButton(
+                        onClick = { showFilterSheet = true },
+                        icon = iconFilter,
+                        contentDescription = tr("common.filter"),
+                        tint = if (criteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                    )
                 },
             )
         },
@@ -116,7 +119,12 @@ internal fun DetailSearchPage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -158,7 +166,7 @@ internal fun DetailSearchPage(
 
                     if ((query.isNotBlank() || criteria.activeFilterCount > 0) && results.isEmpty()) {
                         item(key = "empty") {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
                                 Text(
                                     text = tr("detail.search.empty"),
                                     style = MiuixTheme.textStyles.body2,

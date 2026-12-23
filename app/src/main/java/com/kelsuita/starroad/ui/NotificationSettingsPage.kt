@@ -60,9 +60,10 @@ internal fun NotificationSettingsPage(
     onShowNotice: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
     var editingHourTarget by remember { mutableStateOf<String?>(null) }
     var draftHour by remember { mutableIntStateOf(20) }
@@ -114,10 +115,10 @@ internal fun NotificationSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -130,6 +131,8 @@ internal fun NotificationSettingsPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -220,13 +223,13 @@ internal fun NotificationSettingsPage(
         show = editingHourTarget != null,
         title = tr("notify.pick_hour_title"),
         onDismissRequest = { editingHourTarget = null },
-        startAction = { TextButton(text = tr("common.cancel"), onClick = { editingHourTarget = null }) },
+        startAction = { SheetTextAction(text = tr("common.cancel"), icon = iconClose, onClick = { editingHourTarget = null }) },
     ) { insets ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = insets.calculateBottomPadding() + 20.dp),
+                .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

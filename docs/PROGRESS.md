@@ -81,5 +81,6 @@
 - [x] 孤儿图片清理 `ImageStorageCleaner`（覆盖 `covers/` 与 `images/`，保留回收站引用；备份恢复后与启动时执行一次）
 - [x] 清理全工程 Kotlin 编译警告（Release 编译 0 警告）
 - [x] `zh-CN.json` 增至 1144 条，补齐 `Stage3RulesTest`（全部 56/56 单测通过）与 `docs/BUGFIXES.md`
+- [x] 全面 UI/Miuix 0.9.5 合规修复：页面底色统一 `surface`、单一 `MiuixTheme` 根与纯黑模式、`GlassTopAppBar` 官方 `bandBrush` 与 `TopBarIconButton`、全部顶栏滚动状态接线、`AppBottomSheet` 顶部 `innerPadding` 与 `SheetCard`/`SheetTextField`/`SheetTextAction` 回退、`DialogTextButton` 与对话框间距、`GlassSearchOverlay` 顶部预留、宽屏 `GlassNavigationRail` `railInset` 与双栏参数、关于页 `AboutBackground`、分类搜索与图标网格、明细多选工具栏（编辑/合并/关联/对账）、图表主题色与日期胶囊、`MorePage` 严格卡 1 顺序、首页官方 `FloatingActionButton`
 - [ ] 自动记账后续完善（按 §6 保持占位壳子，后续按需推进）
 - [ ] 模拟器/真机 UI、深浅色、宽屏旋转与无障碍实测回归

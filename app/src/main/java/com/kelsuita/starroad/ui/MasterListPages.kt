@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -47,6 +48,8 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun TagManagePage(
@@ -57,9 +60,10 @@ internal fun TagManagePage(
     onShowNotice: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<TagEntity?>(null) }
     val nameState = rememberTextFieldState()
@@ -83,20 +87,27 @@ internal fun TagManagePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
-                navigationIcon = { IconButton(onClick = onBack) { Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface) } },
-                actions = { IconButton(onClick = { openEdit(null) }) { Icon(iconAdd, tr("master.tag.new"), tint = MiuixTheme.colorScheme.onSurface) } },
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
+                navigationIcon = { TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back")) },
+                actions = { TopBarIconButton(onClick = { openEdit(null) }, icon = iconAdd, contentDescription = tr("master.tag.new"), tint = MiuixTheme.colorScheme.onSurface) },
             )
         },
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier).navigationBarsPadding()) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (tags.isEmpty()) {
-                        item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
+                        item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
                     } else {
                         item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) }
                         item {
@@ -117,9 +128,9 @@ internal fun TagManagePage(
 
     AppBottomSheet(showEditor, tr(if (editing == null) "master.tag.new" else "master.tag.edit"), { showEditor = false }) { p ->
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassTextField(nameState, label = tr("master.tag.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(nameState, label = tr("master.tag.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             ColorSwatchRow(colorIdx) { colorIdx = it }
-            GlassCard(insideMargin = PaddingValues(0.dp)) {
+            SheetCard(insideMargin = PaddingValues(0.dp)) {
                 SwitchPreference(
                     title = tr("master.tag.star"),
                     checked = isMark,
@@ -154,9 +165,10 @@ internal fun ShopManagePage(
     onShowNotice: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<ShopEntity?>(null) }
     val nameState = rememberTextFieldState()
@@ -176,20 +188,27 @@ internal fun ShopManagePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
-                navigationIcon = { IconButton(onClick = onBack) { Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface) } },
-                actions = { IconButton(onClick = { openEdit(null) }) { Icon(iconAdd, tr("master.shop.new"), tint = MiuixTheme.colorScheme.onSurface) } },
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
+                navigationIcon = { TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back")) },
+                actions = { TopBarIconButton(onClick = { openEdit(null) }, icon = iconAdd, contentDescription = tr("master.shop.new"), tint = MiuixTheme.colorScheme.onSurface) },
             )
         },
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier).navigationBarsPadding()) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (shops.isEmpty()) {
-                        item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
+                        item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
                     } else {
                         item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp)) }
                         item {
@@ -210,7 +229,7 @@ internal fun ShopManagePage(
 
     AppBottomSheet(showEditor, tr(if (editing == null) "master.shop.new" else "master.shop.edit"), { showEditor = false }) { p ->
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassTextField(nameState, label = tr("master.shop.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(nameState, label = tr("master.shop.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (editing != null) {
                     TextButton(tr("common.delete"), {
@@ -239,9 +258,10 @@ internal fun MemberManagePage(
     onShowNotice: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<MemberEntity?>(null) }
     val nameState = rememberTextFieldState()
@@ -261,15 +281,22 @@ internal fun MemberManagePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
-                navigationIcon = { IconButton(onClick = onBack) { Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface) } },
-                actions = { IconButton(onClick = { openEdit(null) }) { Icon(iconAdd, tr("master.member.new"), tint = MiuixTheme.colorScheme.onSurface) } },
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
+                navigationIcon = { TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back")) },
+                actions = { TopBarIconButton(onClick = { openEdit(null) }, icon = iconAdd, contentDescription = tr("master.member.new"), tint = MiuixTheme.colorScheme.onSurface) },
             )
         },
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier).navigationBarsPadding()) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -292,7 +319,7 @@ internal fun MemberManagePage(
 
     AppBottomSheet(showEditor, tr(if (editing == null) "master.member.new" else "master.member.edit"), { showEditor = false }) { p ->
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassTextField(nameState, label = tr("master.member.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(nameState, label = tr("master.member.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val m = editing
                 if (m != null && MasterDataRules.canDeleteMember(m)) {
@@ -321,9 +348,10 @@ internal fun CurrencyManagePage(
     onShowNotice: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<CurrencyEntity?>(null) }
     val codeState = rememberTextFieldState()
@@ -347,15 +375,22 @@ internal fun CurrencyManagePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
-                navigationIcon = { IconButton(onClick = onBack) { Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface) } },
-                actions = { IconButton(onClick = { openEdit(null) }) { Icon(iconAdd, tr("master.currency.new"), tint = MiuixTheme.colorScheme.onSurface) } },
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
+                navigationIcon = { TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back")) },
+                actions = { TopBarIconButton(onClick = { openEdit(null) }, icon = iconAdd, contentDescription = tr("master.currency.new"), tint = MiuixTheme.colorScheme.onSurface) },
             )
         },
     ) { innerPadding ->
         Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier).navigationBarsPadding()) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -383,9 +418,9 @@ internal fun CurrencyManagePage(
         val builtIn = editing?.isCustom == 0
         val isCny = editing?.id == 0L
         Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GlassTextField(codeState, label = tr("master.currency.code"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-            GlassTextField(nameState, label = tr("master.currency.name"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-            GlassTextField(rateState, label = tr("master.currency.rate"), enabled = !isCny, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(codeState, label = tr("master.currency.code"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(nameState, label = tr("master.currency.name"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(rateState, label = tr("master.currency.rate"), enabled = !isCny, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val c = editing
                 if (c != null && MasterDataRules.canDeleteCurrency(c)) {

@@ -64,18 +64,18 @@ internal fun BackupOptionsSheet(
         show = show,
         title = tr("backup.options_title"),
         onDismissRequest = onDismiss,
-        startAction = { TextButton(text = tr("common.cancel"), onClick = onDismiss) },
+        startAction = { SheetTextAction(text = tr("common.cancel"), icon = iconClose, onClick = onDismiss) },
     ) { insets ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = insets.calculateBottomPadding() + 20.dp),
+                .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val blurActive = LocalBlurActive.current
             if (blurActive) {
-                GlassCard(insideMargin = PaddingValues(0.dp)) {
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
                     SwitchPreference(
                         title = tr("backup.opt_images"),
                         summary = tr("backup.opt_images_summary"),
@@ -155,7 +155,7 @@ internal fun BackupPasswordDialog(
 
     val canSubmit = allowEmpty || input.text.isNotEmpty()
     val eyeButton: @Composable () -> Unit = {
-        IconButton(onClick = { visible = !visible }, modifier = Modifier.size(32.dp)) {
+        IconButton(onClick = { visible = !visible }, modifier = Modifier.size(40.dp)) {
             Icon(
                 imageVector = if (visible) iconHide else iconShow,
                 contentDescription = tr(if (visible) "common.hide_amount" else "common.show_amount"),
@@ -166,14 +166,14 @@ internal fun BackupPasswordDialog(
     }
 
     if (blurActive && modalBackdrop != null) {
-        GlassDialog(
+        AppGlassDialog(
             show = show,
             backdrop = modalBackdrop,
             title = title,
             summary = summary,
             onDismissRequest = onDismiss,
         ) {
-            GlassTextField(
+            SheetTextField(
                 state = input,
                 label = tr("backup.password_label"),
                 useLabelAsPlaceholder = true,
@@ -257,37 +257,38 @@ internal fun QuickSyncConflictDialog(
     val title = tr("quicksync.conflict_title")
     val summary = tr("quicksync.conflict_summary", remoteName)
 
-    val buttons: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
+    val buttons: @Composable (Boolean) -> Unit = { glass ->
+        Column(verticalArrangement = Arrangement.spacedBy(if (glass) 12.dp else 8.dp)) {
+            DialogTextButton(
+                text = tr("quicksync.use_cloud"),
                 onClick = onUseCloud,
+                glass = glass,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(tr("quicksync.use_cloud"), color = MiuixTheme.colorScheme.onPrimary)
-            }
-            Button(
+                role = GlassDialogButtonRole.Primary,
+            )
+            DialogTextButton(
+                text = tr("quicksync.overwrite_cloud"),
                 onClick = onOverwriteCloud,
+                glass = glass,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.errorContainer),
-            ) {
-                Text(tr("quicksync.overwrite_cloud"), color = MiuixTheme.colorScheme.error)
-            }
-            TextButton(
+                destructive = true,
+            )
+            DialogTextButton(
                 text = tr("quicksync.defer"),
                 onClick = onDefer,
+                glass = glass,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
     }
 
     if (blurActive && modalBackdrop != null) {
-        GlassDialog(show = show, backdrop = modalBackdrop, title = title, summary = summary, onDismissRequest = onDefer) {
-            buttons()
+        AppGlassDialog(show = show, backdrop = modalBackdrop, title = title, summary = summary, onDismissRequest = onDefer) {
+            buttons(true)
         }
     } else {
         OverlayDialog(show = show, title = title, summary = summary, onDismissRequest = onDefer) {
-            buttons()
+            buttons(false)
         }
     }
 }

@@ -455,4 +455,66 @@ class DetailRepository(private val database: StarroadDatabase) {
             database.detailDao().moveBookForIds(ids.toList(), targetBookId, nowMs)
         }
     }
+
+    suspend fun mergeDetails(
+        ids: Collection<Long>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (ids.size < 2) return@withContext false
+        database.withTransaction {
+            val rows = database.detailDao().getByIds(ids.toList())
+                .filter { it.isDeleted == 0 }
+                .sortedWith(compareBy<DetailEntity> { it.timeMs }.thenBy { it.id })
+            if (rows.size < 2) return@withTransaction false
+            val first = rows.first()
+            val compatible = rows.all {
+                it.bookId == first.bookId && it.detailType == first.detailType && it.currencyId == first.currencyId
+            }
+            if (!compatible) return@withTransaction false
+            val remarks = rows.mapNotNull { it.remark?.takeIf(String::isNotBlank) }.distinct()
+            database.detailDao().updateDetail(
+                first.copy(
+                    amountCents = rows.sumOf { it.amountCents },
+                    currencyAmountCents = rows.sumOf { it.currencyAmountCents },
+                    baseCurrencyAmountCents = rows.sumOf { it.baseCurrencyAmountCents },
+                    accountAmountCents = rows.sumOf { it.accountAmountCents },
+                    remark = remarks.joinToString(" / ").takeIf { it.isNotBlank() } ?: first.remark,
+                    lastUpdateTimeMs = nowMs,
+                ),
+            )
+            database.detailDao().softDeleteByIds(rows.drop(1).map { it.id }, nowMs)
+            true
+        }
+    }
+
+    suspend fun linkDetails(
+        ids: Collection<Long>,
+        name: String,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (ids.size < 2) return@withContext false
+        database.withTransaction {
+            val rows = database.detailDao().getByIds(ids.toList()).filter { it.isDeleted == 0 }
+            if (rows.size < 2) return@withTransaction false
+            val linkId = database.detailDao().insertLink(DetailLinkEntity(name = name))
+            rows.forEach { row ->
+                database.detailDao().updateDetail(row.copy(linkId = linkId, lastUpdateTimeMs = nowMs))
+            }
+            true
+        }
+    }
+
+    suspend fun toggleReconciled(ids: Collection<Long>): Int = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext 0
+        val key = "detail_reconciled_ids"
+        val existing = database.appConfigDao().get(key)
+            ?.split(",")
+            ?.mapNotNull { it.toLongOrNull() }
+            ?.toSet()
+            .orEmpty()
+        val selected = ids.toSet()
+        val next = if (selected.all { it in existing }) existing - selected else existing + selected
+        database.appConfigDao().put(AppConfigEntity(key, next.sorted().joinToString(",")))
+        selected.size
+    }
 }

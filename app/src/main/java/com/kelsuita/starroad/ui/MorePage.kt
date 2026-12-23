@@ -45,14 +45,12 @@ internal fun MorePage(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -80,7 +78,7 @@ internal fun MorePage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -115,18 +113,6 @@ internal fun MorePage(
                                 title = tr("more.receivable_payable"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Orange, iconDate) },
                                 onClick = onOpenReceivablePayable,
-                            )
-                            if (showBudget) {
-                                SettingsEntryRow(
-                                    title = tr("more.budget"),
-                                    icon = { SettingsEntryIcon(SettingsAccents.Purple, iconChart) },
-                                    onClick = onOpenBudget,
-                                )
-                            }
-                            SettingsEntryRow(
-                                title = tr("more.template"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconNotes) },
-                                onClick = onOpenTemplates,
                             )
                         }
                     }

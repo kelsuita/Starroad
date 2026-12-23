@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.ExtensionSettings
@@ -32,6 +33,8 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun ExtensionPage(
@@ -41,9 +44,10 @@ internal fun ExtensionPage(
     onOpenAutoAccounting: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -55,10 +59,10 @@ internal fun ExtensionPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -71,6 +75,8 @@ internal fun ExtensionPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -122,9 +128,10 @@ internal fun UrlSchemeDocsPage(
     onShowNotice: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     val exampleUrl = "starroad://api/create?type=支出&amount=18.50&remark=午餐"
 
     val params = listOf(
@@ -148,10 +155,10 @@ internal fun UrlSchemeDocsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -164,7 +171,12 @@ internal fun UrlSchemeDocsPage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -174,7 +186,7 @@ internal fun UrlSchemeDocsPage(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
                             Text(
                                 text = tr("scheme_docs.intro"),
                                 style = MiuixTheme.textStyles.body2,
@@ -193,7 +205,7 @@ internal fun UrlSchemeDocsPage(
                     }
                     item { SmallTitle(tr("scheme_docs.section_example")) }
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
                             Text(
                                 text = exampleUrl,
                                 style = MiuixTheme.textStyles.body2,

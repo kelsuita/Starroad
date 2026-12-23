@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -58,6 +59,7 @@ import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Surface
@@ -72,10 +74,12 @@ import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 internal fun AboutPage(
@@ -91,10 +95,13 @@ internal fun AboutPage(
     val uriHandler = LocalUriHandler.current
     val density = LocalDensity.current
     val scheme = MiuixTheme.colorScheme
-    val pageBackground = scheme.background
+    val pageBackground = scheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val aboutBackdrop = if (blurActive) rememberLayerBackdrop(backgroundColor = pageBackground) else null
     val scrollState = rememberScrollState()
+    val scrollBehavior = MiuixScrollBehavior()
+    val isWide = isMiuixWideWindow()
     var headerHeight by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
     var viewportHeight by remember { mutableIntStateOf(0) }
@@ -113,7 +120,7 @@ internal fun AboutPage(
         ((scrollState.value - startPx) / spanPx).coerceIn(0f, 1f)
     }
 
-    val isDarkScheme = scheme.background.luminance() < 0.5f
+    val isDarkScheme = scheme.surface.luminance() < 0.5f
     val titleBlend = remember(isDarkScheme) {
         if (isDarkScheme) {
             listOf(
@@ -130,11 +137,8 @@ internal fun AboutPage(
         }
     }
     val titleColors = BlurDefaults.blurColors(blendColors = titleBlend)
-    val glassFill = if (isDarkScheme) {
-        scheme.onSurfaceContainer.copy(alpha = 0x14 / 255f)
-    } else {
-        scheme.surfaceContainer.copy(alpha = 0x6B / 255f)
-    }
+    val gradientGone = fadeDistance > 0 && scrollState.value >= fadeDistance
+    val topBarBackground = if (gradientGone) pageBackground else Color.Transparent
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -144,13 +148,12 @@ internal fun AboutPage(
                 title = tr("about.title"),
                 expandable = false,
                 glass = blurActive,
-                pageBackground = pageBackground,
+                pageBackground = topBarBackground,
                 backdrop = pageBackdrop,
                 isContentScrolled = titleAlpha > 0.05f,
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = scheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -165,6 +168,17 @@ internal fun AboutPage(
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .navigationBarsPadding(),
         ) {
+            AboutBackground(
+                dynamicBackground = blurActive,
+                isDarkTheme = isDarkScheme,
+                isWide = isWide,
+                surface = pageBackground,
+                alpha = {
+                    if (fadeDistance <= 0) 1f
+                    else 1f - (scrollState.value.toFloat() / fadeDistance).coerceIn(0f, 1f)
+                },
+                modifier = if (aboutBackdrop != null) Modifier.layerBackdrop(aboutBackdrop) else Modifier,
+            )
             CompositionLocalProvider(
                 LocalSettingsScrollState provides scrollState,
                 LocalSettingsViewportTop provides viewportTopY,
@@ -174,6 +188,8 @@ internal fun AboutPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .verticalScroll(scrollState)
                         .padding(top = innerPadding.calculateTopPadding()),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -222,9 +238,9 @@ internal fun AboutPage(
                                     scaleY = 1f - progress * 0.05f
                                 }
                                 .then(
-                                    if (blurActive) {
+                                    if (aboutBackdrop != null) {
                                         Modifier.textureBlur(
-                                            backdrop = pageBackdrop,
+                                            backdrop = aboutBackdrop,
                                             shape = RoundedCornerShape(16.dp),
                                             blurRadius = 100f,
                                             colors = titleColors,
@@ -263,14 +279,13 @@ internal fun AboutPage(
                         ) {
                             AboutSurfaceCard(
                                 blurActive = blurActive,
-                                glassFill = glassFill,
                                 modifier = Modifier.preferenceFlashTarget("about.check_update"),
                                 onClick = onCheckUpdate,
                             ) {
                                 UpdateCheckCardRow(state = updateState, download = updateDownload)
                             }
 
-                            AboutSurfaceCard(blurActive = blurActive, glassFill = glassFill) {
+                            AboutSurfaceCard(blurActive = blurActive) {
                                 AppDropdownPreference(
                                     title = tr("settings.language"),
                                     modifier = Modifier.preferenceFlashTarget("settings.language"),
@@ -289,7 +304,7 @@ internal fun AboutPage(
                                 )
                             }
 
-                            AboutSurfaceCard(blurActive = blurActive, glassFill = glassFill) {
+                            AboutSurfaceCard(blurActive = blurActive) {
                                 ArrowPreference(
                                     title = tr("about.github_link"),
                                     modifier = Modifier.preferenceFlashTarget("about.github_link"),
@@ -312,7 +327,7 @@ internal fun AboutPage(
                                 )
                             }
 
-                            AboutSurfaceCard(blurActive = blurActive, glassFill = glassFill) {
+                            AboutSurfaceCard(blurActive = blurActive) {
                                 ArrowPreference(
                                     title = tr("about.credits"),
                                     summary = tr("about.credits_summary"),
@@ -336,7 +351,6 @@ internal fun AboutPage(
 @Composable
 private fun AboutSurfaceCard(
     blurActive: Boolean,
-    glassFill: Color,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -345,7 +359,6 @@ private fun AboutSurfaceCard(
         if (onClick != null) {
             GlassCard(
                 modifier = modifier.fillMaxWidth(),
-                colors = GlassCardDefaults.colors(color = glassFill),
                 pressFeedbackType = PressFeedbackType.Sink,
                 showIndication = true,
                 onClick = onClick,
@@ -354,7 +367,6 @@ private fun AboutSurfaceCard(
         } else {
             GlassCard(
                 modifier = modifier.fillMaxWidth(),
-                colors = GlassCardDefaults.colors(color = glassFill),
                 content = content,
             )
         }
@@ -427,14 +439,14 @@ private fun UpdateCheckCardRow(
                 startAction = startTile,
                 endActions = {
                     Surface(
-                        color = MiuixTheme.colorScheme.primaryContainer,
+                        color = MiuixTheme.colorScheme.tertiaryContainer,
                         shape = RoundedCornerShape(999.dp),
                     ) {
                         Text(
                             text = state.release.tagName,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
-                            color = MiuixTheme.colorScheme.primary,
+                            color = MiuixTheme.colorScheme.onTertiaryContainer,
                         )
                     }
                 },
@@ -480,25 +492,33 @@ internal fun UpdateAvailableDialog(
         }
     }
 
+    val isGlassDialog = blurActive && modalBackdrop != null
     val actions: @Composable () -> Unit = {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (isGlassDialog) 12.dp else 20.dp)) {
             when (download) {
                 is AppUpdates.Download.Running -> {
-                    TextButton(
+                    DialogTextButton(
                         text = tr("about.update_background"),
                         onClick = onDismiss,
+                        glass = isGlassDialog,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(
+                    DialogTextButton(
                         text = tr("common.cancel"),
                         onClick = { AppUpdates.cancelDownload(context) },
+                        glass = isGlassDialog,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
+                        destructive = true,
                     )
                 }
                 is AppUpdates.Download.Done -> {
-                    TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-                    TextButton(
+                    DialogTextButton(
+                        text = tr("common.cancel"),
+                        onClick = onDismiss,
+                        glass = isGlassDialog,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DialogTextButton(
                         text = tr("about.update_install"),
                         onClick = {
                             when (AppUpdates.install(context)) {
@@ -507,16 +527,22 @@ internal fun UpdateAvailableDialog(
                                 AppUpdates.InstallResult.Launched -> onDismiss()
                             }
                         },
+                        glass = isGlassDialog,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        role = GlassDialogButtonRole.Primary,
                     )
                 }
                 else -> {
-                    TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-                    TextButton(
+                    DialogTextButton(
+                        text = tr("common.cancel"),
+                        onClick = onDismiss,
+                        glass = isGlassDialog,
+                        modifier = Modifier.weight(1f),
+                    )
+                    DialogTextButton(
                         text = if (release?.canDownloadInApp == true) tr("about.update_download") else tr("about.update_open_page"),
                         onClick = {
-                            val r = release ?: return@TextButton
+                            val r = release ?: return@DialogTextButton
                             if (r.canDownloadInApp) {
                                 AppUpdates.startDownload(context, r)
                             } else {
@@ -524,8 +550,9 @@ internal fun UpdateAvailableDialog(
                                 onDismiss()
                             }
                         },
+                        glass = isGlassDialog,
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        role = GlassDialogButtonRole.Primary,
                     )
                 }
             }
@@ -586,10 +613,11 @@ internal fun UpdateAvailableDialog(
 internal fun CreditsPage(
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollState = rememberScrollState()
+    val scrollBehavior = MiuixScrollBehavior()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -601,10 +629,10 @@ internal fun CreditsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f,
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -619,6 +647,8 @@ internal fun CreditsPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .verticalScroll(scrollState)
                         .padding(
                             start = 16.dp,

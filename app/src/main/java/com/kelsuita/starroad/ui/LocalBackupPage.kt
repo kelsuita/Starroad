@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -60,11 +61,14 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun LocalBackupPage(
@@ -76,10 +80,11 @@ internal fun LocalBackupPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
     var treeUriStr by remember { mutableStateOf(prefs.localBackupTreeUri()) }
@@ -194,15 +199,13 @@ internal fun LocalBackupPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = { refreshList() }) {
-                        Icon(iconRefresh, tr("common.retry"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = { refreshList() }, icon = iconRefresh, contentDescription = tr("common.retry"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
         },
@@ -215,7 +218,12 @@ internal fun LocalBackupPage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -425,12 +433,12 @@ internal fun LocalBackupPage(
     )
 
     if (blurActive && modalBackdrop != null) {
-        GlassDialog(show = showDeviceDialog, backdrop = modalBackdrop, title = tr("backup.device_name"), onDismissRequest = { showDeviceDialog = false }) {
-            GlassTextField(deviceInput, label = tr("backup.device_name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+        AppGlassDialog(show = showDeviceDialog, backdrop = modalBackdrop, title = tr("backup.device_name"), onDismissRequest = { showDeviceDialog = false }) {
+            SheetTextField(deviceInput, label = tr("backup.device_name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(14.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(text = tr("common.cancel"), onClick = { showDeviceDialog = false }, modifier = Modifier.weight(1f))
-                TextButton(
+                DialogTextButton(text = tr("common.cancel"), onClick = { showDeviceDialog = false }, glass = true, modifier = Modifier.weight(1f))
+                DialogTextButton(
                     text = tr("common.save"),
                     onClick = {
                         val cleaned = LocalBackupPolicy.sanitizeDeviceName(deviceInput.text.toString())
@@ -438,8 +446,9 @@ internal fun LocalBackupPage(
                         deviceName = cleaned
                         showDeviceDialog = false
                     },
+                    glass = true,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    role = GlassDialogButtonRole.Primary,
                 )
             }
         }
@@ -447,9 +456,9 @@ internal fun LocalBackupPage(
         OverlayDialog(show = showDeviceDialog, title = tr("backup.device_name"), onDismissRequest = { showDeviceDialog = false }) {
             TextField(deviceInput, label = tr("backup.device_name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(text = tr("common.cancel"), onClick = { showDeviceDialog = false }, modifier = Modifier.weight(1f))
-                TextButton(
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                DialogTextButton(text = tr("common.cancel"), onClick = { showDeviceDialog = false }, glass = false, modifier = Modifier.weight(1f))
+                DialogTextButton(
                     text = tr("common.save"),
                     onClick = {
                         val cleaned = LocalBackupPolicy.sanitizeDeviceName(deviceInput.text.toString())
@@ -457,8 +466,9 @@ internal fun LocalBackupPage(
                         deviceName = cleaned
                         showDeviceDialog = false
                     },
+                    glass = false,
                     modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    role = GlassDialogButtonRole.Primary,
                 )
             }
         }

@@ -69,6 +69,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
@@ -202,7 +204,7 @@ internal fun CategoryPickerSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            GlassTextField(
+            SheetTextField(
                 state = searchState,
                 label = tr("picker.category.search"),
                 useLabelAsPlaceholder = true,
@@ -254,7 +256,7 @@ internal fun CategoryPickerSheet(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(if (active) MiuixTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .background(if (active) MiuixTheme.colorScheme.tertiaryContainer else Color.Transparent)
                                     .clickable { activeBigId = big.id }
                                     .padding(horizontal = 12.dp, vertical = 14.dp),
                             ) {
@@ -263,7 +265,7 @@ internal fun CategoryPickerSheet(
                                     style = MiuixTheme.textStyles.body2.copy(
                                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                     ),
-                                    color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                    color = if (active) MiuixTheme.colorScheme.onTertiaryContainer else MiuixTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -342,6 +344,8 @@ internal fun AccountPickerSheet(
     var multiSelected by remember { mutableStateOf(initialMulti) }
     var allocationTarget by remember { mutableStateOf<AccountEntity?>(null) }
     val allocInput = rememberTextFieldState()
+    var allocError by remember { mutableStateOf("") }
+    LaunchedEffect(allocationTarget) { allocError = "" }
 
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
@@ -503,7 +507,7 @@ internal fun AccountPickerSheet(
                     }
                 }
             }
-            GlassTextField(
+            SheetTextField(
                 state = searchState,
                 label = tr("picker.account.search"),
                 useLabelAsPlaceholder = true,
@@ -591,7 +595,7 @@ internal fun AccountPickerSheet(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .background(if (active) MiuixTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .background(if (active) MiuixTheme.colorScheme.tertiaryContainer else Color.Transparent)
                                     .clickable { activeGroupKey = g.key }
                                     .padding(horizontal = 12.dp, vertical = 14.dp),
                             ) {
@@ -600,7 +604,7 @@ internal fun AccountPickerSheet(
                                     style = MiuixTheme.textStyles.body2.copy(
                                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                                     ),
-                                    color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                    color = if (active) MiuixTheme.colorScheme.onTertiaryContainer else MiuixTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -644,7 +648,7 @@ internal fun AccountPickerSheet(
     // Allocation amount dialog for multi-account mode
     val targetAcc = allocationTarget
     if (blurActive && modalBackdrop != null) {
-        GlassDialog(
+        AppGlassDialog(
             show = targetAcc != null,
             title = tr("picker.account.multi_amount_title"),
             summary = if (targetAcc != null) {
@@ -657,14 +661,18 @@ internal fun AccountPickerSheet(
             backdrop = modalBackdrop,
             onDismissRequest = { allocationTarget = null },
         ) {
-            GlassCard {
-                GlassTextField(
+            SheetCard {
+                SheetTextField(
                     state = allocInput,
                     label = "0.00",
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
+            }
+            if (allocError.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(allocError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
             }
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -679,8 +687,11 @@ internal fun AccountPickerSheet(
                         if (targetAcc != null && cents != null && cents > 0L) {
                             multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
                                 AccountAllocation(targetAcc.id, cents)
+                            allocError = ""
+                            allocationTarget = null
+                        } else {
+                            allocError = tr("detail.error.invalid_amount")
                         }
-                        allocationTarget = null
                     },
                     modifier = Modifier.weight(1f),
                     role = GlassDialogButtonRole.Primary,
@@ -693,27 +704,41 @@ internal fun AccountPickerSheet(
             title = tr("picker.account.multi_amount_title"),
             onDismissRequest = { allocationTarget = null },
         ) {
-            GlassTextField(
+            TextField(
                 state = allocInput,
                 label = "0.00",
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (allocError.isNotEmpty()) {
+                Spacer(Modifier.height(6.dp))
+                Text(allocError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
+            }
             Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = {
-                    val cents = Money.yuanStringToCents(allocInput.text.toString())
-                    if (targetAcc != null && cents != null && cents > 0L) {
-                        multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
-                            AccountAllocation(targetAcc.id, cents)
-                    }
-                    allocationTarget = null
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                TextButton(
+                    text = tr("common.cancel"),
+                    onClick = { allocationTarget = null },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColors(),
+                )
+                TextButton(
+                    text = tr("common.confirm"),
+                    onClick = {
+                        val cents = Money.yuanStringToCents(allocInput.text.toString())
+                        if (targetAcc != null && cents != null && cents > 0L) {
+                            multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
+                                AccountAllocation(targetAcc.id, cents)
+                            allocError = ""
+                            allocationTarget = null
+                        } else {
+                            allocError = tr("detail.error.invalid_amount")
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                )
             }
         }
     }
@@ -788,7 +813,7 @@ internal fun SimpleItemPickerSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            GlassTextField(
+            SheetTextField(
                 state = searchState,
                 label = tr("picker.search_hint"),
                 useLabelAsPlaceholder = true,

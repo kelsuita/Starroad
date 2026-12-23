@@ -36,6 +36,7 @@ import com.kelsuita.starroad.data.AccountingSettings
 import com.kelsuita.starroad.data.DetailActionIds
 import com.kelsuita.starroad.data.DetailActionOption
 import com.kelsuita.starroad.data.RestartResetKeys
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import com.kelsuita.starroad.data.tr
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -56,6 +57,8 @@ import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun AccountingSettingsPage(
@@ -67,9 +70,10 @@ internal fun AccountingSettingsPage(
     onOpenLink: () -> Unit,
     onOpenCurrencies: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
 
     val longPressItems = listOf(
         tr("acct_set.fab_long_press_unset"),
@@ -92,10 +96,10 @@ internal fun AccountingSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -108,6 +112,8 @@ internal fun AccountingSettingsPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -181,9 +187,10 @@ internal fun CreatePreferencesPage(
     onShowNotice: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     var showResetSheet by remember { mutableStateOf(false) }
 
     val locLauncher = rememberLauncherForActivityResult(
@@ -223,10 +230,10 @@ internal fun CreatePreferencesPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -239,6 +246,8 @@ internal fun CreatePreferencesPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -387,13 +396,13 @@ internal fun CreatePreferencesPage(
         title = tr("acct_pref.restart_reset"),
         onDismissRequest = { showResetSheet = false },
         endAction = {
-            TextButton(text = tr("common.done"), onClick = { showResetSheet = false })
+            SheetTextAction(text = tr("common.done"), icon = iconOk, onClick = { showResetSheet = false })
         },
     ) { insets ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = insets.calculateBottomPadding() + 16.dp),
+                .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 16.dp),
         ) {
             RestartResetKeys.all.forEachIndexed { idx, key ->
                 val checked = key in settings.restartResetItems
@@ -443,9 +452,10 @@ internal fun RemarkSettingsPage(
     onBack: () -> Unit,
     onOpenCommonRemarks: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -457,10 +467,10 @@ internal fun RemarkSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -473,7 +483,12 @@ internal fun RemarkSettingsPage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -527,9 +542,10 @@ internal fun CommonRemarkManagePage(
     onUpdate: (AccountingSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     var showAdd by remember { mutableStateOf(false) }
     val input = rememberTextFieldState()
 
@@ -543,18 +559,20 @@ internal fun CommonRemarkManagePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = {
-                        input.setTextAndPlaceCursorAtEnd("")
-                        showAdd = true
-                    }) {
-                        Icon(iconAdd, tr("acct_remark.add_common"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(
+                        onClick = {
+                            input.setTextAndPlaceCursorAtEnd("")
+                            showAdd = true
+                        },
+                        icon = iconAdd,
+                        contentDescription = tr("acct_remark.add_common"),
+                    )
                 },
             )
         },
@@ -567,7 +585,12 @@ internal fun CommonRemarkManagePage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -619,17 +642,17 @@ internal fun CommonRemarkManagePage(
         show = showAdd,
         title = tr("acct_remark.add_common"),
         onDismissRequest = { showAdd = false },
-        startAction = { TextButton(text = tr("common.cancel"), onClick = { showAdd = false }) },
+        startAction = { SheetTextAction(text = tr("common.cancel"), icon = iconClose, onClick = { showAdd = false }) },
     ) { insets ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = insets.calculateBottomPadding() + 16.dp),
+                .padding(top = insets.calculateTopPadding() + 8.dp, bottom = insets.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            GlassCard {
-                GlassTextField(
+            SheetCard {
+                SheetTextField(
                     state = input,
                     label = tr("acct_remark.add_common"),
                     useLabelAsPlaceholder = true,
@@ -661,9 +684,10 @@ internal fun ActionOptionsPage(
     onUpdate: (AccountingSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -675,10 +699,10 @@ internal fun ActionOptionsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -691,7 +715,12 @@ internal fun ActionOptionsPage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -795,9 +824,10 @@ internal fun ReimbursementSettingsPage(
     onUpdate: (AccountingSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -809,10 +839,10 @@ internal fun ReimbursementSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -825,6 +855,8 @@ internal fun ReimbursementSettingsPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -859,9 +891,10 @@ internal fun LinkSettingsPage(
     onUpdate: (AccountingSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -873,10 +906,10 @@ internal fun LinkSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -889,7 +922,12 @@ internal fun LinkSettingsPage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,

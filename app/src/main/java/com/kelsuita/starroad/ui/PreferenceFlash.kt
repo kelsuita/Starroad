@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -24,12 +26,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -54,6 +59,36 @@ internal val LocalSettingsScrollState = compositionLocalOf<ScrollState?> { null 
 internal val LocalSettingsViewportTop = compositionLocalOf { 0f }
 internal val LocalSettingsViewportHeight = compositionLocalOf { 0f }
 
+internal class LazyScrollController(
+    val listState: LazyListState,
+    val scrollBehavior: ScrollBehavior,
+) {
+    val isScrolled: Boolean
+        get() = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+}
+
+@Composable
+internal fun rememberLazyScrollController(): LazyScrollController {
+    val listState = rememberLazyListState()
+    val scrollBehavior = MiuixScrollBehavior()
+    return remember(listState, scrollBehavior) { LazyScrollController(listState, scrollBehavior) }
+}
+
+internal class SettingsScrollController(
+    val scrollState: ScrollState,
+    val scrollBehavior: ScrollBehavior,
+) {
+    val isScrolled: Boolean
+        get() = scrollState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+}
+
+@Composable
+internal fun rememberSettingsScrollController(): SettingsScrollController {
+    val scrollState = rememberScrollState()
+    val scrollBehavior = MiuixScrollBehavior()
+    return remember(scrollState, scrollBehavior) { SettingsScrollController(scrollState, scrollBehavior) }
+}
+
 /**
  * Scrollable settings container that wires [LocalSettingsScrollState] and viewport geometry
  * so [Modifier.preferenceFlashTarget] can smoothly scroll to and highlight search hits.
@@ -62,15 +97,20 @@ internal val LocalSettingsViewportHeight = compositionLocalOf { 0f }
 internal fun SettingsScrollColumn(
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState? = null,
+    scrollBehavior: ScrollBehavior? = null,
     verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(12.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val scrollState = rememberScrollState()
+    val resolvedScrollState = scrollState ?: rememberScrollState()
+    val fallbackBehavior = if (scrollBehavior == null) MiuixScrollBehavior() else null
+    val resolvedBehavior = scrollBehavior ?: fallbackBehavior!!
+    val overscrollHandler = rememberOverscrollOffsetHandler(resolvedBehavior)
     var viewportTop by remember { mutableFloatStateOf(0f) }
     var viewportHeight by remember { mutableFloatStateOf(0f) }
 
     CompositionLocalProvider(
-        LocalSettingsScrollState provides scrollState,
+        LocalSettingsScrollState provides resolvedScrollState,
         LocalSettingsViewportTop provides viewportTop,
         LocalSettingsViewportHeight provides viewportHeight,
     ) {
@@ -82,8 +122,9 @@ internal fun SettingsScrollColumn(
                     viewportHeight = coords.size.height.toFloat()
                 }
                 .scrollEndHaptic()
-                .overScrollVertical()
-                .verticalScroll(scrollState)
+                .overScrollVertical(onOffsetChanged = overscrollHandler)
+                .nestedScroll(resolvedBehavior.nestedScrollConnection)
+                .verticalScroll(resolvedScrollState)
                 .padding(contentPadding),
             verticalArrangement = verticalArrangement,
             content = content,

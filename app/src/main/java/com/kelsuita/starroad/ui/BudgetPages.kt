@@ -102,14 +102,12 @@ internal fun BudgetListPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 expense, 1 income, 2 balance
     var showTransferSheet by remember { mutableStateOf(false) }
@@ -146,19 +144,21 @@ internal fun BudgetListPage(
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (filtered.size >= 2) {
-                        IconButton(onClick = { showTransferSheet = true }) {
-                            Icon(iconRefresh, tr("budget.transfer"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(
+                            onClick = { showTransferSheet = true },
+                            icon = iconRefresh,
+                            contentDescription = tr("budget.transfer"),
+                        )
                     }
-                    IconButton(onClick = { onCreateBudget(selectedTab) }) {
-                        Icon(iconAdd, tr("budget.create"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(
+                        onClick = { onCreateBudget(selectedTab) },
+                        icon = iconAdd,
+                        contentDescription = tr("budget.create"),
+                    )
                 },
             )
         },
@@ -182,7 +182,7 @@ internal fun BudgetListPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
@@ -214,8 +214,8 @@ internal fun BudgetListPage(
                                 ) {
                                     ColoredSymbolBadge(
                                         icon = iconChart,
-                                        color = MiuixTheme.colorScheme.primaryContainer,
-                                        tint = MiuixTheme.colorScheme.primary,
+                                        color = MiuixTheme.colorScheme.tertiaryContainer,
+                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                         sizeDp = 44,
                                         iconSizeDp = 24,
                                         cornerDp = 12,
@@ -339,7 +339,7 @@ internal fun BudgetProgressRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (progress.item.isDefault != 0) {
-                    BudgetTagChip(tr("budget.badge_default"), MiuixTheme.colorScheme.primaryContainer, MiuixTheme.colorScheme.primary)
+                    BudgetTagChip(tr("budget.badge_default"), MiuixTheme.colorScheme.tertiaryContainer, MiuixTheme.colorScheme.onTertiaryContainer)
                 }
                 if (progress.item.isCarryOver != 0) {
                     BudgetTagChip(tr("budget.badge_carry"), MiuixTheme.colorScheme.secondaryContainer, MiuixTheme.colorScheme.onSurfaceVariantSummary)
@@ -443,7 +443,7 @@ private fun BudgetTransferSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(tr("budget.transfer_from"), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
@@ -499,9 +499,10 @@ internal fun BudgetEditPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
     val existing = remember(budgetId, budgets) { budgetId?.let { id -> budgets.firstOrNull { it.item.id == id } } }
@@ -586,20 +587,26 @@ internal fun BudgetEditPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (existing != null) {
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(iconDelete, tr("common.delete"), tint = MiuixTheme.colorScheme.error)
-                        }
+                        TopBarIconButton(
+                            onClick = { showDeleteConfirm = true },
+                            icon = iconDelete,
+                            contentDescription = tr("common.delete"),
+                            tint = MiuixTheme.colorScheme.error,
+                        )
                     }
-                    IconButton(onClick = ::submit) {
-                        Icon(iconOk, tr("common.save"), tint = MiuixTheme.colorScheme.primary)
-                    }
+                    TopBarIconButton(
+                        onClick = ::submit,
+                        icon = iconOk,
+                        contentDescription = tr("common.save"),
+                        tint = MiuixTheme.colorScheme.primary,
+                    )
                 },
             )
         },
@@ -613,7 +620,9 @@ internal fun BudgetEditPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
+                        .verticalScroll(scrollController.scrollState)
                         .imePadding()
                         .padding(
                             start = 16.dp,
@@ -779,7 +788,7 @@ internal fun BudgetEditPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             sheetOptions.forEachIndexed { idx, (id, label) ->
                 val checked = id in sheetSelected

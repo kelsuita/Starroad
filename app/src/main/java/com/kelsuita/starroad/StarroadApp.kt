@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,11 +26,14 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.AccountingSettings
@@ -80,6 +87,7 @@ import com.kelsuita.starroad.ui.DetailSearchPage
 import com.kelsuita.starroad.ui.HomePage
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
+import com.kelsuita.starroad.ui.LocalRailInset
 import com.kelsuita.starroad.ui.MorePage
 import com.kelsuita.starroad.ui.PreferenceFlash
 import com.kelsuita.starroad.ui.QuickSyncConflictDialog
@@ -108,6 +116,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
@@ -120,6 +129,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.glass.GlassNavigationRail
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
 import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
@@ -262,7 +272,7 @@ internal fun StarroadApp(
     onLanguageChange: (AppLanguage) -> Unit,
 ) {
     val context = LocalContext.current
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val modalBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val navBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
@@ -272,14 +282,24 @@ internal fun StarroadApp(
     val scope = rememberCoroutineScope()
 
     val backStack = rememberNavBackStack<StarroadRoute>(StarroadRoute.Root)
-    val settingsPaneStack = remember { mutableStateListOf<StarroadRoute>(StarroadRoute.BookData) }
-    var settingsSearchExpanded by remember { mutableStateOf(false) }
+    val settingsPaneStack = rememberSaveable(
+        saver = listSaver<androidx.compose.runtime.snapshots.SnapshotStateList<StarroadRoute>, String>(
+            save = { list -> list.map { Json.encodeToString(StarroadRoute.serializer(), it) } },
+            restore = { saved ->
+                mutableStateListOf<StarroadRoute>().apply {
+                    addAll(saved.map { Json.decodeFromString(StarroadRoute.serializer(), it) })
+                }
+            },
+        ),
+    ) { mutableStateListOf<StarroadRoute>(StarroadRoute.BookData) }
+    var settingsSearchExpanded by rememberSaveable { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { 4 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(
         pagerState,
         snapAnimationSpec = PagerNavigationSpringSpec,
     )
     var selectedTab by remember { mutableIntStateOf(pagerState.currentPage) }
+    var tabGeneration by remember { mutableIntStateOf(0) }
     var isNavigatingTab by remember { mutableStateOf(false) }
     var navJob by remember { mutableStateOf<Job?>(null) }
     var navBarInteracting by remember { mutableStateOf(false) }
@@ -312,6 +332,9 @@ internal fun StarroadApp(
     val wideLayout = isMiuixWideWindow()
     val windowWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val expandedRail = windowWidthDp >= 1200.dp
+    val useGlassBar = appearance.floatingNavBar && appearance.floatingNavBarStyle == 1 && blurActive
+    val useLiquidBar = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2 && blurActive
+    val useGlassRail = wideLayout && (useGlassBar || useLiquidBar)
     val railState = rememberNavigationRailState(
         initialValue = if (expandedRail) NavigationRailValue.Expanded else NavigationRailValue.Collapsed,
     )
@@ -320,6 +343,15 @@ internal fun StarroadApp(
         if (expandedRail) railState.expand() else railState.collapse()
         glassRailState.expanded = expandedRail
     }
+    val railInset = if (useGlassRail) {
+        (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) * glassRailState.progress
+    } else 0.dp
+    val contentPaneWidth = (windowWidthDp - railInset).coerceAtLeast(0.dp)
+    val layoutDirection = LocalLayoutDirection.current
+    val cutoutInsets = WindowInsets.displayCutout.asPaddingValues()
+    val cutoutStart = cutoutInsets.calculateStartPadding(layoutDirection)
+    val cutoutEnd = cutoutInsets.calculateEndPadding(layoutDirection)
+    val contentRailInset = if (wideLayout && useGlassRail) railInset else 0.dp
 
     // Preserve active settings stack and search state across compact <-> wide window resizes.
     LaunchedEffect(wideLayout) {
@@ -457,6 +489,8 @@ internal fun StarroadApp(
 
     fun selectTab(index: Int) {
         val target = index.coerceIn(0, 3)
+        while (backStack.size > 1) backStack.removeLastOrNull()
+        val token = ++tabGeneration
         selectedTab = target
         navJob?.cancel()
         isNavigatingTab = true
@@ -464,9 +498,28 @@ internal fun StarroadApp(
             try {
                 pagerState.springAnimateToPage(target)
             } finally {
-                isNavigatingTab = false
+                if (token == tabGeneration) {
+                    isNavigatingTab = false
+                    selectedTab = pagerState.currentPage
+                    navJob = null
+                }
             }
         }
+    }
+
+    val topRoute = backStack.lastOrNull() as? StarroadRoute
+    val moreTabIndex = tabOrder.indexOf(3).coerceAtLeast(0)
+    val railSelectedIndex = if (topRoute != null && topRoute != StarroadRoute.Root) {
+        when {
+            topRoute == StarroadRoute.SettingsRoot || isSettingsDetailRoute(topRoute) -> moreTabIndex
+            topRoute is StarroadRoute.AccountDetail || topRoute is StarroadRoute.AccountEdit || topRoute == StarroadRoute.AccountSort ->
+                tabOrder.indexOf(1).coerceAtLeast(0)
+            topRoute == StarroadRoute.Calendar || topRoute == StarroadRoute.DetailSearch || topRoute is StarroadRoute.DetailList ->
+                tabOrder.indexOf(0).coerceAtLeast(0)
+            else -> selectedTab
+        }
+    } else {
+        selectedTab
     }
 
     fun showNotice(message: String) {
@@ -569,6 +622,7 @@ internal fun StarroadApp(
     CompositionLocalProvider(
         LocalModalBackdrop provides (if (blurActive) modalBackdrop else null),
         LocalBackInterceptor provides backInterceptor,
+        LocalRailInset provides contentRailInset,
     ) {
         RootBackCoordinator(
             activity = activity,
@@ -592,16 +646,35 @@ internal fun StarroadApp(
                     .fillMaxSize()
                     .then(if (blurActive) Modifier.layerBackdrop(modalBackdrop) else Modifier),
             ) {
-                NavDisplay(
-                    backStack = backStack,
-                    onBack = { backStack.removeLastOrNull() },
-                    effects = navEffects,
-                ) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    if (wideLayout && !useGlassRail) {
+                        NavigationRail(
+                            state = railState,
+                            color = pageBackground,
+                            modifier = Modifier.fillMaxHeight(),
+                        ) {
+                            navItems.forEachIndexed { index, (label, icon) ->
+                                NavigationRailItem(
+                                    selected = railSelectedIndex == index,
+                                    onClick = { selectTab(index) },
+                                    icon = icon,
+                                    label = label,
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .then(if (wideLayout && blurActive) Modifier.layerBackdrop(navBackdrop) else Modifier),
+                    ) {
+                        NavDisplay(
+                            backStack = backStack,
+                            onBack = { backStack.removeLastOrNull() },
+                            effects = navEffects,
+                        ) {
                     entry<StarroadRoute.Root> {
-                        val useGlassBar = appearance.floatingNavBar && appearance.floatingNavBarStyle == 1 && blurActive
-                        val useLiquidBar = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2 && blurActive
-                        val useGlassRail = wideLayout && (useGlassBar || useLiquidBar)
-
                         val pagerContent: @Composable (PaddingValues) -> Unit = { shellPadding ->
                             HorizontalPager(
                                 state = pagerState,
@@ -623,7 +696,7 @@ internal fun StarroadApp(
                                         enabled = !navBarInteracting,
                                     )
                                     .then(
-                                        if (blurActive) {
+                                        if (blurActive && !wideLayout) {
                                             Modifier
                                                 .layerBackdrop(navBackdrop)
                                                 .liquidLayerBackdrop(liquidNavBackdrop)
@@ -787,50 +860,7 @@ internal fun StarroadApp(
                         }
 
                         if (wideLayout) {
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                Row(modifier = Modifier.fillMaxSize()) {
-                                    if (!useGlassRail) {
-                                        NavigationRail(
-                                            state = railState,
-                                            modifier = Modifier.fillMaxHeight(),
-                                        ) {
-                                            navItems.forEachIndexed { index, (label, icon) ->
-                                                NavigationRailItem(
-                                                    selected = selectedTab == index,
-                                                    onClick = { selectTab(index) },
-                                                    icon = icon,
-                                                    label = label,
-                                                )
-                                            }
-                                        }
-                                    }
-                                    val railStartPadding = if (useGlassRail) {
-                                        if (expandedRail) 200.dp else 80.dp
-                                    } else {
-                                        0.dp
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .fillMaxHeight()
-                                            .padding(start = railStartPadding),
-                                    ) {
-                                        pagerContent(PaddingValues(0.dp))
-                                    }
-                                }
-                                if (useGlassRail) {
-                                    GlassNavigationRail(
-                                        items = navItems.map { (label, icon) ->
-                                            GlassNavigationItem(icon, label, label)
-                                        },
-                                        selectedIndex = selectedTab,
-                                        onSelect = ::selectTab,
-                                        backdrop = navBackdrop,
-                                        state = glassRailState,
-                                        selectedColor = MiuixTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
+                            pagerContent(PaddingValues(0.dp))
                         } else {
                             Scaffold(
                                 modifier = Modifier.fillMaxSize(),
@@ -1234,6 +1264,16 @@ internal fun StarroadApp(
                                 onSearchExpandedChange = { settingsSearchExpanded = it },
                                 deps = settingsDeps,
                                 onExitSettings = { backStack.removeLastOrNull() },
+                                railInset = railInset,
+                                contentPaneWidth = contentPaneWidth,
+                                cutoutStart = cutoutStart,
+                                cutoutEnd = cutoutEnd,
+                                outerPadding = PaddingValues(0.dp),
+                                useGlassRail = useGlassRail,
+                                glassRailExpanded = glassRailState.expanded,
+                                glassRailProgress = glassRailState.progress,
+                                glassRailCollapsedWidth = glassRailState.collapsedWidth,
+                                glassRailCollapsedStart = glassRailState.collapsedStart,
                             )
                         } else {
                             SettingsPage(
@@ -1375,6 +1415,20 @@ internal fun StarroadApp(
                     entry<StarroadRoute.AutoAccounting> { route ->
                         SettingsDetailContent(route, settingsDeps, { backStack.add(it) }, { backStack.removeLastOrNull() })
                     }
+                        }
+                    }
+                }
+                if (wideLayout && useGlassRail) {
+                    GlassNavigationRail(
+                        items = navItems.map { (label, icon) ->
+                            GlassNavigationItem(icon, label, label)
+                        },
+                        selectedIndex = railSelectedIndex,
+                        onSelect = ::selectTab,
+                        backdrop = navBackdrop,
+                        state = glassRailState,
+                        selectedColor = MiuixTheme.colorScheme.primary,
+                    )
                 }
             }
 

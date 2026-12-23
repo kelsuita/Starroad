@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.tr
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -59,7 +60,6 @@ internal fun NumericKeypad(
     val primaryBg = MiuixTheme.colorScheme.primary
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val onSurface = MiuixTheme.colorScheme.onSurface
-    val shape = RoundedCornerShape(14.dp)
     val btnHeight = if (largeSize) 58 else 50
     val btnFont = if (largeSize) 22 else 20
     val digitRows = if (reverseDigits) {
@@ -104,8 +104,7 @@ internal fun NumericKeypad(
                             label = op.toString(),
                             background = opBg,
                             contentColor = onSurface,
-                            shape = shape,
-                            heightDp = 42,
+                                                        heightDp = 42,
                             modifier = Modifier.weight(1f),
                             onClick = { buzz(); onOperator(op) },
                         )
@@ -130,8 +129,7 @@ internal fun NumericKeypad(
                                     label = d.toString(),
                                     background = keyBg,
                                     contentColor = onSurface,
-                                    shape = shape,
-                                    heightDp = btnHeight,
+                                                                        heightDp = btnHeight,
                                     fontSizeSp = btnFont,
                                     modifier = Modifier.weight(1f),
                                     onClick = { buzz(); onDigit(d) },
@@ -145,10 +143,9 @@ internal fun NumericKeypad(
                     ) {
                         KeypadButton(
                             label = if (showOperators) "÷×" else tr("detail.create.keypad_calc"),
-                            background = if (showOperators) MiuixTheme.colorScheme.primaryContainer else opBg,
-                            contentColor = if (showOperators) MiuixTheme.colorScheme.primary else onSurface,
-                            shape = shape,
-                            heightDp = btnHeight,
+                            background = if (showOperators) MiuixTheme.colorScheme.tertiaryContainer else opBg,
+                            contentColor = if (showOperators) MiuixTheme.colorScheme.onTertiaryContainer else onSurface,
+                                                        heightDp = btnHeight,
                             fontSizeSp = 15,
                             modifier = Modifier.weight(1f),
                             onClick = { buzz(); onToggleOperators() },
@@ -157,8 +154,7 @@ internal fun NumericKeypad(
                             label = "0",
                             background = keyBg,
                             contentColor = onSurface,
-                            shape = shape,
-                            heightDp = btnHeight,
+                                                        heightDp = btnHeight,
                             fontSizeSp = btnFont,
                             modifier = Modifier.weight(1f),
                             onClick = { buzz(); onDigit('0') },
@@ -167,8 +163,7 @@ internal fun NumericKeypad(
                             label = ".",
                             background = keyBg,
                             contentColor = onSurface,
-                            shape = shape,
-                            heightDp = btnHeight,
+                                                        heightDp = btnHeight,
                             fontSizeSp = btnFont,
                             modifier = Modifier.weight(1f),
                             onClick = { buzz(); onDecimal() },
@@ -185,8 +180,7 @@ internal fun NumericKeypad(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(btnHeight.dp)
-                            .clip(shape)
-                            .background(opBg)
+                            .squircleSurface(color = opBg, cornerRadius = 14.dp)
                             .combinedClickable(
                                 onClick = { buzz(); onBackspace() },
                                 onLongClick = {
@@ -205,10 +199,9 @@ internal fun NumericKeypad(
                     }
                     KeypadButton(
                         label = tr("detail.create.keypad_again"),
-                        background = MiuixTheme.colorScheme.primaryContainer,
-                        contentColor = MiuixTheme.colorScheme.primary,
-                        shape = shape,
-                        fontSizeSp = 15,
+                        background = MiuixTheme.colorScheme.tertiaryContainer,
+                        contentColor = MiuixTheme.colorScheme.onTertiaryContainer,
+                                                fontSizeSp = 15,
                         heightDp = btnHeight,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { buzz(); onSaveAgain() },
@@ -218,8 +211,7 @@ internal fun NumericKeypad(
                         label = if (hasPendingOperator) tr("detail.create.keypad_equals") else tr("detail.create.keypad_save"),
                         background = primaryBg,
                         contentColor = onPrimary,
-                        shape = shape,
-                        fontSizeSp = if (hasPendingOperator) 24 else 16,
+                                                fontSizeSp = if (hasPendingOperator) 24 else 16,
                         heightDp = btnHeight * 2 + 8,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { buzz(); onPrimaryAction() },
@@ -236,7 +228,6 @@ private fun KeypadButton(
     label: String,
     background: Color,
     contentColor: Color,
-    shape: RoundedCornerShape,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     heightDp: Int = 50,
@@ -245,8 +236,7 @@ private fun KeypadButton(
     Box(
         modifier = modifier
             .height(heightDp.dp)
-            .clip(shape)
-            .background(background)
+            .squircleSurface(color = background, cornerRadius = 14.dp)
             .combinedClickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {

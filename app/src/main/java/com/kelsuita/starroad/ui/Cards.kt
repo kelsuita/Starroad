@@ -1,22 +1,34 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import top.yukonga.miuix.kmp.blur.LayerBackdrop
-import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
-import androidx.compose.ui.graphics.vector.ImageVector
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** Starroad unified card corner radius per spec §4.3 (NOT screen corner radius). */
 internal val AppCardRadius = 16.dp
@@ -24,10 +36,104 @@ internal val AppCardRadius = 16.dp
 /** Max content width on wide screens / tablets per spec §4.1. */
 internal val AppMaxContentWidth = 880.dp
 
-internal val LocalModalBackdrop = compositionLocalOf<LayerBackdrop?> { null }
+internal val LocalModalBackdrop = compositionLocalOf<top.yukonga.miuix.kmp.blur.LayerBackdrop?> { null }
 internal val LocalBlurActive = compositionLocalOf { false }
 internal val LocalStockPalette = compositionLocalOf { true }
 internal val LocalExpenseRedIncomeGreen = compositionLocalOf { true }
+
+/** True while a top bar is rendered as the OS4 glass bar, so its actions use [GlassIconButton]. */
+internal val LocalTopBarGlass = compositionLocalOf { false }
+
+/** Horizontal inset reserved for an overlaid wide-screen navigation rail. */
+internal val LocalRailInset = compositionLocalOf { 0.dp }
+
+/** True while content is hosted inside a glass bottom sheet, switching Card/TextField to Glass*. */
+internal val LocalSheetGlass = compositionLocalOf { false }
+
+/** Page and scaffold surface color: Miuix `surface` (not `background`) so cards keep separation. */
+@Composable
+internal fun pageSurfaceColor(): Color = MiuixTheme.colorScheme.surface
+
+/** Official selected-state container/content pair for chips, groups and list selections. */
+@Composable
+internal fun selectedContainerColor(): Color = MiuixTheme.colorScheme.tertiaryContainer
+
+@Composable
+internal fun selectedContentColor(): Color = MiuixTheme.colorScheme.onTertiaryContainer
+
+/**
+ * Blur-aware card for bottom sheets and dialogs: uses [GlassCard] only inside a real glass
+ * surface, and falls back to the standard [Card] when blur is unavailable.
+ */
+@Composable
+internal fun SheetCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = AppCardRadius,
+    insideMargin: PaddingValues = PaddingValues(0.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    if (LocalSheetGlass.current) {
+        GlassCard(
+            modifier = modifier,
+            cornerRadius = cornerRadius,
+            insideMargin = insideMargin,
+            content = content,
+        )
+    } else {
+        Card(
+            modifier = modifier,
+            cornerRadius = cornerRadius,
+            insideMargin = insideMargin,
+            content = content,
+        )
+    }
+}
+
+/** Blur-aware text field matching [SheetCard]'s fallback contract. */
+@Composable
+internal fun SheetTextField(
+    state: TextFieldState,
+    label: String = "",
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    useLabelAsPlaceholder: Boolean = true,
+    lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    inputTransformation: InputTransformation? = null,
+    outputTransformation: OutputTransformation? = null,
+    leadingIcon: @Composable (() -> Unit)? = null,
+    trailingIcon: @Composable (() -> Unit)? = null,
+) {
+    if (LocalSheetGlass.current) {
+        GlassTextField(
+            state = state,
+            modifier = modifier,
+            label = label,
+            enabled = enabled,
+            useLabelAsPlaceholder = useLabelAsPlaceholder,
+            lineLimits = lineLimits,
+            keyboardOptions = keyboardOptions,
+            inputTransformation = inputTransformation,
+            outputTransformation = outputTransformation,
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+        )
+    } else {
+        TextField(
+            state = state,
+            modifier = modifier,
+            label = label,
+            enabled = enabled,
+            useLabelAsPlaceholder = useLabelAsPlaceholder,
+            lineLimits = lineLimits,
+            keyboardOptions = keyboardOptions,
+            inputTransformation = inputTransformation,
+            outputTransformation = outputTransformation,
+            leadingIcon = leadingIcon,
+            trailingIcon = trailingIcon,
+        )
+    }
+}
 
 /**
  * Matches Miuix adaptive wide-window rule (§4.1):
@@ -48,7 +154,9 @@ internal fun CenteredContentBox(
     content: @Composable () -> Unit,
 ) {
     Box(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = LocalRailInset.current),
         contentAlignment = Alignment.TopCenter,
     ) {
         Box(modifier = Modifier.fillMaxWidth().widthIn(max = AppMaxContentWidth)) {

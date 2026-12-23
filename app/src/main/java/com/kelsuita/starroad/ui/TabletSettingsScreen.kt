@@ -1,15 +1,20 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,19 +27,21 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.InterceptBack
 import com.kelsuita.starroad.StarroadRoute
 import com.kelsuita.starroad.data.FeatureSwitches
 import com.kelsuita.starroad.data.tr
-import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.InputField
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.VerticalDivider
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -42,9 +49,10 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
- * Wide-screen dual-pane settings shell (§5.6).
- * Left pane reuses [settingsDirectoryItems] with an inline search trigger and `holdDownState`
- * highlighting; right pane hosts [paneStack] via shared [SettingsDetailContent].
+ * Wide-screen dual-pane settings shell (§5.6), following Miuix's adaptive two-pane layout:
+ * - Left pane width follows `(contentPaneWidth * 0.36).coerceIn(216..360)`.
+ * - Search is a [TopBarIconButton] action opening [SettingsSearchOverlay] (no disabled input).
+ * - Accepts the overlaid glass rail inset, display-cutout insets and outer padding.
  */
 @Composable
 internal fun TabletSettingsScreen(
@@ -57,16 +65,36 @@ internal fun TabletSettingsScreen(
     deps: SettingsDetailDependencies,
     onExitSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    railInset: Dp = 0.dp,
+    contentPaneWidth: Dp = 0.dp,
+    cutoutStart: Dp = 0.dp,
+    cutoutEnd: Dp = 0.dp,
+    outerPadding: PaddingValues = PaddingValues(0.dp),
+    useGlassRail: Boolean = false,
+    glassRailExpanded: Boolean = false,
+    glassRailProgress: Float = 0f,
+    glassRailCollapsedWidth: Dp = 0.dp,
+    glassRailCollapsedStart: Dp = 0.dp,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = pageSurfaceColor()
     val blurActive = LocalBlurActive.current
-    val leftBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val leftBackdrop: LayerBackdrop? = if (blurActive) {
+        rememberLayerBackdrop(backgroundColor = pageBackground)
+    } else null
     val leftListState = rememberLazyListState()
-    val isLeftScrolled by remember {
-        derivedStateOf { leftListState.firstVisibleItemIndex > 0 || leftListState.firstVisibleItemScrollOffset > 0 }
+    val leftScrollBehavior = MiuixScrollBehavior()
+    val leftTopBarState = leftScrollBehavior.state
+    val leftUnderTopBar by remember(leftListState, leftTopBarState) {
+        derivedStateOf {
+            leftListState.canScrollBackward || leftTopBarState.overscrollOffset < -1f
+        }
     }
     val windowWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    val leftPaneWidth = if (windowWidthDp >= 1000.dp) 360.dp else 312.dp
+    val resolvedPaneWidth = if (contentPaneWidth > 0.dp) contentPaneWidth else (windowWidthDp - railInset).coerceAtLeast(0.dp)
+    val leftPaneWidth = (resolvedPaneWidth * 0.36f)
+        .coerceIn(216.dp, 360.dp)
+        .coerceAtMost((resolvedPaneWidth - 320.dp).coerceAtLeast(216.dp))
+    val layoutDirection = LocalLayoutDirection.current
 
     // Guard against empty stack or disabled developer options.
     LaunchedEffect(developerMode, paneStack.size) {
@@ -98,100 +126,98 @@ internal fun TabletSettingsScreen(
             .background(pageBackground),
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
-            // Left pane: shared directory + inline SearchBar trigger
-            Scaffold(
+            // Left pane: rail inset + cutout + fixed directory column
+            Box(
                 modifier = Modifier
-                    .width(leftPaneWidth)
-                    .fillMaxHeight(),
-                containerColor = pageBackground,
-                topBar = {
-                    StarroadTopAppBar(
-                        title = tr("settings.title"),
-                        expandable = false,
-                        glass = blurActive,
-                        pageBackground = pageBackground,
-                        backdrop = leftBackdrop,
-                        isContentScrolled = isLeftScrolled,
-                        navigationIcon = {
-                            IconButton(onClick = onExitSettings) {
-                                Icon(
-                                    imageVector = iconBack,
-                                    contentDescription = tr("common.back"),
-                                    tint = MiuixTheme.colorScheme.onSurface,
+                    .width(railInset + cutoutStart + leftPaneWidth)
+                    .fillMaxHeight()
+                    .clipToBounds()
+                    .consumeWindowInsets(WindowInsets.displayCutout.only(WindowInsetsSides.End)),
+            ) {
+                CompositionLocalProvider(LocalRailInset provides railInset) {
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        containerColor = pageBackground,
+                        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                        topBar = {
+                            StarroadTopAppBar(
+                                title = tr("settings.title"),
+                                expandable = false,
+                                glass = blurActive,
+                                pageBackground = pageBackground,
+                                backdrop = leftBackdrop,
+                                isContentScrolled = leftUnderTopBar,
+                                scrollBehavior = leftScrollBehavior,
+                                navigationIcon = {
+                                    TopBarIconButton(
+                                        onClick = onExitSettings,
+                                        icon = iconBack,
+                                        contentDescription = tr("common.back"),
+                                    )
+                                },
+                                actions = {
+                                    TopBarIconButton(
+                                        onClick = { onSearchExpandedChange(true) },
+                                        icon = iconSearch,
+                                        contentDescription = tr("settings.search_hint"),
+                                    )
+                                },
+                            )
+                        },
+                    ) { innerPadding ->
+                        val sideStart = railInset + maxOf(16.dp, innerPadding.calculateStartPadding(layoutDirection), cutoutStart)
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (leftBackdrop != null) Modifier.layerBackdrop(leftBackdrop) else Modifier),
+                        ) {
+                            LazyColumn(
+                                state = leftListState,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .scrollEndHaptic()
+                                    .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(leftScrollBehavior))
+                                    .nestedScroll(leftScrollBehavior.nestedScrollConnection)
+                                    .navigationBarsPadding(),
+                                contentPadding = PaddingValues(
+                                    start = sideStart,
+                                    end = 16.dp,
+                                    top = innerPadding.calculateTopPadding() + 8.dp,
+                                    bottom = maxOf(outerPadding.calculateBottomPadding(), 24.dp),
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                settingsDirectoryItems(
+                                    currentBookName = currentBookName,
+                                    developerMode = developerMode,
+                                    selectedRoot = activeRoot,
+                                    onSelectRoot = { root ->
+                                        if (paneStack.size != 1 || paneStack.first() != root) {
+                                            paneStack.clear()
+                                            paneStack.add(root)
+                                        }
+                                    },
                                 )
                             }
-                        },
-                    )
-                },
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(if (blurActive) Modifier.layerBackdrop(leftBackdrop) else Modifier),
-                ) {
-                    LazyColumn(
-                        state = leftListState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .scrollEndHaptic()
-                            .overScrollVertical()
-                            .navigationBarsPadding(),
-                        contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = 24.dp,
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        item(key = "tablet_search_trigger") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onSearchExpandedChange(true) },
-                            ) {
-                                SearchBar(
-                                    inputField = {
-                                        InputField(
-                                            query = "",
-                                            onQueryChange = {},
-                                            onSearch = {},
-                                            expanded = false,
-                                            onExpandedChange = { if (it) onSearchExpandedChange(true) },
-                                            enabled = false,
-                                            label = tr("settings.search_hint"),
-                                        )
-                                    },
-                                    expanded = false,
-                                    onExpandedChange = { if (it) onSearchExpandedChange(true) },
-                                ) {}
-                            }
                         }
-
-                        settingsDirectoryItems(
-                            currentBookName = currentBookName,
-                            developerMode = developerMode,
-                            selectedRoot = activeRoot,
-                            onSelectRoot = { root ->
-                                if (paneStack.size != 1 || paneStack.first() != root) {
-                                    paneStack.clear()
-                                    paneStack.add(root)
-                                }
-                            },
-                        )
                     }
                 }
             }
 
             VerticalDivider(color = MiuixTheme.colorScheme.dividerLine)
 
-            // Right pane: active secondary root or tertiary/deeper page
+            // Right pane: active secondary root or deeper page
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .fillMaxHeight(),
+                    .fillMaxHeight()
+                    .clipToBounds()
+                    .consumeWindowInsets(WindowInsets.displayCutout.only(WindowInsetsSides.Start)),
             ) {
-                CompositionLocalProvider(LocalHideTopBarBack provides (paneStack.size <= 1)) {
+                CompositionLocalProvider(
+                    LocalHideTopBarBack provides (paneStack.size <= 1),
+                    LocalRailInset provides 0.dp,
+                ) {
                     key(topRoute) {
                         SettingsDetailContent(
                             route = topRoute,
@@ -214,7 +240,7 @@ internal fun TabletSettingsScreen(
             }
         }
 
-        // Compose overlay AFTER right pane so its InterceptBack wins when expanded.
+        // Compose overlay AFTER right pane so its back handling wins when expanded.
         SettingsSearchOverlay(
             expanded = searchExpanded,
             onDismiss = { onSearchExpandedChange(false) },

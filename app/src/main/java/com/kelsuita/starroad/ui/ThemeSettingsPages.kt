@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +52,7 @@ import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.data.withMonet
 import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.Money
+import com.kyant.backdrop.backdrops.layerBackdrop as liquidLayerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop as rememberLiquidLayerBackdrop
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -68,6 +70,8 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.theme.ThemeColorSpec
 import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 
@@ -87,9 +91,10 @@ internal fun ThemeSettingsPage(
     onOpenFeatureSwitches: () -> Unit,
 ) {
     val activity = LocalActivity.current
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     val predictiveBackAvailable = Build.VERSION.SDK_INT >= 33
     val blurCapable = Build.VERSION.SDK_INT >= 33
 
@@ -103,10 +108,10 @@ internal fun ThemeSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -119,6 +124,8 @@ internal fun ThemeSettingsPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -381,9 +388,10 @@ internal fun NavigationBarSettingsPage(
     onUpdateAppearance: (Appearance) -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     var previewIndex by remember { mutableIntStateOf(0) }
     val useLiquidPreview = appearance.floatingNavBar && appearance.floatingNavBarStyle == 2 && blurActive
     val previewBackdrop = if (blurActive && !useLiquidPreview) {
@@ -406,10 +414,10 @@ internal fun NavigationBarSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -422,6 +430,8 @@ internal fun NavigationBarSettingsPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -447,7 +457,7 @@ internal fun NavigationBarSettingsPage(
                                     .then(
                                         when {
                                             previewBackdrop != null -> Modifier.layerBackdrop(previewBackdrop)
-                                            previewLiquidBackdrop != null -> Modifier
+                                            previewLiquidBackdrop != null -> Modifier.liquidLayerBackdrop(previewLiquidBackdrop)
                                             else -> Modifier
                                         },
                                     ),
@@ -528,9 +538,10 @@ internal fun CustomHomeSettingsPage(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     val home = displaySettings.home
 
     val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
@@ -572,10 +583,10 @@ internal fun CustomHomeSettingsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -588,6 +599,8 @@ internal fun CustomHomeSettingsPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -736,9 +749,10 @@ internal fun DetailListStylePage(
     onUpdateDisplay: (DisplaySettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
     val style = displaySettings.dataDisplay.detailStyle
     val features = displaySettings.features
 
@@ -773,10 +787,10 @@ internal fun DetailListStylePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -789,7 +803,12 @@ internal fun DetailListStylePage(
         ) {
             CenteredContentBox {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = scrollController.listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -874,9 +893,10 @@ internal fun FeatureSwitchesPage(
     onUpdateDisplay: (DisplaySettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     val features = displaySettings.features
 
     fun update(block: com.kelsuita.starroad.data.FeatureSwitches.() -> com.kelsuita.starroad.data.FeatureSwitches) {
@@ -893,10 +913,10 @@ internal fun FeatureSwitchesPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -909,6 +929,8 @@ internal fun FeatureSwitchesPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -976,9 +998,10 @@ internal fun DeveloperOptionsPage(
     onDisableDeveloperMode: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     val liquidEnabled = blurActive && appearance.floatingNavBar && appearance.floatingNavBarStyle == 2
 
     Scaffold(
@@ -991,10 +1014,10 @@ internal fun DeveloperOptionsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
             )
         },
@@ -1007,6 +1030,8 @@ internal fun DeveloperOptionsPage(
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,

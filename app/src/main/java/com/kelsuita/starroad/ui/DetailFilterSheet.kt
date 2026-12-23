@@ -117,14 +117,14 @@ internal fun DetailFilterSheet(
             item {
                 SmallTitle(tr("detail.filter.amount_range"), insideMargin = PaddingValues(bottom = 6.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    GlassTextField(
+                    SheetTextField(
                         state = minState,
                         label = tr("detail.filter.amount_min"),
                         useLabelAsPlaceholder = true,
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.weight(1f),
                     )
-                    GlassTextField(
+                    SheetTextField(
                         state = maxState,
                         label = tr("detail.filter.amount_max"),
                         useLabelAsPlaceholder = true,
@@ -206,7 +206,7 @@ internal fun DetailFilterSheet(
                 }
             }
             item {
-                GlassCard(insideMargin = PaddingValues(0.dp)) {
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
                     Column {
                         SwitchPreference(
                             title = tr("detail.filter.hide_system"),

@@ -87,15 +87,13 @@ internal fun AccountDetailPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var showAdjustDialog by remember { mutableStateOf(false) }
     val adjustInput = rememberTextFieldState()
@@ -112,10 +110,10 @@ internal fun AccountDetailPage(
                     glass = blurActive,
                     pageBackground = pageBackground,
                     backdrop = pageBackdrop,
+                    isContentScrolled = false,
+                    scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                     },
                 )
             },
@@ -149,21 +147,16 @@ internal fun AccountDetailPage(
                 isContentScrolled = isScrolled,
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = { onEditAccount(account.id) }) {
-                        Icon(iconEdit, tr("account.title_edit"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = { onEditAccount(account.id) }, icon = iconEdit, contentDescription = tr("account.title_edit"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
         },
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onAddRecord(account.id) },
-                modifier = Modifier.navigationBarsPadding(),
             ) {
                 Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
             }
@@ -180,7 +173,7 @@ internal fun AccountDetailPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .navigationBarsPadding(),
                     contentPadding = PaddingValues(
@@ -335,7 +328,7 @@ internal fun AccountDetailPage(
 
     // Balance adjustment dialog
     if (blurActive && modalBackdrop != null) {
-        GlassDialog(
+        AppGlassDialog(
             show = showAdjustDialog,
             title = tr("account.detail.adjust_balance"),
             summary = tr("account.detail.adjust_hint"),
@@ -343,7 +336,7 @@ internal fun AccountDetailPage(
             onDismissRequest = { showAdjustDialog = false },
         ) {
             GlassCard {
-                GlassTextField(
+                SheetTextField(
                     state = adjustInput,
                     label = tr("account.detail.target_balance"),
                     useLabelAsPlaceholder = true,
@@ -387,7 +380,7 @@ internal fun AccountDetailPage(
             summary = tr("account.detail.adjust_hint"),
             onDismissRequest = { showAdjustDialog = false },
         ) {
-            GlassTextField(
+            SheetTextField(
                 state = adjustInput,
                 label = tr("account.detail.target_balance"),
                 useLabelAsPlaceholder = true,

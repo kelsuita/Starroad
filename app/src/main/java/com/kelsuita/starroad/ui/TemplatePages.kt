@@ -25,6 +25,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
@@ -56,6 +57,8 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun TemplateListPage(
@@ -71,9 +74,10 @@ internal fun TemplateListPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
     var deleteTarget by remember { mutableStateOf<TemplateEntity?>(null) }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
 
@@ -87,15 +91,13 @@ internal fun TemplateListPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = onCreateTemplate) {
-                        Icon(iconAdd, tr("template.create"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onCreateTemplate, icon = iconAdd, contentDescription = tr("template.create"))
                 },
             )
         },
@@ -117,7 +119,9 @@ internal fun TemplateListPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
+                        .verticalScroll(scrollController.scrollState)
                         .padding(
                             start = 16.dp,
                             end = 16.dp,
@@ -135,8 +139,8 @@ internal fun TemplateListPage(
                             ) {
                                 ColoredSymbolBadge(
                                     icon = iconNotes,
-                                    color = MiuixTheme.colorScheme.primaryContainer,
-                                    tint = MiuixTheme.colorScheme.primary,
+                                    color = MiuixTheme.colorScheme.tertiaryContainer,
+                                    tint = MiuixTheme.colorScheme.onTertiaryContainer,
                                     sizeDp = 44,
                                     iconSizeDp = 24,
                                     cornerDp = 12,
@@ -230,9 +234,10 @@ internal fun TemplateEditPage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
 
     val existing = remember(templateId, templates) { templateId?.let { id -> templates.firstOrNull { it.id == id } } }
     val nameState = rememberTextFieldState(existing?.name.orEmpty())
@@ -339,15 +344,18 @@ internal fun TemplateEditPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    IconButton(onClick = ::submit) {
-                        Icon(iconOk, tr("common.save"), tint = MiuixTheme.colorScheme.primary)
-                    }
+                    TopBarIconButton(
+                        onClick = ::submit,
+                        icon = iconOk,
+                        contentDescription = tr("common.save"),
+                        tint = MiuixTheme.colorScheme.primary,
+                    )
                 },
             )
         },
@@ -361,7 +369,9 @@ internal fun TemplateEditPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
+                        .verticalScroll(scrollController.scrollState)
                         .imePadding()
                         .padding(
                             start = 16.dp,
@@ -566,14 +576,14 @@ internal fun TemplatePickerSheet(
         title = tr("template.picker_title"),
         onDismissRequest = onDismiss,
         endAction = {
-            TextButton(text = tr("template.manage"), onClick = { onDismiss(); onManage() })
+            SheetTextAction(text = tr("template.manage"), icon = iconEdit, onClick = { onDismiss(); onManage() })
         },
     ) { sheetPadding ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             if (templates.isEmpty()) {
                 Text(

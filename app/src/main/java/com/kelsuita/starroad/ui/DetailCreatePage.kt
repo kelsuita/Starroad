@@ -34,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +89,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 internal fun DetailCreatePage(
@@ -123,10 +125,11 @@ internal fun DetailCreatePage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberSettingsScrollController()
 
     var loadedSystemDetail by remember { mutableStateOf<DetailEntity?>(null) }
     var isEditingLoaded by remember { mutableStateOf(editDetailId == null) }
@@ -370,10 +373,10 @@ internal fun DetailCreatePage(
                     glass = blurActive,
                     pageBackground = pageBackground,
                     backdrop = pageBackdrop,
+                    isContentScrolled = false,
+                    scrollBehavior = scrollController.scrollBehavior,
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                     },
                 )
             },
@@ -386,7 +389,7 @@ internal fun DetailCreatePage(
             ) {
                 CenteredContentBox {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
                             Text(
                                 text = tr("detail.create.system_readonly_tip"),
                                 style = MiuixTheme.textStyles.body2,
@@ -447,26 +450,33 @@ internal fun DetailCreatePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (editDetailId == null && templateRepository != null) {
-                        IconButton(onClick = { showTemplateSheet = true }) {
-                            Icon(iconNotes, tr("template.title"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(
+                            onClick = { showTemplateSheet = true },
+                            icon = iconNotes,
+                            contentDescription = tr("template.title"),
+                        )
                     }
                     if (editDetailId == null && books.size > 1) {
-                        IconButton(onClick = { showBookPicker = true }) {
-                            Icon(iconBook, tr("picker.book.title"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(
+                            onClick = { showBookPicker = true },
+                            icon = iconBook,
+                            contentDescription = tr("picker.book.title"),
+                        )
                     }
                     if (editDetailId != null) {
-                        IconButton(onClick = { showDeleteConfirm = true }) {
-                            Icon(iconDelete, tr("detail.create.delete_entry"), tint = MiuixTheme.colorScheme.error)
-                        }
+                        TopBarIconButton(
+                            onClick = { showDeleteConfirm = true },
+                            icon = iconDelete,
+                            contentDescription = tr("detail.create.delete_entry"),
+                            tint = MiuixTheme.colorScheme.error,
+                        )
                     }
                 },
             )
@@ -485,7 +495,9 @@ internal fun DetailCreatePage(
                     modifier = Modifier
                         .fillMaxWidth()
                         .widthIn(max = 720.dp)
-                        .verticalScroll(rememberScrollState())
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                        .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
+                        .verticalScroll(scrollController.scrollState)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -506,7 +518,7 @@ internal fun DetailCreatePage(
                     )
 
                     // Category/type + Big amount display card
-                    Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                    Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -563,7 +575,7 @@ internal fun DetailCreatePage(
 
                     // Quick category capsules grid (for expense/income)
                     if (detailType in 0..1 && quickSmalls.isNotEmpty()) {
-                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val items = quickSmalls.chunked(4)
                                 items.forEachIndexed { rowIdx, row ->
@@ -578,7 +590,7 @@ internal fun DetailCreatePage(
                                                     .weight(1f)
                                                     .clip(RoundedCornerShape(10.dp))
                                                     .background(
-                                                        if (sel) MiuixTheme.colorScheme.primaryContainer
+                                                        if (sel) MiuixTheme.colorScheme.tertiaryContainer
                                                         else MiuixTheme.colorScheme.surfaceContainerHigh,
                                                     )
                                                     .clickable {
@@ -593,7 +605,7 @@ internal fun DetailCreatePage(
                                                     style = MiuixTheme.textStyles.footnote1.copy(
                                                         fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                                                     ),
-                                                    color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                                    color = if (sel) MiuixTheme.colorScheme.onTertiaryContainer else MiuixTheme.colorScheme.onSurface,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
@@ -984,8 +996,9 @@ internal fun DetailCreatePage(
         title = tr("template.title"),
         onDismissRequest = { showTemplateSheet = false },
         endAction = {
-            TextButton(
+            SheetTextAction(
                 text = tr("template.manage"),
+                icon = iconEdit,
                 onClick = { showTemplateSheet = false; onOpenTemplateList() },
             )
         },
@@ -993,7 +1006,7 @@ internal fun DetailCreatePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             BasicComponent(
                 title = tr("template.save_current"),
@@ -1094,7 +1107,7 @@ internal fun DetailCreatePage(
         }
     } else {
         OverlayDialog(show = showSaveTemplateDialog, title = tr("template.save_current"), onDismissRequest = { showSaveTemplateDialog = false }) {
-            GlassTextField(
+            TextField(
                 state = templateNameInput,
                 label = tr("template.field_name"),
                 useLabelAsPlaceholder = true,
@@ -1192,7 +1205,7 @@ private fun AmountInputDialog(
         }
     } else {
         OverlayDialog(show = show, title = title, onDismissRequest = onDismiss) {
-            GlassTextField(
+            TextField(
                 state = state,
                 label = label,
                 useLabelAsPlaceholder = true,

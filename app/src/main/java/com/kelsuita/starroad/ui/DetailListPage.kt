@@ -108,14 +108,12 @@ internal fun DetailListPage(
 ) {
     val scope = rememberCoroutineScope()
     val zone = remember { ZoneId.systemDefault() }
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
-    }
+    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var viewMode by remember { mutableIntStateOf(0) } // 0 = month, 1 = year, 2 = all
     var anchorDate by remember { mutableStateOf(LocalDate.now(zone)) }
@@ -127,6 +125,7 @@ internal fun DetailListPage(
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showMoveBookSheet by remember { mutableStateOf(false) }
+    var showMergeConfirm by remember { mutableStateOf(false) }
 
     // Expandable groups state for Year/All view (first group expanded by default)
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
@@ -184,19 +183,21 @@ internal fun DetailListPage(
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        IconButton(onClick = { selectionMode = false; selectedIds = emptySet() }) {
-                            Icon(iconClose, tr("common.cancel"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(
+                            onClick = { selectionMode = false; selectedIds = emptySet() },
+                            icon = iconClose,
+                            contentDescription = tr("common.cancel"),
+                        )
                     },
                     actions = {
-                        IconButton(
+                        TopBarIconButton(
                             onClick = {
                                 val all = filtered.map { it.id }.toSet()
                                 selectedIds = if (selectedIds.size == all.size) emptySet() else all
                             },
-                        ) {
-                            Icon(iconSelectAll, tr("common.select_all"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                            icon = iconSelectAll,
+                            contentDescription = tr("common.select_all"),
+                        )
                     },
                 )
             } else {
@@ -209,24 +210,17 @@ internal fun DetailListPage(
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                     },
                     actions = {
-                        IconButton(onClick = onOpenSearch) {
-                            Icon(iconSearch, tr("common.search"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
-                        IconButton(onClick = { showFilterSheet = true }) {
-                            Icon(
-                                iconFilter,
-                                tr("common.filter"),
-                                tint = if (filterCriteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                            )
-                        }
-                        IconButton(onClick = onOpenCalendar) {
-                            Icon(iconDate, tr("detail.calendar.title"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                        TopBarIconButton(onClick = onOpenSearch, icon = iconSearch, contentDescription = tr("common.search"))
+                        TopBarIconButton(
+                            onClick = { showFilterSheet = true },
+                            icon = iconFilter,
+                            contentDescription = tr("common.filter"),
+                            tint = if (filterCriteria.activeFilterCount > 0) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                        )
+                        TopBarIconButton(onClick = onOpenCalendar, icon = iconDate, contentDescription = tr("detail.calendar.title"))
                     },
                 )
             }
@@ -235,7 +229,6 @@ internal fun DetailListPage(
             if (!selectionMode) {
                 FloatingActionButton(
                     onClick = onCreateDetail,
-                    modifier = Modifier.navigationBarsPadding(),
                 ) {
                     Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
                 }
@@ -244,24 +237,71 @@ internal fun DetailListPage(
         floatingToolbarPosition = ToolbarPosition.BottomCenter,
         floatingToolbar = {
             if (selectionMode && selectedIds.isNotEmpty()) {
-                // Multi-select batch toolbar: Move Book + Delete (explicitly NO Export per §5.2 & §6)
-                FloatingToolbar(modifier = Modifier.navigationBarsPadding()) {
+                // Multi-select batch toolbar: Edit / Merge / Link / Reconcile / Move Book / Delete (NO export)
+                FloatingToolbar {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(8.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        TextButton(
-                            text = tr("detail.list.action_move_book"),
+                        IconButton(
+                            onClick = {
+                                if (selectedIds.size == 1) {
+                                    val id = selectedIds.first()
+                                    selectionMode = false
+                                    selectedIds = emptySet()
+                                    onEditDetail(id)
+                                }
+                            },
+                            enabled = selectedIds.size == 1,
+                        ) {
+                            Icon(iconEdit, tr("detail.list.action_edit"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                        IconButton(
+                            onClick = { showMergeConfirm = true },
+                            enabled = selectedIds.size >= 2,
+                        ) {
+                            Icon(iconMoveBook, tr("detail.list.action_merge"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                        IconButton(
+                            onClick = {
+                                val ids = selectedIds
+                                scope.launch {
+                                    val ok = detailRepository.linkDetails(ids, tr("detail.list.link_name"))
+                                    onShowNotice(tr(if (ok) "detail.list.link_done" else "detail.list.link_failed"))
+                                    if (ok) {
+                                        selectionMode = false
+                                        selectedIds = emptySet()
+                                    }
+                                }
+                            },
+                            enabled = selectedIds.size >= 2,
+                        ) {
+                            Icon(iconAccounting, tr("detail.list.action_link"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                        IconButton(
+                            onClick = {
+                                val ids = selectedIds
+                                scope.launch {
+                                    val count = detailRepository.toggleReconciled(ids)
+                                    onShowNotice(tr("detail.list.reconcile_done", count))
+                                    selectionMode = false
+                                    selectedIds = emptySet()
+                                }
+                            },
+                        ) {
+                            Icon(iconOk, tr("detail.list.action_reconcile"), tint = MiuixTheme.colorScheme.primary)
+                        }
+                        IconButton(
                             onClick = { showMoveBookSheet = true },
-                        )
-                        TextButton(
-                            text = tr("detail.list.action_delete"),
+                        ) {
+                            Icon(iconBook, tr("detail.list.action_move_book"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                        IconButton(
                             onClick = { showDeleteConfirm = true },
-                            colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColors(
-                                textColor = MiuixTheme.colorScheme.error,
-                            ),
-                        )
+                        ) {
+                            Icon(iconDelete, tr("detail.list.action_delete"), tint = MiuixTheme.colorScheme.error)
+                        }
                     }
                 }
             }
@@ -278,7 +318,7 @@ internal fun DetailListPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical()
+                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .navigationBarsPadding(),
                     contentPadding = PaddingValues(
@@ -348,7 +388,7 @@ internal fun DetailListPage(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    ColoredSymbolBadge(iconNotes, MiuixTheme.colorScheme.primaryContainer, 44, 22, 12, MiuixTheme.colorScheme.primary)
+                                    ColoredSymbolBadge(iconNotes, MiuixTheme.colorScheme.tertiaryContainer, 44, 22, 12, MiuixTheme.colorScheme.onTertiaryContainer)
                                     Text(tr("detail.list.empty_title"), style = MiuixTheme.textStyles.headline2)
                                     Text(tr("detail.list.empty_summary"), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                 }
@@ -524,6 +564,26 @@ internal fun DetailListPage(
             }
         },
         onDismissRequest = { showDeleteConfirm = false },
+    )
+
+    AppConfirmDialog(
+        show = showMergeConfirm,
+        title = tr("detail.list.merge_confirm_title"),
+        summary = tr("detail.list.merge_confirm_message", (selectedIds.size - 1).coerceAtLeast(0)),
+        confirmText = tr("detail.list.action_merge"),
+        onConfirm = {
+            showMergeConfirm = false
+            val ids = selectedIds
+            scope.launch {
+                val ok = detailRepository.mergeDetails(ids)
+                onShowNotice(tr(if (ok) "detail.list.merge_done" else "detail.list.merge_incompatible"))
+                if (ok) {
+                    selectionMode = false
+                    selectedIds = emptySet()
+                }
+            }
+        },
+        onDismissRequest = { showMergeConfirm = false },
     )
 }
 

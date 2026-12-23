@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -34,6 +36,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -47,7 +51,9 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SearchBar
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -56,6 +62,7 @@ import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 
 @Composable
 internal fun CategoryManagePage(
@@ -69,9 +76,13 @@ internal fun CategoryManagePage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
-    val pageBackground = MiuixTheme.colorScheme.background
+    val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val scrollController = rememberLazyScrollController()
+    var showSearch by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var pickedIcon by remember { mutableStateOf<String?>(null) }
 
     val filteredBigs = remember(bigCategories, detailType) {
         bigCategories.filter { it.isDeleted == 0 && (if (detailType == 4) it.isSystem != 0 else it.detailType == detailType) }
@@ -88,6 +99,12 @@ internal fun CategoryManagePage(
         } else {
             smallCategories.filter { it.isDeleted == 0 && it.bigTypeId == activeBigId }
         }
+    }
+    val displayedBigs = remember(filteredBigs, searchQuery) {
+        if (searchQuery.isBlank()) filteredBigs else filteredBigs.filter { it.name.contains(searchQuery, ignoreCase = true) }
+    }
+    val displayedSmalls = remember(activeSmalls, searchQuery) {
+        if (searchQuery.isBlank()) activeSmalls else activeSmalls.filter { it.name.contains(searchQuery, ignoreCase = true) }
     }
 
     var showBigEditor by remember { mutableStateOf(false) }
@@ -118,33 +135,44 @@ internal fun CategoryManagePage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                    }
+                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
+                    TopBarIconButton(
+                        onClick = {
+                            showSearch = !showSearch
+                            if (!showSearch) searchQuery = ""
+                        },
+                        icon = iconSearch,
+                        contentDescription = tr("common.search"),
+                    )
                     if (detailType != 4) {
-                        TextButton(
-                            text = tr("category.manage.new_big"),
+                        TopBarIconButton(
                             onClick = {
                                 editingBig = null
                                 nameState.setTextAndPlaceCursorAtEnd("")
                                 pickedTint = 1
+                                pickedIcon = null
                                 syncTint = false
                                 showBigEditor = true
                             },
+                            icon = iconAdd,
+                            contentDescription = tr("category.manage.new_big"),
                         )
-                        IconButton(
+                        TopBarIconButton(
                             onClick = {
                                 editingSmall = null
                                 nameState.setTextAndPlaceCursorAtEnd("")
                                 pickedTint = filteredBigs.firstOrNull { it.id == activeBigId }?.tint ?: 1
+                                pickedIcon = null
                                 showSmallEditor = true
                             },
-                        ) {
-                            Icon(iconAdd, tr("category.manage.new_small"), tint = MiuixTheme.colorScheme.onSurface)
-                        }
+                            icon = iconEdit,
+                            contentDescription = tr("category.manage.new_small"),
+                        )
                     }
                 },
             )
@@ -158,85 +186,114 @@ internal fun CategoryManagePage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    // Left 108dp big category rail
-                    LazyColumn(
-                        modifier = Modifier
-                            .width(108.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(MiuixTheme.colorScheme.surfaceContainerHigh),
-                    ) {
-                        items(filteredBigs, key = { it.id }) { big ->
-                            val active = big.id == activeBigId
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(if (active) MiuixTheme.colorScheme.primaryContainer else Color.Transparent)
-                                    .clickable {
-                                        if (active) {
-                                            editingBig = big
-                                            nameState.setTextAndPlaceCursorAtEnd(big.name)
-                                            pickedTint = big.tint
-                                            syncTint = false
-                                            showBigEditor = true
-                                        } else {
-                                            activeBigId = big.id
-                                        }
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 14.dp),
-                            ) {
-                                Text(
-                                    text = big.name,
-                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
-                                    color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (showSearch) {
+                        SearchBar(
+                            inputField = {
+                                InputField(
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    onSearch = {},
+                                    expanded = false,
+                                    onExpandedChange = {},
+                                    label = tr("common.search"),
                                 )
-                            }
-                        }
+                            },
+                            expanded = false,
+                            onExpandedChange = {},
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                        ) {}
                     }
-
-                    // Right draggable small categories list
-                    LazyColumn(modifier = Modifier.weight(1f)) {
-                        if (activeSmalls.isNotEmpty()) {
-                            item {
-                                DragReorderCard(
-                                    items = activeSmalls,
-                                    itemKey = { it.id },
-                                    onReorder = { ordered ->
-                                        scope.launch { masterRepo.reorderSmallCategories(ordered.map { it.id }) }
-                                    },
-                                ) { sm, _ ->
-                                    BasicComponent(
-                                        title = sm.name,
-                                        startAction = {
-                                            ColoredSymbolBadge(
-                                                icon = iconAccounting,
-                                                color = categoryBadgeColor(sm.tint),
-                                                sizeDp = 30,
-                                                iconSizeDp = 16,
-                                                cornerDp = 8,
-                                            )
-                                        },
-                                        endActions = {
-                                            Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                                        },
-                                        onClick = {
-                                            editingSmall = sm
-                                            nameState.setTextAndPlaceCursorAtEnd(sm.name)
-                                            pickedTint = sm.tint
-                                            showSmallEditor = true
-                                        },
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // Left 108dp big category rail
+                        LazyColumn(
+                            modifier = Modifier
+                                .width(108.dp)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                        ) {
+                            items(displayedBigs, key = { it.id }) { big ->
+                                val active = big.id == activeBigId
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .background(if (active) MiuixTheme.colorScheme.tertiaryContainer else Color.Transparent)
+                                        .clickable {
+                                            if (active) {
+                                                editingBig = big
+                                                nameState.setTextAndPlaceCursorAtEnd(big.name)
+                                                pickedTint = big.tint
+                                                pickedIcon = big.icon
+                                                syncTint = false
+                                                showBigEditor = true
+                                            } else {
+                                                activeBigId = big.id
+                                            }
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                                ) {
+                                    Text(
+                                        text = big.name,
+                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal),
+                                        color = if (active) MiuixTheme.colorScheme.onTertiaryContainer else MiuixTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                 }
                             }
-                        } else {
-                            item {
-                                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                                    Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        }
+
+                        // Right draggable small categories list
+                        LazyColumn(
+                            state = scrollController.listState,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                                .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
+                        ) {
+                            if (displayedSmalls.isNotEmpty()) {
+                                item {
+                                    DragReorderCard(
+                                        items = displayedSmalls,
+                                        itemKey = { it.id },
+                                        onReorder = { ordered ->
+                                            scope.launch { masterRepo.reorderSmallCategories(ordered.map { it.id }) }
+                                        },
+                                    ) { sm, _ ->
+                                        BasicComponent(
+                                            title = sm.name,
+                                            startAction = {
+                                                ColoredSymbolBadge(
+                                                    icon = categoryIconFor(sm.icon),
+                                                    color = categoryBadgeColor(sm.tint),
+                                                    sizeDp = 30,
+                                                    iconSizeDp = 16,
+                                                    cornerDp = 8,
+                                                )
+                                            },
+                                            endActions = {
+                                                Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                            },
+                                            onClick = {
+                                                editingSmall = sm
+                                                nameState.setTextAndPlaceCursorAtEnd(sm.name)
+                                                pickedTint = sm.tint
+                                                pickedIcon = sm.icon
+                                                showSmallEditor = true
+                                            },
+                                        )
+                                    }
+                                }
+                            } else {
+                                item {
+                                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                                        Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                    }
                                 }
                             }
                         }
@@ -260,7 +317,7 @@ internal fun CategoryManagePage(
             if (isSys) {
                 Text(tr("category.manage.system_readonly"), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             }
-            GlassTextField(
+            SheetTextField(
                 state = nameState,
                 label = tr("category.manage.name"),
                 useLabelAsPlaceholder = true,
@@ -268,9 +325,12 @@ internal fun CategoryManagePage(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Text(tr("category.manage.icon"), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            CategoryIconGrid(selectedIcon = pickedIcon, onSelect = { pickedIcon = it })
+            Text(tr("category.manage.color"), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             ColorSwatchRow(selectedTint = pickedTint, onSelect = { pickedTint = it })
             if (editingBig != null) {
-                GlassCard(insideMargin = PaddingValues(0.dp)) {
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
                     SwitchPreference(title = tr("category.manage.sync_tint"), checked = syncTint, onCheckedChange = { syncTint = it })
                 }
             }
@@ -288,7 +348,7 @@ internal fun CategoryManagePage(
                         val name = nameState.text.toString().trim()
                         if (name.isEmpty() && !isSys) return@Button
                         val entity = (editingBig ?: CategoryBigEntity(bookId = bookId, name = name, detailType = detailType))
-                            .copy(name = if (isSys) editingBig!!.name else name, tint = pickedTint)
+                            .copy(name = if (isSys) editingBig!!.name else name, tint = pickedTint, icon = pickedIcon)
                         scope.launch {
                             masterRepo.saveBigCategory(entity, syncChildrenTint = syncTint)
                             showBigEditor = false
@@ -318,7 +378,7 @@ internal fun CategoryManagePage(
             if (isSys) {
                 Text(tr("category.manage.system_readonly"), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             }
-            GlassTextField(
+            SheetTextField(
                 state = nameState,
                 label = tr("category.manage.name"),
                 useLabelAsPlaceholder = true,
@@ -326,6 +386,9 @@ internal fun CategoryManagePage(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Text(tr("category.manage.icon"), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            CategoryIconGrid(selectedIcon = pickedIcon, onSelect = { pickedIcon = it })
+            Text(tr("category.manage.color"), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             ColorSwatchRow(selectedTint = pickedTint, onSelect = { pickedTint = it })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (editingSmall != null && !isSys) {
@@ -341,7 +404,7 @@ internal fun CategoryManagePage(
                         val name = nameState.text.toString().trim()
                         if (name.isEmpty() && !isSys) return@Button
                         val entity = (editingSmall ?: CategorySmallEntity(bookId = bookId, bigTypeId = activeBigId, name = name, detailType = detailType))
-                            .copy(name = if (isSys) editingSmall!!.name else name, tint = pickedTint)
+                            .copy(name = if (isSys) editingSmall!!.name else name, tint = pickedTint, icon = pickedIcon)
                         scope.launch {
                             masterRepo.saveSmallCategory(entity)
                             showSmallEditor = false
@@ -408,6 +471,65 @@ internal fun ColorSwatchRow(selectedTint: Int, onSelect: (Int) -> Unit) {
                     .then(if (sel) Modifier.border(2.5.dp, MiuixTheme.colorScheme.onSurface, CircleShape) else Modifier)
                     .clickable { onSelect(idx) },
             )
+        }
+    }
+}
+
+private val CategoryIconChoices: List<Pair<String, ImageVector>> = listOf(
+    "accounting" to iconAccounting,
+    "wallet" to iconWallet,
+    "bank_card" to iconBankCard,
+    "store" to iconStore,
+    "tags" to iconTags,
+    "members" to iconMembers,
+    "book" to iconBook,
+    "notes" to iconNotes,
+    "date" to iconDate,
+    "refresh" to iconRefresh,
+    "chart" to iconChart,
+    "settings" to iconSettings,
+)
+
+private fun categoryIconFor(id: String?): ImageVector =
+    CategoryIconChoices.firstOrNull { it.first == id }?.second ?: iconAccounting
+
+@Composable
+internal fun CategoryIconGrid(selectedIcon: String?, onSelect: (String) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CategoryIconChoices.chunked(6).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { (id, icon) ->
+                    val selected = selectedIcon == id
+                    val tint = if (selected) {
+                        MiuixTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .size(44.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (selected) MiuixTheme.colorScheme.tertiaryContainer
+                                else MiuixTheme.colorScheme.surfaceContainerHigh,
+                            )
+                            .clickable { onSelect(id) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                            tint = tint,
+                        )
+                    }
+                }
+                repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }
