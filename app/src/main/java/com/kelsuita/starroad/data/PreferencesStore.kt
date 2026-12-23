@@ -2,9 +2,12 @@ package com.kelsuita.starroad.data
 
 import android.content.Context
 import androidx.core.content.edit
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 
 class PreferencesStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private val json = Json { ignoreUnknownKeys = true }
 
     fun appearance(): Appearance = Appearance(
         themeMode = prefs.getInt("theme_mode", 0),
@@ -28,6 +31,16 @@ class PreferencesStore(context: Context) {
 
     fun setAmountsHidden(hidden: Boolean) {
         prefs.edit { putBoolean("amounts_hidden", hidden) }
+    }
+
+    fun accountingSettings(): AccountingSettings {
+        val raw = prefs.getString("accounting_settings_json", null) ?: return AccountingSettings()
+        return runCatching { json.decodeFromString<AccountingSettings>(raw) }
+            .getOrDefault(AccountingSettings())
+    }
+
+    fun setAccountingSettings(settings: AccountingSettings) {
+        prefs.edit { putString("accounting_settings_json", json.encodeToString(settings)) }
     }
 
     fun language(): AppLanguage {

@@ -45,6 +45,21 @@ interface BookDao {
     @Query("SELECT * FROM book WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): BookEntity?
 
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM book")
+    suspend fun maxSortOrder(): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBook(item: BookEntity): Long
+
+    @Update
+    suspend fun updateBook(item: BookEntity)
+
+    @Query("UPDATE book SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteBook(id: Long)
+
+    @Query("UPDATE book SET sort_order = :order WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, order: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<BookEntity>)
 
@@ -65,6 +80,21 @@ interface CurrencyDao {
 
     @Query("SELECT * FROM currency WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): CurrencyEntity?
+
+    @Query("SELECT COALESCE(MAX(id), 0) FROM currency WHERE is_custom = 1")
+    suspend fun maxCustomId(): Long
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM currency")
+    suspend fun maxSortOrder(): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCurrency(item: CurrencyEntity): Long
+
+    @Update
+    suspend fun updateCurrency(item: CurrencyEntity)
+
+    @Query("UPDATE currency SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteCurrency(id: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<CurrencyEntity>)
@@ -87,6 +117,21 @@ interface AccountDao {
     @Query("SELECT * FROM account WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): AccountEntity?
 
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM account")
+    suspend fun maxAccountSortOrder(): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAccount(item: AccountEntity): Long
+
+    @Update
+    suspend fun updateAccount(item: AccountEntity)
+
+    @Query("UPDATE account SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteAccount(id: Long)
+
+    @Query("UPDATE account SET sort_order = :order WHERE id = :id")
+    suspend fun updateAccountSortOrder(id: Long, order: Long)
+
     @Query("UPDATE account SET recent_use_at_ms = :timeMs WHERE id = :accountId")
     suspend fun updateRecentUse(accountId: Long, timeMs: Long)
 
@@ -95,6 +140,12 @@ interface AccountDao {
 
     @Query("SELECT * FROM account_group WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     suspend fun getActiveGroups(): List<AccountGroupEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGroup(item: AccountGroupEntity): Long
+
+    @Query("UPDATE account_group SET sort_order = :order WHERE id = :id")
+    suspend fun updateGroupSortOrder(id: Long, order: Long)
 
     @Query("UPDATE account_group SET is_closed = :isClosed WHERE id = :groupId")
     suspend fun setGroupClosed(groupId: Long, isClosed: Int)
@@ -135,6 +186,48 @@ interface CategoryDao {
     @Query("SELECT * FROM category_small WHERE id = :id LIMIT 1")
     suspend fun getSmallById(id: Long): CategorySmallEntity?
 
+    @Query("SELECT COALESCE(MAX(id), 0) FROM category_big")
+    suspend fun maxBigId(): Long
+
+    @Query("SELECT COALESCE(MAX(id), 0) FROM category_small")
+    suspend fun maxSmallId(): Long
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM category_big WHERE book_id = :bookId")
+    suspend fun maxBigSortOrder(bookId: Long): Long
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM category_small WHERE book_id = :bookId")
+    suspend fun maxSmallSortOrder(bookId: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBig(item: CategoryBigEntity): Long
+
+    @Update
+    suspend fun updateBig(item: CategoryBigEntity)
+
+    @Query("UPDATE category_big SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteBig(id: Long)
+
+    @Query("UPDATE category_small SET is_deleted = 1 WHERE big_type_id = :bigId")
+    suspend fun softDeleteSmallsByBig(bigId: Long)
+
+    @Query("UPDATE category_small SET tint = :tint WHERE big_type_id = :bigId")
+    suspend fun syncSmallTintByBig(bigId: Long, tint: Int)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSmall(item: CategorySmallEntity): Long
+
+    @Update
+    suspend fun updateSmall(item: CategorySmallEntity)
+
+    @Query("UPDATE category_small SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteSmall(id: Long)
+
+    @Query("UPDATE category_big SET sort_order = :order WHERE id = :id")
+    suspend fun updateBigSortOrder(id: Long, order: Long)
+
+    @Query("UPDATE category_small SET sort_order = :order WHERE id = :id")
+    suspend fun updateSmallSortOrder(id: Long, order: Long)
+
     @Query("UPDATE category_small SET use_count = use_count + 1 WHERE id = :smallId")
     suspend fun incrementUseCount(smallId: Long)
 
@@ -165,6 +258,33 @@ interface TagDao {
     @Query("SELECT * FROM tag WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TagEntity?
 
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM tag WHERE book_id = :bookId")
+    suspend fun maxSortOrder(bookId: Long): Long
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM tag_group WHERE book_id = :bookId")
+    suspend fun maxGroupSortOrder(bookId: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGroup(item: TagGroupEntity): Long
+
+    @Update
+    suspend fun updateGroup(item: TagGroupEntity)
+
+    @Query("UPDATE tag_group SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteGroup(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTag(item: TagEntity): Long
+
+    @Update
+    suspend fun updateTag(item: TagEntity)
+
+    @Query("UPDATE tag SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteTag(id: Long)
+
+    @Query("UPDATE tag SET sort_order = :order WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, order: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGroups(items: List<TagGroupEntity>)
 
@@ -189,6 +309,33 @@ interface ShopDao {
     @Query("SELECT * FROM shop WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): ShopEntity?
 
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM shop WHERE book_id = :bookId")
+    suspend fun maxSortOrder(bookId: Long): Long
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM shop_group WHERE book_id = :bookId")
+    suspend fun maxGroupSortOrder(bookId: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGroup(item: ShopGroupEntity): Long
+
+    @Update
+    suspend fun updateGroup(item: ShopGroupEntity)
+
+    @Query("UPDATE shop_group SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteGroup(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertShop(item: ShopEntity): Long
+
+    @Update
+    suspend fun updateShop(item: ShopEntity)
+
+    @Query("UPDATE shop SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteShop(id: Long)
+
+    @Query("UPDATE shop SET sort_order = :order WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, order: Long)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGroups(items: List<ShopGroupEntity>)
 
@@ -207,8 +354,26 @@ interface MemberDao {
     @Query("SELECT * FROM member WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     fun observeActive(bookId: Long): Flow<List<MemberEntity>>
 
+    @Query("SELECT * FROM member WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): MemberEntity?
+
     @Query("SELECT COUNT(*) FROM member WHERE book_id = :bookId")
     suspend fun countForBook(bookId: Long): Int
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM member WHERE book_id = :bookId")
+    suspend fun maxSortOrder(bookId: Long): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertMember(item: MemberEntity): Long
+
+    @Update
+    suspend fun updateMember(item: MemberEntity)
+
+    @Query("UPDATE member SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteMember(id: Long)
+
+    @Query("UPDATE member SET sort_order = :order WHERE id = :id")
+    suspend fun updateSortOrder(id: Long, order: Long)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<MemberEntity>)
@@ -233,6 +398,9 @@ interface DetailDao {
 
     @Query("SELECT * FROM detail WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): DetailEntity?
+
+    @Query("SELECT * FROM detail WHERE book_id = :bookId AND is_deleted = 0")
+    suspend fun getActiveByBook(bookId: Long): List<DetailEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDetail(item: DetailEntity): Long
