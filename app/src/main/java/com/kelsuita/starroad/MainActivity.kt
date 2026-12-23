@@ -1,6 +1,7 @@
 package com.kelsuita.starroad
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -38,6 +39,7 @@ import com.kelsuita.starroad.data.AppLock
 import com.kelsuita.starroad.data.AppLockSettings
 import com.kelsuita.starroad.data.AppUpdates
 import com.kelsuita.starroad.data.Biometrics
+import com.kelsuita.starroad.data.ImageStorageCleaner
 import com.kelsuita.starroad.data.KEY_COLOR_VALUES
 import com.kelsuita.starroad.data.UpdateNotifications
 import com.kelsuita.starroad.data.normalizeUiScale
@@ -55,6 +57,7 @@ import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalExpenseRedIncomeGreen
 import com.kelsuita.starroad.ui.LocalStockPalette
 import com.kelsuita.starroad.ui.StarroadBackPreview
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
@@ -67,12 +70,17 @@ import top.yukonga.miuix.kmp.theme.ThemePaletteStyle
 @SuppressLint("InlinedApi")
 private fun monetSeedColor(context: Context): Color? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching {
-        val json = Settings.Secure.getString(context.contentResolver, "theme_customization_overlay_packages")
-        val hex = json?.let { JSONObject(it).optString("android.theme.customization.system_palette") }.orEmpty()
-        if (hex.isNotBlank()) {
-            return Color(android.graphics.Color.parseColor(if (hex.startsWith("#")) hex else "#$hex"))
-        }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val parsed = runCatching {
+            val json = Settings.Secure.getString(context.contentResolver, "theme_customization_overlay_packages")
+            val hex = json?.let { JSONObject(it).optString("android.theme.customization.system_palette") }.orEmpty()
+            if (hex.isNotBlank()) {
+                Color(android.graphics.Color.parseColor(if (hex.startsWith("#")) hex else "#$hex"))
+            } else {
+                null
+            }
+        }.getOrNull()
+        if (parsed != null) return parsed
     }
     return runCatching {
         Color(context.resources.getColor(android.R.color.system_accent1_500, context.theme))
@@ -190,6 +198,7 @@ class MainActivity : ComponentActivity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     setRecentsScreenshotEnabled(!(lockSettings.enabled || !lockSettings.allowScreenshots))
                 }
+                applyExcludeFromRecents(extensionSettings.excludeFromRecents)
             }
 
             val baseDensity = LocalDensity.current
@@ -362,15 +371,19 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        runCatching { unregisterReceiver(screenOffReceiver) }
+        try {
+            unregisterReceiver(screenOffReceiver)
+        } catch (_: IllegalArgumentException) {
+        }
         super.onDestroy()
     }
 
     override fun onPause() {
+        val prefs = (application as StarroadApplication).preferences
+        applyExcludeFromRecents(prefs.extensionSettings().excludeFromRecents)
         if (!isChangingConfigurations) {
             val now = System.currentTimeMillis()
             pausedAt = now
-            val prefs = (application as StarroadApplication).preferences
             val settings = prefs.appLockSettings()
             if (settings.enabled && settings.persistUnlocked && !appLocked) {
                 prefs.setAppLockBackgroundAt(now)
@@ -384,6 +397,7 @@ class MainActivity : ComponentActivity() {
         val app = application as StarroadApplication
         val prefs = app.preferences
         refreshAppLock()
+        applyExcludeFromRecents(prefs.extensionSettings().excludeFromRecents)
         AppUpdates.checkOnOpen(this, BuildConfig.VERSION_NAME)
         ReminderScheduler.sync(this, prefs.reminderSettings())
         WebDavBackupScheduler.ensure(this, prefs)
@@ -442,14 +456,34 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun applyExcludeFromRecents(exclude: Boolean) {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
+        am.appTasks?.forEach { task ->
+            try {
+                task.setExcludeFromRecents(exclude)
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private fun triggerForegroundSync(app: StarroadApplication) {
         val prefs = app.preferences
         app.appScope.launch {
-            runCatching { app.cycleRepository.runDueCycles() }
-            runCatching {
+            if (orphanCleanupDone.compareAndSet(false, true)) {
+                try {
+                    ImageStorageCleaner.cleanupOrphans(this@MainActivity, app.database)
+                } catch (_: Exception) {
+                }
+            }
+            try {
+                app.cycleRepository.runDueCycles()
+            } catch (_: Exception) {
+            }
+            try {
                 val monthStart = app.database.appConfigDao().get(com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_MONTH_START)?.toIntOrNull() ?: 1
                 val weekStart = app.database.appConfigDao().get(com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_WEEK_START)?.toIntOrNull() ?: 1
                 app.budgetRepository.runDueCarryOvers(monthStart, weekStart)
+            } catch (_: Exception) {
             }
             LocalBackupService.autoBackupIfDue(this@MainActivity, app.database, prefs)
             if (prefs.quickSyncEnabled() && prefs.webDavBackupConfigured()) {
@@ -479,5 +513,6 @@ class MainActivity : ComponentActivity() {
     private companion object {
         const val STATE_APP_LOCKED = "starroad_app_locked"
         const val STATE_PAUSED_AT = "starroad_paused_at"
+        val orphanCleanupDone = AtomicBoolean(false)
     }
 }

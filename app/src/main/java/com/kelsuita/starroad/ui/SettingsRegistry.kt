@@ -749,6 +749,16 @@ internal fun buildSettingsSearchIndex(
     )
     add(
         SettingsSearchEntry(
+            key = "ext.exclude_from_recents",
+            title = tr("ext.exclude_from_recents"),
+            subtitle = extTitle,
+            keywords = listOf("最近任务", "后台", "多任务", "隐藏任务", "recents", "exclude"),
+            route = StarroadRoute.Extension,
+            flashKey = "ext.exclude_from_recents",
+        ),
+    )
+    add(
+        SettingsSearchEntry(
             key = "ext.auto_accounting",
             title = tr("more.auto_accounting"),
             subtitle = extTitle,

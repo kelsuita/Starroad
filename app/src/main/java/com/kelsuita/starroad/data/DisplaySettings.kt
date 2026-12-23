@@ -127,6 +127,7 @@ data class ReminderSettings(
 @Serializable
 data class ExtensionSettings(
     val urlSchemeEnabled: Boolean = false,
+    val excludeFromRecents: Boolean = false,
 )
 
 /** Reorders base tabs 0(home), 1(accounts), 2(chart) while keeping 3(more) fixed rightmost. */

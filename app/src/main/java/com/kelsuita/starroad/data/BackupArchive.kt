@@ -453,7 +453,6 @@ object BackupArchive {
         }
 
         var failures = payload.attachmentFailures
-        val keptCovers = HashSet<String>()
         payload.images.forEach { (rel, file) ->
             if (!isSafeRelativePath(rel)) {
                 failures++
@@ -464,17 +463,11 @@ object BackupArchive {
                 dest.parentFile?.mkdirs()
                 file.copyTo(dest, overwrite = true)
             }.isSuccess
-            if (ok) {
-                if (rel.startsWith("covers/")) keptCovers += dest.name
-            } else {
+            if (!ok) {
                 failures++
             }
         }
-        if (keptCovers.isNotEmpty()) {
-            File(context.filesDir, "covers").listFiles()?.forEach { f ->
-                if (f.isFile && f.name !in keptCovers) f.delete()
-            }
-        }
+        ImageStorageCleaner.cleanupOrphans(context, database)
         prefs.touchLocalDataChange()
         return RestoreResult(attachmentFailures = failures)
     }

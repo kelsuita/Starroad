@@ -94,6 +94,15 @@ internal fun ExtensionPage(
                         )
                     }
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("ext.exclude_from_recents"),
+                            modifier = Modifier.preferenceFlashTarget("ext.exclude_from_recents"),
+                            summary = tr("ext.exclude_from_recents_summary"),
+                            checked = settings.excludeFromRecents,
+                            onCheckedChange = { onUpdate(settings.copy(excludeFromRecents = it)) },
+                        )
+                    }
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("more.auto_accounting"),
                             modifier = Modifier.preferenceFlashTarget("ext.auto_accounting"),
