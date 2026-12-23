@@ -70,39 +70,36 @@ internal fun ExtensionPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("ext.url_scheme"),
-                                summary = tr("ext.url_scheme_summary"),
-                                checked = settings.urlSchemeEnabled,
-                                onCheckedChange = { onUpdate(settings.copy(urlSchemeEnabled = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ArrowPreference(
-                                title = tr("ext.url_scheme_docs"),
-                                onClick = onOpenUrlSchemeDocs,
-                            )
-                        }
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("ext.url_scheme"),
+                            modifier = Modifier.preferenceFlashTarget("ext.url_scheme"),
+                            summary = tr("ext.url_scheme_summary"),
+                            checked = settings.urlSchemeEnabled,
+                            onCheckedChange = { onUpdate(settings.copy(urlSchemeEnabled = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ArrowPreference(
+                            title = tr("ext.url_scheme_docs"),
+                            modifier = Modifier.preferenceFlashTarget("ext.url_scheme_docs"),
+                            onClick = onOpenUrlSchemeDocs,
+                        )
                     }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = tr("more.auto_accounting"),
-                                summary = tr("ext.auto_accounting_summary"),
-                                onClick = onOpenAutoAccounting,
-                            )
-                        }
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ArrowPreference(
+                            title = tr("more.auto_accounting"),
+                            modifier = Modifier.preferenceFlashTarget("ext.auto_accounting"),
+                            summary = tr("ext.auto_accounting_summary"),
+                            onClick = onOpenAutoAccounting,
+                        )
                     }
                 }
             }

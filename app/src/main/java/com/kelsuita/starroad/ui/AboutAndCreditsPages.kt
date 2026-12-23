@@ -22,10 +22,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.BlendMode
@@ -94,6 +98,7 @@ internal fun AboutPage(
     var headerHeight by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
     var viewportHeight by remember { mutableIntStateOf(0) }
+    var viewportTopY by remember { mutableFloatStateOf(0f) }
 
     val fadeDistance = headerHeight + with(density) { 126.dp.roundToPx() }
     fun fade(start: Float, end: Float): Float {
@@ -153,10 +158,18 @@ internal fun AboutPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .onSizeChanged { viewportHeight = it.height }
+                .onGloballyPositioned { coords ->
+                    viewportTopY = coords.positionInWindow().y
+                    viewportHeight = coords.size.height
+                }
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .navigationBarsPadding(),
         ) {
+            CompositionLocalProvider(
+                LocalSettingsScrollState provides scrollState,
+                LocalSettingsViewportTop provides viewportTopY,
+                LocalSettingsViewportHeight provides viewportHeight.toFloat(),
+            ) {
             CenteredContentBox {
                 Column(
                     modifier = Modifier
@@ -251,6 +264,7 @@ internal fun AboutPage(
                             AboutSurfaceCard(
                                 blurActive = blurActive,
                                 glassFill = glassFill,
+                                modifier = Modifier.preferenceFlashTarget("about.check_update"),
                                 onClick = onCheckUpdate,
                             ) {
                                 UpdateCheckCardRow(state = updateState, download = updateDownload)
@@ -259,6 +273,7 @@ internal fun AboutPage(
                             AboutSurfaceCard(blurActive = blurActive, glassFill = glassFill) {
                                 AppDropdownPreference(
                                     title = tr("settings.language"),
+                                    modifier = Modifier.preferenceFlashTarget("settings.language"),
                                     summary = if (Languages.choice == AppLanguage.FollowSystem) {
                                         tr("settings.follow_system_language", Languages.current.nativeName)
                                     } else {
@@ -313,6 +328,7 @@ internal fun AboutPage(
                     Spacer(Modifier.height(with(density) { travelPx.toDp() }))
                 }
             }
+            }
         }
     }
 }
@@ -321,13 +337,14 @@ internal fun AboutPage(
 private fun AboutSurfaceCard(
     blurActive: Boolean,
     glassFill: Color,
+    modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (blurActive) {
         if (onClick != null) {
             GlassCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier.fillMaxWidth(),
                 colors = GlassCardDefaults.colors(color = glassFill),
                 pressFeedbackType = PressFeedbackType.Sink,
                 showIndication = true,
@@ -336,7 +353,7 @@ private fun AboutSurfaceCard(
             )
         } else {
             GlassCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier.fillMaxWidth(),
                 colors = GlassCardDefaults.colors(color = glassFill),
                 content = content,
             )
@@ -344,7 +361,7 @@ private fun AboutSurfaceCard(
     } else {
         if (onClick != null) {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(0.dp),
                 pressFeedbackType = PressFeedbackType.Sink,

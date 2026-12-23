@@ -3,6 +3,16 @@ package com.kelsuita.starroad.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -16,10 +26,13 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 internal object PreferenceFlash {
     var targetKey by mutableStateOf<String?>(null)
@@ -40,6 +53,43 @@ internal object PreferenceFlash {
 internal val LocalSettingsScrollState = compositionLocalOf<ScrollState?> { null }
 internal val LocalSettingsViewportTop = compositionLocalOf { 0f }
 internal val LocalSettingsViewportHeight = compositionLocalOf { 0f }
+
+/**
+ * Scrollable settings container that wires [LocalSettingsScrollState] and viewport geometry
+ * so [Modifier.preferenceFlashTarget] can smoothly scroll to and highlight search hits.
+ */
+@Composable
+internal fun SettingsScrollColumn(
+    contentPadding: PaddingValues,
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(12.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val scrollState = rememberScrollState()
+    var viewportTop by remember { mutableFloatStateOf(0f) }
+    var viewportHeight by remember { mutableFloatStateOf(0f) }
+
+    CompositionLocalProvider(
+        LocalSettingsScrollState provides scrollState,
+        LocalSettingsViewportTop provides viewportTop,
+        LocalSettingsViewportHeight provides viewportHeight,
+    ) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .onGloballyPositioned { coords ->
+                    viewportTop = coords.positionInWindow().y
+                    viewportHeight = coords.size.height.toFloat()
+                }
+                .scrollEndHaptic()
+                .overScrollVertical()
+                .verticalScroll(scrollState)
+                .padding(contentPadding),
+            verticalArrangement = verticalArrangement,
+            content = content,
+        )
+    }
+}
 
 internal fun Modifier.preferenceFlashTarget(key: String): Modifier = composed {
     val scrollState = LocalSettingsScrollState.current

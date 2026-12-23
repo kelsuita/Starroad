@@ -3,6 +3,7 @@ package com.kelsuita.starroad.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -14,6 +15,12 @@ import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/**
+ * When true (on secondary roots inside wide-screen dual-pane settings),
+ * [StarroadTopAppBar] hides its leading back/navigation icon without altering page signatures.
+ */
+internal val LocalHideTopBarBack = compositionLocalOf { false }
 
 @Composable
 internal fun StarroadTopAppBar(
@@ -29,6 +36,11 @@ internal fun StarroadTopAppBar(
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val resolvedNavigationIcon: @Composable () -> Unit = if (LocalHideTopBarBack.current) {
+        {}
+    } else {
+        navigationIcon
+    }
     if (glass && backdrop != null) {
         GlassTopAppBar(
             title = title,
@@ -42,7 +54,7 @@ internal fun StarroadTopAppBar(
             ),
             scrollBehavior = scrollBehavior,
             centerObstructionStart = centerObstructionStart,
-            navigationIcon = navigationIcon,
+            navigationIcon = resolvedNavigationIcon,
             actions = actions,
         )
     } else if (expandable) {
@@ -54,7 +66,7 @@ internal fun StarroadTopAppBar(
             titleColor = MiuixTheme.colorScheme.onSurface,
             largeTitleColor = MiuixTheme.colorScheme.onSurface,
             scrollBehavior = scrollBehavior,
-            navigationIcon = navigationIcon,
+            navigationIcon = resolvedNavigationIcon,
             actions = actions,
         )
     } else {
@@ -65,7 +77,7 @@ internal fun StarroadTopAppBar(
             color = Color.Transparent,
             titleColor = MiuixTheme.colorScheme.onSurface,
             scrollBehavior = scrollBehavior,
-            navigationIcon = navigationIcon,
+            navigationIcon = resolvedNavigationIcon,
             actions = actions,
         )
     }

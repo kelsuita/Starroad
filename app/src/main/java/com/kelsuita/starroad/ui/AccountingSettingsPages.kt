@@ -107,56 +107,63 @@ internal fun AccountingSettingsPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            AppDropdownPreference(
-                                title = tr("acct_set.fab_long_press"),
-                                items = longPressItems,
-                                selectedIndex = (settings.fabLongPressAction + 1).coerceIn(0, 2),
-                                onSelectedIndexChange = { onUpdate(settings.copy(fabLongPressAction = it - 1)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("acct_set.fab_position"),
-                                items = fabPosItems,
-                                selectedIndex = settings.fabPosition.coerceIn(0, 2),
-                                onSelectedIndexChange = { onUpdate(settings.copy(fabPosition = it)) },
-                            )
-                        }
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        AppDropdownPreference(
+                            title = tr("acct_set.fab_long_press"),
+                            modifier = Modifier.preferenceFlashTarget("acct.fab_long_press"),
+                            items = longPressItems,
+                            selectedIndex = (settings.fabLongPressAction + 1).coerceIn(0, 2),
+                            onSelectedIndexChange = { onUpdate(settings.copy(fabLongPressAction = it - 1)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("acct_set.fab_position"),
+                            modifier = Modifier.preferenceFlashTarget("acct.fab_position"),
+                            items = fabPosItems,
+                            selectedIndex = settings.fabPosition.coerceIn(0, 2),
+                            onSelectedIndexChange = { onUpdate(settings.copy(fabPosition = it)) },
+                        )
                     }
 
-                    item { SmallTitle(tr("acct_set.section_accounting")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(title = tr("acct_set.preferences"), onClick = onOpenPreferences)
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ArrowPreference(title = tr("acct_set.reimbursement"), onClick = onOpenReimbursement)
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ArrowPreference(title = tr("acct_set.link"), onClick = onOpenLink)
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ArrowPreference(title = tr("acct_set.currency_manage"), onClick = onOpenCurrencies)
-                        }
+                    SmallTitle(tr("acct_set.section_accounting"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ArrowPreference(
+                            title = tr("acct_set.preferences"),
+                            modifier = Modifier.preferenceFlashTarget("acct.preferences"),
+                            onClick = onOpenPreferences,
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ArrowPreference(
+                            title = tr("acct_set.reimbursement"),
+                            modifier = Modifier.preferenceFlashTarget("acct.reimbursement"),
+                            onClick = onOpenReimbursement,
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ArrowPreference(
+                            title = tr("acct_set.link"),
+                            modifier = Modifier.preferenceFlashTarget("acct.link"),
+                            onClick = onOpenLink,
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ArrowPreference(title = tr("acct_set.currency_manage"), onClick = onOpenCurrencies)
                     }
 
-                    item { SmallTitle(tr("acct_set.section_voice")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("acct_set.voice_remark"),
-                                checked = settings.voiceAsDefaultRemark,
-                                onCheckedChange = { onUpdate(settings.copy(voiceAsDefaultRemark = it)) },
-                            )
-                        }
+                    SmallTitle(tr("acct_set.section_voice"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("acct_set.voice_remark"),
+                            modifier = Modifier.preferenceFlashTarget("acct.voice_remark"),
+                            checked = settings.voiceAsDefaultRemark,
+                            onCheckedChange = { onUpdate(settings.copy(voiceAsDefaultRemark = it)) },
+                        )
                     }
                 }
             }
@@ -231,153 +238,144 @@ internal fun CreatePreferencesPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            AppDropdownPreference(
-                                title = tr("acct_pref.initial_type"),
-                                items = typeItems,
-                                selectedIndex = settings.initialDetailType.coerceIn(0, 3),
-                                onSelectedIndexChange = { onUpdate(settings.copy(initialDetailType = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("acct_pref.common_cat_count"),
-                                items = catCountLabels,
-                                selectedIndex = catCountOptions.indexOf(settings.commonCategoryCount).coerceAtLeast(0),
-                                onSelectedIndexChange = { onUpdate(settings.copy(commonCategoryCount = catCountOptions[it])) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ArrowPreference(title = tr("acct_pref.remarks"), onClick = onOpenRemarks)
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ArrowPreference(title = tr("acct_pref.action_options"), onClick = onOpenActionOptions)
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ArrowPreference(
-                                title = tr("acct_pref.restart_reset"),
-                                summary = resetSummary.ifEmpty { null },
-                                onClick = { showResetSheet = true },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("acct_pref.copy_keep_time"),
-                                checked = settings.copyKeepTime,
-                                onCheckedChange = { onUpdate(settings.copy(copyKeepTime = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("acct_pref.tag_default_multi"),
-                                checked = settings.tagDefaultMulti,
-                                onCheckedChange = { onUpdate(settings.copy(tagDefaultMulti = it)) },
-                            )
-                        }
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        AppDropdownPreference(
+                            title = tr("acct_pref.initial_type"),
+                            modifier = Modifier.preferenceFlashTarget("acct_pref.initial_type"),
+                            items = typeItems,
+                            selectedIndex = settings.initialDetailType.coerceIn(0, 3),
+                            onSelectedIndexChange = { onUpdate(settings.copy(initialDetailType = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("acct_pref.common_cat_count"),
+                            items = catCountLabels,
+                            selectedIndex = catCountOptions.indexOf(settings.commonCategoryCount).coerceAtLeast(0),
+                            onSelectedIndexChange = { onUpdate(settings.copy(commonCategoryCount = catCountOptions[it])) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ArrowPreference(title = tr("acct_pref.remarks"), onClick = onOpenRemarks)
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ArrowPreference(title = tr("acct_pref.action_options"), onClick = onOpenActionOptions)
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ArrowPreference(
+                            title = tr("acct_pref.restart_reset"),
+                            summary = resetSummary.ifEmpty { null },
+                            onClick = { showResetSheet = true },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("acct_pref.copy_keep_time"),
+                            checked = settings.copyKeepTime,
+                            onCheckedChange = { onUpdate(settings.copy(copyKeepTime = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("acct_pref.tag_default_multi"),
+                            checked = settings.tagDefaultMulti,
+                            onCheckedChange = { onUpdate(settings.copy(tagDefaultMulti = it)) },
+                        )
                     }
 
-                    item { SmallTitle(tr("acct_pref.section_image")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            AppDropdownPreference(
-                                title = tr("acct_pref.image_quality"),
-                                items = qualityLabels,
-                                selectedIndex = settings.billImageQuality.coerceIn(0, 1),
-                                onSelectedIndexChange = { onUpdate(settings.copy(billImageQuality = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("acct_pref.auto_delete_album"),
-                                checked = settings.autoDeleteAlbumPhoto,
-                                onCheckedChange = { onUpdate(settings.copy(autoDeleteAlbumPhoto = it)) },
-                            )
-                        }
+                    SmallTitle(tr("acct_pref.section_image"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        AppDropdownPreference(
+                            title = tr("acct_pref.image_quality"),
+                            modifier = Modifier.preferenceFlashTarget("acct_pref.image_quality"),
+                            items = qualityLabels,
+                            selectedIndex = settings.billImageQuality.coerceIn(0, 1),
+                            onSelectedIndexChange = { onUpdate(settings.copy(billImageQuality = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("acct_pref.auto_delete_album"),
+                            checked = settings.autoDeleteAlbumPhoto,
+                            onCheckedChange = { onUpdate(settings.copy(autoDeleteAlbumPhoto = it)) },
+                        )
                     }
 
-                    item { SmallTitle(tr("acct_pref.section_memory")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("acct_pref.auto_remember_account"),
-                                checked = settings.autoRememberAccount,
-                                onCheckedChange = { onUpdate(settings.copy(autoRememberAccount = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("acct_pref.auto_remember_member"),
-                                checked = settings.autoRememberMember,
-                                onCheckedChange = { onUpdate(settings.copy(autoRememberMember = it)) },
-                            )
-                        }
+                    SmallTitle(tr("acct_pref.section_memory"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("acct_pref.auto_remember_account"),
+                            checked = settings.autoRememberAccount,
+                            onCheckedChange = { onUpdate(settings.copy(autoRememberAccount = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("acct_pref.auto_remember_member"),
+                            checked = settings.autoRememberMember,
+                            onCheckedChange = { onUpdate(settings.copy(autoRememberMember = it)) },
+                        )
                     }
 
-                    item { SmallTitle(tr("acct_pref.section_keyboard")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("acct_pref.keypad_haptic"),
-                                checked = settings.keypadHaptic,
-                                onCheckedChange = { onUpdate(settings.copy(keypadHaptic = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("acct_pref.keypad_show_ops"),
-                                checked = settings.keypadShowOperatorsByDefault,
-                                onCheckedChange = { onUpdate(settings.copy(keypadShowOperatorsByDefault = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("acct_pref.keypad_reverse"),
-                                checked = settings.keypadReverseDigits,
-                                onCheckedChange = { onUpdate(settings.copy(keypadReverseDigits = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("acct_pref.keypad_size"),
-                                items = keySizeLabels,
-                                selectedIndex = if (settings.keypadSizeLarge) 1 else 0,
-                                onSelectedIndexChange = { onUpdate(settings.copy(keypadSizeLarge = it == 1)) },
-                            )
-                        }
+                    SmallTitle(tr("acct_pref.section_keyboard"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("acct_pref.keypad_haptic"),
+                            checked = settings.keypadHaptic,
+                            onCheckedChange = { onUpdate(settings.copy(keypadHaptic = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("acct_pref.keypad_show_ops"),
+                            checked = settings.keypadShowOperatorsByDefault,
+                            onCheckedChange = { onUpdate(settings.copy(keypadShowOperatorsByDefault = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("acct_pref.keypad_reverse"),
+                            checked = settings.keypadReverseDigits,
+                            onCheckedChange = { onUpdate(settings.copy(keypadReverseDigits = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("acct_pref.keypad_size"),
+                            items = keySizeLabels,
+                            selectedIndex = if (settings.keypadSizeLarge) 1 else 0,
+                            onSelectedIndexChange = { onUpdate(settings.copy(keypadSizeLarge = it == 1)) },
+                        )
                     }
 
-                    item { SmallTitle(tr("acct_pref.section_location")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("acct_pref.save_location"),
-                                checked = settings.saveLocation,
-                                onCheckedChange = { enable ->
-                                    if (!enable) {
-                                        onUpdate(settings.copy(saveLocation = false))
+                    SmallTitle(tr("acct_pref.section_location"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("acct_pref.save_location"),
+                            modifier = Modifier.preferenceFlashTarget("acct_pref.save_location"),
+                            checked = settings.saveLocation,
+                            onCheckedChange = { enable ->
+                                if (!enable) {
+                                    onUpdate(settings.copy(saveLocation = false))
+                                } else {
+                                    val fineOk = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    val coarseOk = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (fineOk || coarseOk) {
+                                        onUpdate(settings.copy(saveLocation = true))
                                     } else {
-                                        val fineOk = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.ACCESS_FINE_LOCATION,
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        val coarseOk = ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION,
-                                        ) == PackageManager.PERMISSION_GRANTED
-                                        if (fineOk || coarseOk) {
-                                            onUpdate(settings.copy(saveLocation = true))
-                                        } else {
-                                            locLauncher.launch(
-                                                arrayOf(
-                                                    Manifest.permission.ACCESS_FINE_LOCATION,
-                                                    Manifest.permission.ACCESS_COARSE_LOCATION,
-                                                ),
-                                            )
-                                        }
+                                        locLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                Manifest.permission.ACCESS_COARSE_LOCATION,
+                                            ),
+                                        )
                                     }
-                                },
-                            )
-                        }
+                                }
+                            },
+                        )
                     }
                 }
             }
@@ -826,8 +824,7 @@ internal fun ReimbursementSettingsPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -835,20 +832,20 @@ internal fun ReimbursementSettingsPage(
                         bottom = 28.dp,
                     ),
                 ) {
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("acct_reimburse.show_on_account"),
-                                checked = settings.reimburseShowOnAccount,
-                                onCheckedChange = { onUpdate(settings.copy(reimburseShowOnAccount = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("acct_reimburse.include_net_assets"),
-                                checked = settings.reimburseIncludeInNetAssets,
-                                onCheckedChange = { onUpdate(settings.copy(reimburseIncludeInNetAssets = it)) },
-                            )
-                        }
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("acct_reimburse.show_on_account"),
+                            modifier = Modifier.preferenceFlashTarget("reimburse.show_on_account"),
+                            checked = settings.reimburseShowOnAccount,
+                            onCheckedChange = { onUpdate(settings.copy(reimburseShowOnAccount = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("acct_reimburse.include_net_assets"),
+                            modifier = Modifier.preferenceFlashTarget("reimburse.include_net_assets"),
+                            checked = settings.reimburseIncludeInNetAssets,
+                            onCheckedChange = { onUpdate(settings.copy(reimburseIncludeInNetAssets = it)) },
+                        )
                     }
                 }
             }

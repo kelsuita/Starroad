@@ -217,6 +217,7 @@ internal fun BackupPage(
                         ) {
                             SettingsEntryRow(
                                 title = tr("backup.import_lch_title"),
+                                modifier = Modifier.preferenceFlashTarget("backup.lch_import"),
                                 summary = tr("backup.import_lch_summary"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Orange, iconImport) },
                                 onClick = { filePicker.launch(arrayOf("*/*")) },
@@ -232,12 +233,14 @@ internal fun BackupPage(
                         ) {
                             SettingsEntryRow(
                                 title = tr("backup.local_title"),
+                                modifier = Modifier.preferenceFlashTarget("backup.local"),
                                 summary = tr("backup.local_summary"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Blue, iconBackupData) },
                                 onClick = onOpenLocalBackup,
                             )
                             SettingsEntryRow(
                                 title = tr("backup.cloud_title"),
+                                modifier = Modifier.preferenceFlashTarget("backup.webdav"),
                                 summary = tr("backup.cloud_summary"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Teal, iconCloud) },
                                 onClick = onOpenWebDavBackup,

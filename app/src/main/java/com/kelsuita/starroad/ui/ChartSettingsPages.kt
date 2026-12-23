@@ -91,17 +91,13 @@ internal fun ChartSettingsPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = 28.dp,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                SettingsScrollColumn(
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = 28.dp,
+                    ),
                 ) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -110,6 +106,7 @@ internal fun ChartSettingsPage(
                     ) {
                         ArrowPreference(
                             title = tr("chart.settings.home"),
+                            modifier = Modifier.preferenceFlashTarget("chart.home"),
                             summary = tr("chart.settings.home_summary"),
                             onClick = onOpenCustomChartHome,
                         )
@@ -126,6 +123,7 @@ internal fun ChartSettingsPage(
                     ) {
                         BasicComponent(
                             title = tr("chart.settings.month_start"),
+                            modifier = Modifier.preferenceFlashTarget("chart.month_start"),
                             endActions = {
                                 Text(
                                     tr("chart.settings.month_start_value", monthStart.coerceIn(1, 28)),
@@ -140,6 +138,7 @@ internal fun ChartSettingsPage(
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                         BasicComponent(
                             title = tr("chart.settings.week_start"),
+                            modifier = Modifier.preferenceFlashTarget("chart.week_start"),
                             endActions = {
                                 Text(
                                     weekNames[(weekStart.coerceIn(1, 7)) - 1],
@@ -262,17 +261,13 @@ internal fun CustomChartHomePage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(
-                            start = 16.dp,
-                            end = 16.dp,
-                            top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = 28.dp,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                SettingsScrollColumn(
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = 28.dp,
+                    ),
                 ) {
                     Card(
                         modifier = Modifier.fillMaxWidth(),
@@ -281,6 +276,7 @@ internal fun CustomChartHomePage(
                     ) {
                         SwitchPreference(
                             title = tr("chart.settings.show_summary"),
+                            modifier = Modifier.preferenceFlashTarget("chart.show_summary"),
                             checked = config.showSummary,
                             onCheckedChange = { onUpdate(config.copy(showSummary = it)) },
                         )

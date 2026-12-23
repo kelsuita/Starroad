@@ -118,254 +118,254 @@ internal fun ThemeSettingsPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
-                        ThemeModePicker(
-                            dark = dark,
-                            followSystem = appearance.themeMode == 0,
-                            wide = wideLayout,
-                            onSelectMode = { mode -> onUpdateAppearance(appearance.copy(themeMode = mode)) },
+                    ThemeModePicker(
+                        dark = dark,
+                        followSystem = appearance.themeMode == 0,
+                        wide = wideLayout,
+                        onSelectMode = { mode -> onUpdateAppearance(appearance.copy(themeMode = mode)) },
+                    )
+
+                    SmallTitle(tr("theme.section_appearance"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("theme.monet"),
+                            modifier = Modifier.preferenceFlashTarget("theme.monet"),
+                            summary = if (monetAvailable) tr("theme.monet_switch_summary") else tr("theme.custom_seed_only"),
+                            checked = appearance.monetEnabled,
+                            onCheckedChange = { value ->
+                                onUpdateAppearance(appearance.withMonet(value, monetAvailable))
+                            },
+                        )
+                        AnimatedVisibility(
+                            visible = appearance.monetEnabled,
+                            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                        ) {
+                            Column {
+                                val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
+                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                AppDropdownPreference(
+                                    title = tr("theme.key_color"),
+                                    items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) +
+                                        KEY_COLOR_LABELS.map { tr(it) },
+                                    selectedIndex = (effectiveKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
+                                    onSelectedIndexChange = { idx ->
+                                        val mapped = if (monetAvailable) idx else idx + 1
+                                        onUpdateAppearance(appearance.copy(keyColorIndex = mapped))
+                                    },
+                                )
+                                AnimatedVisibility(
+                                    visible = effectiveKeyColor != 0,
+                                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                                ) {
+                                    Column {
+                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                        AppDropdownPreference(
+                                            title = tr("theme.palette_style"),
+                                            items = ThemePaletteStyle.entries.map { it.name },
+                                            selectedIndex = appearance.paletteStyle.coerceIn(0, ThemePaletteStyle.entries.lastIndex),
+                                            onSelectedIndexChange = { idx ->
+                                                onUpdateAppearance(appearance.copy(paletteStyle = idx))
+                                            },
+                                        )
+                                        val currentStyle = ThemePaletteStyle.entries.getOrElse(appearance.paletteStyle) {
+                                            ThemePaletteStyle.TonalSpot
+                                        }
+                                        val isCmf = currentStyle == ThemePaletteStyle.Cmf
+                                        val isSpec2025 = currentStyle in Spec2025SupportedPaletteStyles
+                                        val (specItems, specIdx, specEnabled) = when {
+                                            isCmf -> Triple(listOf("Spec2026"), 0, false)
+                                            !isSpec2025 -> Triple(listOf(ThemeColorSpec.Spec2021.name), 0, false)
+                                            else -> Triple(
+                                                ThemeColorSpec.entries.map { it.name },
+                                                appearance.colorSpec.coerceIn(0, ThemeColorSpec.entries.lastIndex),
+                                                true,
+                                            )
+                                        }
+                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                        AppDropdownPreference(
+                                            title = tr("theme.color_spec"),
+                                            items = specItems,
+                                            selectedIndex = specIdx,
+                                            enabled = specEnabled,
+                                            onSelectedIndexChange = { idx ->
+                                                onUpdateAppearance(appearance.copy(colorSpec = idx))
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("theme.pure_black"),
+                            modifier = Modifier.preferenceFlashTarget("theme.pure_black"),
+                            summary = tr("theme.pure_black_summary"),
+                            checked = appearance.pureBlackBackground,
+                            onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackBackground = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("theme.blur"),
+                            modifier = Modifier.preferenceFlashTarget("theme.blur"),
+                            summary = if (blurCapable) tr("theme.blur_summary") else tr("theme.needs_android13"),
+                            enabled = blurCapable,
+                            checked = blurCapable && appearance.blurEnabled,
+                            onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("theme.expense_income_color"),
+                            modifier = Modifier.preferenceFlashTarget("theme.expense_income_color"),
+                            items = listOf(tr("theme.color_red_green"), tr("theme.color_green_red")),
+                            selectedIndex = if (appearance.expenseRedIncomeGreen) 0 else 1,
+                            onSelectedIndexChange = { idx ->
+                                onUpdateAppearance(appearance.copy(expenseRedIncomeGreen = idx == 0))
+                            },
                         )
                     }
 
-                    item { SmallTitle(tr("theme.section_appearance")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("theme.monet"),
-                                modifier = Modifier.preferenceFlashTarget("theme.monet"),
-                                summary = if (monetAvailable) tr("theme.monet_switch_summary") else tr("theme.custom_seed_only"),
-                                checked = appearance.monetEnabled,
-                                onCheckedChange = { value ->
-                                    onUpdateAppearance(appearance.withMonet(value, monetAvailable))
-                                },
-                            )
-                            AnimatedVisibility(
-                                visible = appearance.monetEnabled,
-                                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                            ) {
-                                Column {
-                                    val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                    AppDropdownPreference(
-                                        title = tr("theme.key_color"),
-                                        items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) +
-                                            KEY_COLOR_LABELS.map { tr(it) },
-                                        selectedIndex = (effectiveKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
-                                        onSelectedIndexChange = { idx ->
-                                            val mapped = if (monetAvailable) idx else idx + 1
-                                            onUpdateAppearance(appearance.copy(keyColorIndex = mapped))
-                                        },
-                                    )
-                                    AnimatedVisibility(
-                                        visible = effectiveKeyColor != 0,
-                                        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                                        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                                    ) {
-                                        Column {
-                                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                            AppDropdownPreference(
-                                                title = tr("theme.palette_style"),
-                                                items = ThemePaletteStyle.entries.map { it.name },
-                                                selectedIndex = appearance.paletteStyle.coerceIn(0, ThemePaletteStyle.entries.lastIndex),
-                                                onSelectedIndexChange = { idx ->
-                                                    onUpdateAppearance(appearance.copy(paletteStyle = idx))
-                                                },
-                                            )
-                                            val currentStyle = ThemePaletteStyle.entries.getOrElse(appearance.paletteStyle) {
-                                                ThemePaletteStyle.TonalSpot
-                                            }
-                                            val isCmf = currentStyle == ThemePaletteStyle.Cmf
-                                            val isSpec2025 = currentStyle in Spec2025SupportedPaletteStyles
-                                            val (specItems, specIdx, specEnabled) = when {
-                                                isCmf -> Triple(listOf("Spec2026"), 0, false)
-                                                !isSpec2025 -> Triple(listOf(ThemeColorSpec.Spec2021.name), 0, false)
-                                                else -> Triple(
-                                                    ThemeColorSpec.entries.map { it.name },
-                                                    appearance.colorSpec.coerceIn(0, ThemeColorSpec.entries.lastIndex),
-                                                    true,
-                                                )
-                                            }
-                                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                            AppDropdownPreference(
-                                                title = tr("theme.color_spec"),
-                                                items = specItems,
-                                                selectedIndex = specIdx,
-                                                enabled = specEnabled,
-                                                onSelectedIndexChange = { idx ->
-                                                    onUpdateAppearance(appearance.copy(colorSpec = idx))
-                                                },
-                                            )
-                                        }
+                    SmallTitle(tr("settings.interaction"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ArrowPreference(
+                            title = tr("settings.navigation"),
+                            modifier = Modifier.preferenceFlashTarget("settings.navigation"),
+                            summary = tr("settings.navigation_summary"),
+                            onClick = onOpenNavBar,
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("settings.predictive_back"),
+                            modifier = Modifier.preferenceFlashTarget("settings.predictive_back"),
+                            summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
+                            enabled = predictiveBackAvailable,
+                            checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
+                            onCheckedChange = { value ->
+                                onUpdateAppearance(appearance.copy(predictiveBackEnabled = value))
+                                if (Build.VERSION.SDK_INT >= 34) {
+                                    activity?.let { act ->
+                                        if (PredictiveBack.apply(act.applicationInfo, value)) act.recreate()
                                     }
                                 }
+                            },
+                        )
+                        AnimatedVisibility(
+                            visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
+                            enter = fadeIn() + expandVertically(),
+                            exit = fadeOut() + shrinkVertically(),
+                        ) {
+                            Column {
+                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                SwitchPreference(
+                                    title = tr("settings.predictive_back_fix"),
+                                    summary = tr("settings.predictive_back_fix_summary"),
+                                    checked = appearance.predictiveBackFix,
+                                    onCheckedChange = { onUpdateAppearance(appearance.copy(predictiveBackFix = it)) },
+                                )
                             }
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("theme.pure_black"),
-                                summary = tr("theme.pure_black_summary"),
-                                checked = appearance.pureBlackBackground,
-                                onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackBackground = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("theme.blur"),
-                                summary = if (blurCapable) tr("theme.blur_summary") else tr("theme.needs_android13"),
-                                enabled = blurCapable,
-                                checked = blurCapable && appearance.blurEnabled,
-                                onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("theme.expense_income_color"),
-                                items = listOf(tr("theme.color_red_green"), tr("theme.color_green_red")),
-                                selectedIndex = if (appearance.expenseRedIncomeGreen) 0 else 1,
-                                onSelectedIndexChange = { idx ->
-                                    onUpdateAppearance(appearance.copy(expenseRedIncomeGreen = idx == 0))
-                                },
-                            )
                         }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("settings.swipe_back"),
+                            modifier = Modifier.preferenceFlashTarget("settings.swipe_back"),
+                            summary = tr("settings.swipe_back_summary"),
+                            checked = appearance.swipeBackEnabled,
+                            onCheckedChange = { onUpdateAppearance(appearance.copy(swipeBackEnabled = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("settings.pager_gesture"),
+                            modifier = Modifier.preferenceFlashTarget("settings.pager_gesture"),
+                            items = listOf(tr("settings.pager_gesture_native"), tr("settings.pager_gesture_cross_axis")),
+                            selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
+                            onSelectedIndexChange = { onUpdateAppearance(appearance.copy(pagerInterceptionMode = it)) },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        PageScalePreference(
+                            scale = appearance.uiScale,
+                            onScaleChange = { onUpdateAppearance(appearance.copy(uiScale = it)) },
+                        )
                     }
 
-                    item { SmallTitle(tr("settings.interaction")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = tr("settings.navigation"),
-                                summary = tr("settings.navigation_summary"),
-                                onClick = onOpenNavBar,
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("settings.predictive_back"),
-                                summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
-                                enabled = predictiveBackAvailable,
-                                checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
-                                onCheckedChange = { value ->
-                                    onUpdateAppearance(appearance.copy(predictiveBackEnabled = value))
-                                    if (Build.VERSION.SDK_INT >= 34) {
-                                        activity?.let { act ->
-                                            if (PredictiveBack.apply(act.applicationInfo, value)) act.recreate()
-                                        }
-                                    }
-                                },
-                            )
-                            AnimatedVisibility(
-                                visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
-                                enter = fadeIn() + expandVertically(),
-                                exit = fadeOut() + shrinkVertically(),
-                            ) {
-                                Column {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                    SwitchPreference(
-                                        title = tr("settings.predictive_back_fix"),
-                                        summary = tr("settings.predictive_back_fix_summary"),
-                                        checked = appearance.predictiveBackFix,
-                                        onCheckedChange = { onUpdateAppearance(appearance.copy(predictiveBackFix = it)) },
-                                    )
-                                }
-                            }
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("settings.swipe_back"),
-                                summary = tr("settings.swipe_back_summary"),
-                                checked = appearance.swipeBackEnabled,
-                                onCheckedChange = { onUpdateAppearance(appearance.copy(swipeBackEnabled = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("settings.pager_gesture"),
-                                items = listOf(tr("settings.pager_gesture_native"), tr("settings.pager_gesture_cross_axis")),
-                                selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
-                                onSelectedIndexChange = { onUpdateAppearance(appearance.copy(pagerInterceptionMode = it)) },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            PageScalePreference(
-                                scale = appearance.uiScale,
-                                onScaleChange = { onUpdateAppearance(appearance.copy(uiScale = it)) },
-                            )
-                        }
+                    SmallTitle(tr("theme.section_home_nav"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ArrowPreference(
+                            title = tr("custom_home.title"),
+                            modifier = Modifier.preferenceFlashTarget("custom_home.entry"),
+                            onClick = onOpenCustomHome,
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("theme.nav_order"),
+                            modifier = Modifier.preferenceFlashTarget("theme.nav_order"),
+                            items = listOf(
+                                tr("theme.nav_order_0"),
+                                tr("theme.nav_order_1"),
+                                tr("theme.nav_order_2"),
+                            ),
+                            selectedIndex = displaySettings.dataDisplay.navOrderPreset.coerceIn(0, 2),
+                            onSelectedIndexChange = { idx ->
+                                onUpdateDisplay(
+                                    displaySettings.copy(
+                                        dataDisplay = displaySettings.dataDisplay.copy(navOrderPreset = idx),
+                                    ),
+                                )
+                            },
+                        )
                     }
 
-                    item { SmallTitle(tr("theme.section_home_nav")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = tr("custom_home.title"),
-                                onClick = onOpenCustomHome,
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("theme.nav_order"),
-                                items = listOf(
-                                    tr("theme.nav_order_0"),
-                                    tr("theme.nav_order_1"),
-                                    tr("theme.nav_order_2"),
-                                ),
-                                selectedIndex = displaySettings.dataDisplay.navOrderPreset.coerceIn(0, 2),
-                                onSelectedIndexChange = { idx ->
-                                    onUpdateDisplay(
-                                        displaySettings.copy(
-                                            dataDisplay = displaySettings.dataDisplay.copy(navOrderPreset = idx),
-                                        ),
-                                    )
-                                },
-                            )
-                        }
+                    SmallTitle(tr("theme.section_data_display"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ArrowPreference(
+                            title = tr("detail_style.title"),
+                            modifier = Modifier.preferenceFlashTarget("detail_style.entry"),
+                            onClick = onOpenDetailStyle,
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("theme.hide_system_details"),
+                            modifier = Modifier.preferenceFlashTarget("theme.hide_system_details"),
+                            checked = displaySettings.dataDisplay.hideSystemDetails,
+                            onCheckedChange = {
+                                onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(hideSystemDetails = it)))
+                            },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("theme.show_record_time"),
+                            modifier = Modifier.preferenceFlashTarget("theme.show_record_time"),
+                            checked = displaySettings.dataDisplay.showRecordTime,
+                            onCheckedChange = {
+                                onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(showRecordTime = it)))
+                            },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("theme.short_date"),
+                            modifier = Modifier.preferenceFlashTarget("theme.short_date"),
+                            checked = displaySettings.dataDisplay.shortDate,
+                            onCheckedChange = {
+                                onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(shortDate = it)))
+                            },
+                        )
                     }
 
-                    item { SmallTitle(tr("theme.section_data_display")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = tr("detail_style.title"),
-                                onClick = onOpenDetailStyle,
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("theme.hide_system_details"),
-                                checked = displaySettings.dataDisplay.hideSystemDetails,
-                                onCheckedChange = {
-                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(hideSystemDetails = it)))
-                                },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("theme.show_record_time"),
-                                checked = displaySettings.dataDisplay.showRecordTime,
-                                onCheckedChange = {
-                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(showRecordTime = it)))
-                                },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("theme.short_date"),
-                                checked = displaySettings.dataDisplay.shortDate,
-                                onCheckedChange = {
-                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(shortDate = it)))
-                                },
-                            )
-                        }
-                    }
-
-                    item { SmallTitle(tr("theme.section_features")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = tr("features.title"),
-                                onClick = onOpenFeatureSwitches,
-                            )
-                        }
+                    SmallTitle(tr("theme.section_features"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ArrowPreference(
+                            title = tr("features.title"),
+                            modifier = Modifier.preferenceFlashTarget("features.entry"),
+                            onClick = onOpenFeatureSwitches,
+                        )
                     }
                 }
             }
@@ -421,96 +421,92 @@ internal fun NavigationBarSettingsPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(12.dp),
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = AppCardRadius,
+                        insideMargin = PaddingValues(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(148.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
                         ) {
                             Box(
                                 modifier = Modifier
+                                    .matchParentSize()
+                                    .then(
+                                        when {
+                                            previewBackdrop != null -> Modifier.layerBackdrop(previewBackdrop)
+                                            previewLiquidBackdrop != null -> Modifier
+                                            else -> Modifier
+                                        },
+                                    ),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .height(148.dp)
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                                    .padding(bottom = if (appearance.floatingNavBar) 12.dp else 0.dp),
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .then(
-                                            when {
-                                                previewBackdrop != null -> Modifier.layerBackdrop(previewBackdrop)
-                                                previewLiquidBackdrop != null -> Modifier
-                                                else -> Modifier
-                                            },
-                                        ),
+                                StarroadNavigationBar(
+                                    items = navItems,
+                                    selectedIndex = previewIndex,
+                                    onSelect = { previewIndex = it },
+                                    floating = appearance.floatingNavBar,
+                                    style = if (blurActive) appearance.floatingNavBarStyle else 0,
+                                    selectedColor = MiuixTheme.colorScheme.primary,
+                                    background = MiuixTheme.colorScheme.surface,
+                                    backdrop = previewBackdrop,
+                                    liquidBackdrop = previewLiquidBackdrop,
+                                    isDark = dark,
+                                    liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
+                                    defaultWindowInsetsPadding = false,
+                                    modifier = Modifier.lockBarGestures { },
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.BottomCenter)
-                                        .fillMaxWidth()
-                                        .padding(bottom = if (appearance.floatingNavBar) 12.dp else 0.dp),
-                                ) {
-                                    StarroadNavigationBar(
-                                        items = navItems,
-                                        selectedIndex = previewIndex,
-                                        onSelect = { previewIndex = it },
-                                        floating = appearance.floatingNavBar,
-                                        style = if (blurActive) appearance.floatingNavBarStyle else 0,
-                                        selectedColor = MiuixTheme.colorScheme.primary,
-                                        background = MiuixTheme.colorScheme.surface,
-                                        backdrop = previewBackdrop,
-                                        liquidBackdrop = previewLiquidBackdrop,
-                                        isDark = dark,
-                                        liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
-                                        defaultWindowInsetsPadding = false,
-                                        modifier = Modifier.lockBarGestures { },
-                                    )
-                                }
                             }
                         }
                     }
 
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("settings.floating_bar_enabled"),
-                                summary = tr("settings.floating_bar_summary"),
-                                checked = appearance.floatingNavBar,
-                                onCheckedChange = { onUpdateAppearance(appearance.copy(floatingNavBar = it)) },
-                            )
-                            AnimatedVisibility(visible = appearance.floatingNavBar) {
-                                Column {
-                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                    val styleItems = if (blurActive) {
-                                        listOf(
-                                            tr("theme.nav_style_miuix"),
-                                            tr("theme.nav_style_glass"),
-                                            tr("theme.nav_style_liquid_glass"),
-                                        )
-                                    } else {
-                                        listOf(tr("theme.nav_style_miuix"))
-                                    }
-                                    AppDropdownPreference(
-                                        title = tr("settings.floating_bar_style"),
-                                        summary = if (!blurActive) tr("theme.nav_style_blur_hint") else null,
-                                        items = styleItems,
-                                        selectedIndex = if (blurActive) appearance.floatingNavBarStyle.coerceIn(0, 2) else 0,
-                                        onSelectedIndexChange = { idx ->
-                                            onUpdateAppearance(appearance.copy(floatingNavBarStyle = idx))
-                                        },
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("settings.floating_bar_enabled"),
+                            modifier = Modifier.preferenceFlashTarget("nav.floating_bar"),
+                            summary = tr("settings.floating_bar_summary"),
+                            checked = appearance.floatingNavBar,
+                            onCheckedChange = { onUpdateAppearance(appearance.copy(floatingNavBar = it)) },
+                        )
+                        AnimatedVisibility(visible = appearance.floatingNavBar) {
+                            Column {
+                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                val styleItems = if (blurActive) {
+                                    listOf(
+                                        tr("theme.nav_style_miuix"),
+                                        tr("theme.nav_style_glass"),
+                                        tr("theme.nav_style_liquid_glass"),
                                     )
+                                } else {
+                                    listOf(tr("theme.nav_style_miuix"))
                                 }
+                                AppDropdownPreference(
+                                    title = tr("settings.floating_bar_style"),
+                                    modifier = Modifier.preferenceFlashTarget("nav.floating_style"),
+                                    summary = if (!blurActive) tr("theme.nav_style_blur_hint") else null,
+                                    items = styleItems,
+                                    selectedIndex = if (blurActive) appearance.floatingNavBarStyle.coerceIn(0, 2) else 0,
+                                    onSelectedIndexChange = { idx ->
+                                        onUpdateAppearance(appearance.copy(floatingNavBarStyle = idx))
+                                    },
+                                )
                             }
                         }
                     }
@@ -591,137 +587,131 @@ internal fun CustomHomeSettingsPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item { SmallTitle(tr("custom_home.section_cover")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                    SmallTitle(tr("custom_home.section_cover"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ArrowPreference(
+                            title = tr("book.manage.cover_pick"),
+                            modifier = Modifier.preferenceFlashTarget("custom_home.cover"),
+                            onClick = { coverPicker.launch("image/*") },
+                        )
+                        if (hasCover) {
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             ArrowPreference(
-                                title = tr("book.manage.cover_pick"),
-                                onClick = { coverPicker.launch("image/*") },
-                            )
-                            if (hasCover) {
-                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                                ArrowPreference(
-                                    title = tr("book.manage.cover_clear"),
-                                    onClick = {
-                                        val book = currentBook ?: return@ArrowPreference
-                                        scope.launch {
-                                            masterRepo.setBookCoverPath(book.id, null)
-                                            onShowNotice(tr("common.saved"))
-                                        }
-                                    },
-                                )
-                            }
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("custom_home.cover_text"),
-                                items = listOf(tr("custom_home.cover_text_light"), tr("custom_home.cover_text_dark")),
-                                selectedIndex = if (home.coverTextDark) 1 else 0,
-                                onSelectedIndexChange = { idx -> updateHome { copy(coverTextDark = idx == 1) } },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("custom_home.cover_click_book"),
-                                checked = home.coverClickToBook,
-                                onCheckedChange = { updateHome { copy(coverClickToBook = it) } },
-                            )
-                        }
-                    }
-
-                    item { SmallTitle(tr("custom_home.section_metrics")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            AppDropdownPreference(
-                                title = tr("custom_home.metric_1"),
-                                items = metricLabels,
-                                selectedIndex = allMetrics.indexOfFirst { it.id == home.metric1Id }.coerceAtLeast(0),
-                                onSelectedIndexChange = { idx -> updateHome { copy(metric1Id = allMetrics[idx].id) } },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("custom_home.metric_2"),
-                                items = metricLabels,
-                                selectedIndex = allMetrics.indexOfFirst { it.id == home.metric2Id }.coerceAtLeast(0),
-                                onSelectedIndexChange = { idx -> updateHome { copy(metric2Id = allMetrics[idx].id) } },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("custom_home.metric_3"),
-                                items = metricLabels,
-                                selectedIndex = allMetrics.indexOfFirst { it.id == home.metric3Id }.coerceAtLeast(0),
-                                onSelectedIndexChange = { idx -> updateHome { copy(metric3Id = allMetrics[idx].id) } },
-                            )
-                        }
-                    }
-
-                    item { SmallTitle(tr("custom_home.section_behavior")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            AppDropdownPreference(
-                                title = tr("custom_home.recent_count"),
-                                items = countLabels,
-                                selectedIndex = countOptions.indexOf(home.recentCount).coerceAtLeast(0),
-                                onSelectedIndexChange = { idx -> updateHome { copy(recentCount = countOptions[idx]) } },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            AppDropdownPreference(
-                                title = tr("custom_home.pull_action"),
-                                items = pullOptions,
-                                selectedIndex = home.pullRefreshAction.coerceIn(0, pullOptions.lastIndex),
-                                onSelectedIndexChange = { idx -> updateHome { copy(pullRefreshAction = idx) } },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("custom_home.show_quick_entry"),
-                                checked = home.showQuickEntry,
-                                onCheckedChange = { updateHome { copy(showQuickEntry = it) } },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("custom_home.show_budget_card"),
-                                checked = home.showBudgetCard,
-                                onCheckedChange = { updateHome { copy(showBudgetCard = it) } },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("custom_home.hide_budget_more"),
-                                checked = home.hideBudgetMore,
-                                onCheckedChange = { updateHome { copy(hideBudgetMore = it) } },
-                            )
-                        }
-                    }
-
-                    item { SmallTitle(tr("custom_home.section_module_order")) }
-                    item {
-                        val order = remember(home.moduleOrder) {
-                            (home.moduleOrder + HomeModuleIds.defaultOrder).distinct()
-                        }
-                        DragReorderCard(
-                            items = order,
-                            itemKey = { it },
-                            onReorder = { next -> updateHome { copy(moduleOrder = next) } },
-                        ) { id, _ ->
-                            BasicComponent(
-                                title = homeModuleLabel(id),
-                                startAction = {
-                                    Icon(
-                                        imageVector = iconDragHandle,
-                                        contentDescription = null,
-                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        modifier = Modifier.padding(end = 6.dp).size(18.dp),
-                                    )
+                                title = tr("book.manage.cover_clear"),
+                                onClick = {
+                                    val book = currentBook ?: return@ArrowPreference
+                                    scope.launch {
+                                        masterRepo.setBookCoverPath(book.id, null)
+                                        onShowNotice(tr("common.saved"))
+                                    }
                                 },
                             )
                         }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("custom_home.cover_text"),
+                            items = listOf(tr("custom_home.cover_text_light"), tr("custom_home.cover_text_dark")),
+                            selectedIndex = if (home.coverTextDark) 1 else 0,
+                            onSelectedIndexChange = { idx -> updateHome { copy(coverTextDark = idx == 1) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("custom_home.cover_click_book"),
+                            checked = home.coverClickToBook,
+                            onCheckedChange = { updateHome { copy(coverClickToBook = it) } },
+                        )
+                    }
+
+                    SmallTitle(tr("custom_home.section_metrics"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        AppDropdownPreference(
+                            title = tr("custom_home.metric_1"),
+                            modifier = Modifier.preferenceFlashTarget("custom_home.metrics"),
+                            items = metricLabels,
+                            selectedIndex = allMetrics.indexOfFirst { it.id == home.metric1Id }.coerceAtLeast(0),
+                            onSelectedIndexChange = { idx -> updateHome { copy(metric1Id = allMetrics[idx].id) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("custom_home.metric_2"),
+                            items = metricLabels,
+                            selectedIndex = allMetrics.indexOfFirst { it.id == home.metric2Id }.coerceAtLeast(0),
+                            onSelectedIndexChange = { idx -> updateHome { copy(metric2Id = allMetrics[idx].id) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("custom_home.metric_3"),
+                            items = metricLabels,
+                            selectedIndex = allMetrics.indexOfFirst { it.id == home.metric3Id }.coerceAtLeast(0),
+                            onSelectedIndexChange = { idx -> updateHome { copy(metric3Id = allMetrics[idx].id) } },
+                        )
+                    }
+
+                    SmallTitle(tr("custom_home.section_behavior"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        AppDropdownPreference(
+                            title = tr("custom_home.recent_count"),
+                            items = countLabels,
+                            selectedIndex = countOptions.indexOf(home.recentCount).coerceAtLeast(0),
+                            onSelectedIndexChange = { idx -> updateHome { copy(recentCount = countOptions[idx]) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        AppDropdownPreference(
+                            title = tr("custom_home.pull_action"),
+                            items = pullOptions,
+                            selectedIndex = home.pullRefreshAction.coerceIn(0, pullOptions.lastIndex),
+                            onSelectedIndexChange = { idx -> updateHome { copy(pullRefreshAction = idx) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("custom_home.show_quick_entry"),
+                            modifier = Modifier.preferenceFlashTarget("custom_home.quick_entry"),
+                            checked = home.showQuickEntry,
+                            onCheckedChange = { updateHome { copy(showQuickEntry = it) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("custom_home.show_budget_card"),
+                            modifier = Modifier.preferenceFlashTarget("custom_home.budget_card"),
+                            checked = home.showBudgetCard,
+                            onCheckedChange = { updateHome { copy(showBudgetCard = it) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("custom_home.hide_budget_more"),
+                            checked = home.hideBudgetMore,
+                            onCheckedChange = { updateHome { copy(hideBudgetMore = it) } },
+                        )
+                    }
+
+                    SmallTitle(tr("custom_home.section_module_order"))
+                    val order = remember(home.moduleOrder) {
+                        (home.moduleOrder + HomeModuleIds.defaultOrder).distinct()
+                    }
+                    DragReorderCard(
+                        items = order,
+                        itemKey = { it },
+                        onReorder = { next -> updateHome { copy(moduleOrder = next) } },
+                    ) { id, _ ->
+                        BasicComponent(
+                            title = homeModuleLabel(id),
+                            startAction = {
+                                Icon(
+                                    imageVector = iconDragHandle,
+                                    contentDescription = null,
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    modifier = Modifier.padding(end = 6.dp).size(18.dp),
+                                )
+                            },
+                        )
                     }
                 }
             }
@@ -855,7 +845,12 @@ internal fun DetailListStylePage(
                             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                             SwitchPreference(title = tr("detail_style.thousand_sep"), checked = style.useThousandSeparator, onCheckedChange = { updateStyle { copy(useThousandSeparator = it) } })
                             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(title = tr("detail_style.big_category"), checked = style.showBigCategory, onCheckedChange = { updateStyle { copy(showBigCategory = it) } })
+                            SwitchPreference(
+                                title = tr("detail_style.big_category"),
+                                modifier = Modifier.preferenceFlashTarget("detail_style.big_category"),
+                                checked = style.showBigCategory,
+                                onCheckedChange = { updateStyle { copy(showBigCategory = it) } },
+                            )
                             if (features.member) {
                                 HorizontalDivider(Modifier.padding(horizontal = 16.dp))
                                 SwitchPreference(title = tr("detail_style.member"), checked = style.showMember, onCheckedChange = { updateStyle { copy(showMember = it) } })
@@ -914,8 +909,7 @@ internal fun FeatureSwitchesPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -923,22 +917,52 @@ internal fun FeatureSwitchesPage(
                         bottom = 28.dp,
                     ),
                 ) {
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(title = tr("features.tag"), checked = features.tag, onCheckedChange = { update { copy(tag = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(title = tr("features.member"), checked = features.member, onCheckedChange = { update { copy(member = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(title = tr("features.shop"), checked = features.shop, onCheckedChange = { update { copy(shop = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(title = tr("features.multi_book"), checked = features.multiBook, onCheckedChange = { update { copy(multiBook = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(title = tr("features.multi_currency"), checked = features.multiCurrency, onCheckedChange = { update { copy(multiCurrency = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(title = tr("features.expense_discount"), checked = features.expenseDiscount, onCheckedChange = { update { copy(expenseDiscount = it) } })
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(title = tr("features.income_big_category"), checked = features.incomeBigCategory, onCheckedChange = { update { copy(incomeBigCategory = it) } })
-                        }
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("features.tag"),
+                            modifier = Modifier.preferenceFlashTarget("features.tag"),
+                            checked = features.tag,
+                            onCheckedChange = { update { copy(tag = it) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("features.member"),
+                            modifier = Modifier.preferenceFlashTarget("features.member"),
+                            checked = features.member,
+                            onCheckedChange = { update { copy(member = it) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("features.shop"),
+                            modifier = Modifier.preferenceFlashTarget("features.shop"),
+                            checked = features.shop,
+                            onCheckedChange = { update { copy(shop = it) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("features.multi_book"),
+                            checked = features.multiBook,
+                            onCheckedChange = { update { copy(multiBook = it) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("features.multi_currency"),
+                            modifier = Modifier.preferenceFlashTarget("features.multi_currency"),
+                            checked = features.multiCurrency,
+                            onCheckedChange = { update { copy(multiCurrency = it) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("features.expense_discount"),
+                            checked = features.expenseDiscount,
+                            onCheckedChange = { update { copy(expenseDiscount = it) } },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("features.income_big_category"),
+                            checked = features.incomeBigCategory,
+                            onCheckedChange = { update { copy(incomeBigCategory = it) } },
+                        )
                     }
                 }
             }
@@ -983,8 +1007,7 @@ internal fun DeveloperOptionsPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
@@ -993,25 +1016,21 @@ internal fun DeveloperOptionsPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    item {
-                        LiquidBarBlurPreference(
-                            enabled = liquidEnabled,
-                            radius = appearance.liquidBarBlurRadius,
-                            onRadiusChange = { r -> onUpdateAppearance(appearance.copy(liquidBarBlurRadius = r)) },
-                            onRadiusChangeFinished = { },
-                        )
-                    }
-                    item {
-                        Button(
-                            onClick = {
-                                onDisableDeveloperMode()
-                                onBack()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.errorContainer),
-                        ) {
-                            Text(tr("developer.disable"), color = MiuixTheme.colorScheme.error)
-                        }
+                    LiquidBarBlurPreference(
+                        enabled = liquidEnabled,
+                        radius = appearance.liquidBarBlurRadius,
+                        onRadiusChange = { r -> onUpdateAppearance(appearance.copy(liquidBarBlurRadius = r)) },
+                        onRadiusChangeFinished = { },
+                    )
+                    Button(
+                        onClick = {
+                            onDisableDeveloperMode()
+                            onBack()
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.errorContainer),
+                    ) {
+                        Text(tr("developer.disable"), color = MiuixTheme.colorScheme.error)
                     }
                 }
             }

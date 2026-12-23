@@ -126,88 +126,87 @@ internal fun NotificationSettingsPage(
                 .navigationBarsPadding(),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                SettingsScrollColumn(
                     contentPadding = PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item { SmallTitle(tr("notify.section_system")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = tr("notify.system_entry"),
-                                summary = tr(if (allowed) "notify.permission_granted" else "notify.permission_denied"),
-                                onClick = {
-                                    if (!allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        openSystemNotificationSettings()
-                                    }
-                                },
-                            )
-                        }
+                    SmallTitle(tr("notify.section_system"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ArrowPreference(
+                            title = tr("notify.system_entry"),
+                            modifier = Modifier.preferenceFlashTarget("notify.system"),
+                            summary = tr(if (allowed) "notify.permission_granted" else "notify.permission_denied"),
+                            onClick = {
+                                if (!allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    openSystemNotificationSettings()
+                                }
+                            },
+                        )
                     }
 
-                    item { SmallTitle(tr("notify.section_reminders")) }
-                    item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ReminderRow(
-                                title = tr("notify.daily_title"),
-                                summary = tr("notify.time_summary", formatHour(settings.dailyHour)),
-                                checked = settings.dailyEnabled,
-                                onCheckedChange = { enable ->
-                                    val next = settings.copy(dailyEnabled = enable)
-                                    if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
-                                },
-                                onPickTime = {
-                                    draftHour = settings.dailyHour
-                                    editingHourTarget = "daily"
-                                },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ReminderRow(
-                                title = tr("notify.credit_setting_title"),
-                                summary = tr("notify.time_summary", formatHour(settings.creditRepayHour)),
-                                checked = settings.creditRepayEnabled,
-                                onCheckedChange = { enable ->
-                                    val next = settings.copy(creditRepayEnabled = enable)
-                                    if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
-                                },
-                                onPickTime = {
-                                    draftHour = settings.creditRepayHour
-                                    editingHourTarget = "credit"
-                                },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            ReminderRow(
-                                title = tr("notify.borrow_setting_title"),
-                                summary = tr("notify.time_summary", formatHour(settings.borrowDueHour)),
-                                checked = settings.borrowDueEnabled,
-                                onCheckedChange = { enable ->
-                                    val next = settings.copy(borrowDueEnabled = enable)
-                                    if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
-                                },
-                                onPickTime = {
-                                    draftHour = settings.borrowDueHour
-                                    editingHourTarget = "borrow"
-                                },
-                            )
-                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-                            SwitchPreference(
-                                title = tr("notify.update_setting_title"),
-                                summary = tr("notify.update_setting_summary"),
-                                checked = settings.updateNotifications,
-                                onCheckedChange = { enable ->
-                                    val next = settings.copy(updateNotifications = enable)
-                                    if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
-                                },
-                            )
-                        }
+                    SmallTitle(tr("notify.section_reminders"))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        ReminderRow(
+                            title = tr("notify.daily_title"),
+                            modifier = Modifier.preferenceFlashTarget("notify.daily"),
+                            summary = tr("notify.time_summary", formatHour(settings.dailyHour)),
+                            checked = settings.dailyEnabled,
+                            onCheckedChange = { enable ->
+                                val next = settings.copy(dailyEnabled = enable)
+                                if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
+                            },
+                            onPickTime = {
+                                draftHour = settings.dailyHour
+                                editingHourTarget = "daily"
+                            },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ReminderRow(
+                            title = tr("notify.credit_setting_title"),
+                            modifier = Modifier.preferenceFlashTarget("notify.credit"),
+                            summary = tr("notify.time_summary", formatHour(settings.creditRepayHour)),
+                            checked = settings.creditRepayEnabled,
+                            onCheckedChange = { enable ->
+                                val next = settings.copy(creditRepayEnabled = enable)
+                                if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
+                            },
+                            onPickTime = {
+                                draftHour = settings.creditRepayHour
+                                editingHourTarget = "credit"
+                            },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        ReminderRow(
+                            title = tr("notify.borrow_setting_title"),
+                            modifier = Modifier.preferenceFlashTarget("notify.borrow"),
+                            summary = tr("notify.time_summary", formatHour(settings.borrowDueHour)),
+                            checked = settings.borrowDueEnabled,
+                            onCheckedChange = { enable ->
+                                val next = settings.copy(borrowDueEnabled = enable)
+                                if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
+                            },
+                            onPickTime = {
+                                draftHour = settings.borrowDueHour
+                                editingHourTarget = "borrow"
+                            },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("notify.update_setting_title"),
+                            modifier = Modifier.preferenceFlashTarget("notify.update"),
+                            summary = tr("notify.update_setting_summary"),
+                            checked = settings.updateNotifications,
+                            onCheckedChange = { enable ->
+                                val next = settings.copy(updateNotifications = enable)
+                                if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
+                            },
+                        )
                     }
                 }
             }
@@ -263,9 +262,11 @@ private fun ReminderRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     onPickTime: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     BasicComponent(
         title = title,
+        modifier = modifier,
         summary = summary,
         onClick = onPickTime,
         endActions = {
