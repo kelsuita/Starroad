@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -32,6 +33,9 @@ interface AppConfigDao {
 
 @Dao
 interface BookDao {
+    @Query("SELECT * FROM book ORDER BY sort_order ASC, id ASC")
+    fun observeAll(): Flow<List<BookEntity>>
+
     @Query("SELECT * FROM book WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     fun observeActive(): Flow<List<BookEntity>>
 
@@ -59,6 +63,9 @@ interface CurrencyDao {
     @Query("SELECT * FROM currency WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     suspend fun getActive(): List<CurrencyEntity>
 
+    @Query("SELECT * FROM currency WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): CurrencyEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<CurrencyEntity>)
 
@@ -76,6 +83,12 @@ interface AccountDao {
 
     @Query("SELECT * FROM account WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     suspend fun getActiveAccounts(): List<AccountEntity>
+
+    @Query("SELECT * FROM account WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): AccountEntity?
+
+    @Query("UPDATE account SET recent_use_at_ms = :timeMs WHERE id = :accountId")
+    suspend fun updateRecentUse(accountId: Long, timeMs: Long)
 
     @Query("SELECT * FROM account_group WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     fun observeActiveGroups(): Flow<List<AccountGroupEntity>>
@@ -104,8 +117,26 @@ interface CategoryDao {
     @Query("SELECT * FROM category_big WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     fun observeBig(bookId: Long): Flow<List<CategoryBigEntity>>
 
+    @Query("SELECT * FROM category_big WHERE book_id = :bookId AND detail_type = :detailType AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
+    fun observeBigByType(bookId: Long, detailType: Int): Flow<List<CategoryBigEntity>>
+
     @Query("SELECT * FROM category_small WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     fun observeSmall(bookId: Long): Flow<List<CategorySmallEntity>>
+
+    @Query("SELECT * FROM category_small WHERE book_id = :bookId AND detail_type = :detailType AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
+    fun observeSmallByType(bookId: Long, detailType: Int): Flow<List<CategorySmallEntity>>
+
+    @Query("SELECT * FROM category_small WHERE book_id = :bookId AND name = :name AND is_system = 1 AND is_deleted = 0 LIMIT 1")
+    suspend fun getSystemSmallByName(bookId: Long, name: String): CategorySmallEntity?
+
+    @Query("SELECT * FROM category_big WHERE id = :id LIMIT 1")
+    suspend fun getBigById(id: Long): CategoryBigEntity?
+
+    @Query("SELECT * FROM category_small WHERE id = :id LIMIT 1")
+    suspend fun getSmallById(id: Long): CategorySmallEntity?
+
+    @Query("UPDATE category_small SET use_count = use_count + 1 WHERE id = :smallId")
+    suspend fun incrementUseCount(smallId: Long)
 
     @Query("SELECT COUNT(*) FROM category_big WHERE book_id = :bookId")
     suspend fun countBigForBook(bookId: Long): Int
@@ -125,6 +156,15 @@ interface CategoryDao {
 
 @Dao
 interface TagDao {
+    @Query("SELECT * FROM tag_group WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
+    fun observeActiveGroups(bookId: Long): Flow<List<TagGroupEntity>>
+
+    @Query("SELECT * FROM tag WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
+    fun observeActive(bookId: Long): Flow<List<TagEntity>>
+
+    @Query("SELECT * FROM tag WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): TagEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGroups(items: List<TagGroupEntity>)
 
@@ -140,6 +180,15 @@ interface TagDao {
 
 @Dao
 interface ShopDao {
+    @Query("SELECT * FROM shop_group WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
+    fun observeActiveGroups(bookId: Long): Flow<List<ShopGroupEntity>>
+
+    @Query("SELECT * FROM shop WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
+    fun observeActive(bookId: Long): Flow<List<ShopEntity>>
+
+    @Query("SELECT * FROM shop WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): ShopEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGroups(items: List<ShopGroupEntity>)
 
@@ -155,6 +204,9 @@ interface ShopDao {
 
 @Dao
 interface MemberDao {
+    @Query("SELECT * FROM member WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
+    fun observeActive(bookId: Long): Flow<List<MemberEntity>>
+
     @Query("SELECT COUNT(*) FROM member WHERE book_id = :bookId")
     suspend fun countForBook(bookId: Long): Int
 
@@ -179,14 +231,41 @@ interface DetailDao {
     @Query("SELECT * FROM detail WHERE book_id = :bookId AND is_deleted = 0 AND is_pre = 0 ORDER BY time_ms DESC, id DESC LIMIT :limit")
     fun observeRecentByBook(bookId: Long, limit: Int): Flow<List<DetailEntity>>
 
+    @Query("SELECT * FROM detail WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): DetailEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDetail(item: DetailEntity): Long
+
+    @Update
+    suspend fun updateDetail(item: DetailEntity)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDetails(items: List<DetailEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLink(link: DetailLinkEntity): Long
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLinks(items: List<DetailLinkEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLocations(items: List<LocationEntity>)
+
+    @Query("SELECT * FROM detail WHERE detail_type = 4 AND source = 5 AND cycle_id = :parentId AND is_deleted = 0 ORDER BY time_ms ASC, id ASC")
+    suspend fun getActiveRefundChildren(parentId: Long): List<DetailEntity>
+
+    @Query("DELETE FROM detail WHERE detail_type = 4 AND source = 5 AND cycle_id = :parentId AND is_deleted = 0")
+    suspend fun deleteActiveRefundChildren(parentId: Long)
+
+    @Query("UPDATE detail SET is_deleted = 1, last_update_time_ms = :nowMs WHERE id IN (:ids)")
+    suspend fun softDeleteByIds(ids: List<Long>, nowMs: Long)
+
+    @Query("UPDATE detail SET is_deleted = 1, last_update_time_ms = :nowMs WHERE detail_type = 4 AND source = 5 AND cycle_id IN (:parentIds) AND is_deleted = 0")
+    suspend fun softDeleteRefundChildrenForParents(parentIds: List<Long>, nowMs: Long)
+
+    @Query("UPDATE detail SET book_id = :targetBookId, last_update_time_ms = :nowMs WHERE id IN (:ids)")
+    suspend fun moveBookForIds(ids: List<Long>, targetBookId: Long, nowMs: Long)
 
     @Query("DELETE FROM detail")
     suspend fun clearDetails()
