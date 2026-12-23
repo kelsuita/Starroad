@@ -451,4 +451,32 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         database.currencyDao().softDeleteCurrency(id)
         true
     }
+
+    // ---------------------------------------------------------------- Recycle Bin
+    suspend fun restoreDetail(id: Long, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
+        database.detailDao().restoreById(id, nowMs)
+    }
+
+    suspend fun hardDeleteDetail(id: Long) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            database.detailDao().deleteActiveRefundChildren(id)
+            database.detailDao().hardDeleteById(id)
+        }
+    }
+
+    suspend fun restoreAccount(id: Long) = withContext(Dispatchers.IO) {
+        database.accountDao().restoreAccount(id)
+    }
+
+    suspend fun hardDeleteAccount(id: Long) = withContext(Dispatchers.IO) {
+        database.accountDao().hardDeleteAccount(id)
+    }
+
+    suspend fun restoreBook(id: Long) = withContext(Dispatchers.IO) {
+        database.bookDao().restoreBook(id)
+    }
+
+    suspend fun hardDeleteBook(id: Long) = withContext(Dispatchers.IO) {
+        database.bookDao().hardDeleteBook(id)
+    }
 }

@@ -42,6 +42,15 @@ interface BookDao {
     @Query("SELECT * FROM book WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     suspend fun getActive(): List<BookEntity>
 
+    @Query("SELECT * FROM book WHERE is_deleted = 1 ORDER BY sort_order ASC, id ASC")
+    fun observeDeleted(): Flow<List<BookEntity>>
+
+    @Query("UPDATE book SET is_deleted = 0 WHERE id = :id")
+    suspend fun restoreBook(id: Long)
+
+    @Query("DELETE FROM book WHERE id = :id")
+    suspend fun hardDeleteBook(id: Long)
+
     @Query("SELECT * FROM book WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): BookEntity?
 
@@ -113,6 +122,15 @@ interface AccountDao {
 
     @Query("SELECT * FROM account WHERE is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     suspend fun getActiveAccounts(): List<AccountEntity>
+
+    @Query("SELECT * FROM account WHERE is_deleted = 1 ORDER BY sort_order ASC, id ASC")
+    fun observeDeletedAccounts(): Flow<List<AccountEntity>>
+
+    @Query("UPDATE account SET is_deleted = 0 WHERE id = :id")
+    suspend fun restoreAccount(id: Long)
+
+    @Query("DELETE FROM account WHERE id = :id")
+    suspend fun hardDeleteAccount(id: Long)
 
     @Query("SELECT * FROM account WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): AccountEntity?
@@ -434,6 +452,21 @@ interface DetailDao {
 
     @Query("UPDATE detail SET book_id = :targetBookId, last_update_time_ms = :nowMs WHERE id IN (:ids)")
     suspend fun moveBookForIds(ids: List<Long>, targetBookId: Long, nowMs: Long)
+
+    @Query("SELECT * FROM detail WHERE is_deleted = 1 ORDER BY last_update_time_ms DESC, id DESC")
+    fun observeDeleted(): Flow<List<DetailEntity>>
+
+    @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE id = :id")
+    suspend fun restoreById(id: Long, nowMs: Long)
+
+    @Query("DELETE FROM detail WHERE id = :id")
+    suspend fun hardDeleteById(id: Long)
+
+    @Query("SELECT COUNT(*) FROM detail WHERE is_deleted = 0 AND is_pre = 0 AND detail_type != 4 AND time_ms >= :startMs AND time_ms < :endMs")
+    suspend fun countActiveInRange(startMs: Long, endMs: Long): Int
+
+    @Query("SELECT * FROM detail WHERE is_deleted = 0 AND detail_type = 3 AND borrow_date_ms >= :startMs AND borrow_date_ms < :endMs ORDER BY borrow_date_ms ASC, id ASC")
+    suspend fun getActiveBorrowDueInRange(startMs: Long, endMs: Long): List<DetailEntity>
 
     @Query("DELETE FROM detail")
     suspend fun clearDetails()
