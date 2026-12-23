@@ -33,7 +33,6 @@ import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.SettingsSearchEngine
 import com.kelsuita.starroad.domain.SettingsSearchEntry
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle

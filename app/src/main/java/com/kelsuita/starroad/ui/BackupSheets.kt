@@ -33,7 +33,6 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
@@ -89,7 +88,7 @@ internal fun BackupOptionsSheet(
                     )
                 }
             } else {
-                top.yukonga.miuix.kmp.basic.Card(
+                Card(
                     modifier = Modifier.fillMaxWidth(),
                     cornerRadius = AppCardRadius,
                     insideMargin = PaddingValues(0.dp),

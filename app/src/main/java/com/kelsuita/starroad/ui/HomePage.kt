@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -80,7 +79,6 @@ import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
@@ -557,7 +555,7 @@ internal fun HomePage(
                                     }
                                     BasicComponent(
                                         title = typeTitle,
-                                        summary = subParts.joinToString(" · "),
+                                        summary = subParts.joinToString(" 路 "),
                                         startAction = {
                                             ColoredSymbolBadge(
                                                 icon = if (item.detailType == 2) iconRefresh else iconAccounting,

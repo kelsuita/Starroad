@@ -9,7 +9,6 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,11 +28,10 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Pure Compose long-press drag-to-reorder card container (no up/down move buttons per §5.5/§5.6).
+ * Pure Compose long-press drag-to-reorder card container (no up/down move buttons per 搂5.5/搂5.6).
  * Non-dragged rows spring into their new slots and the dragged row lifts with a shaped Miuix card
  * surface/shadow instead of a rectangular graphicsLayer shadow.
  */
@@ -52,7 +50,7 @@ internal fun <T : Any> DragReorderCard(
     var draggingIndex by remember { mutableIntStateOf(-1) }
     val heights = remember { mutableStateMapOf<Any, Int>() }
     val prevIndices = remember { mutableMapOf<Any, Int>() }
-    val dragShape = remember { RoundedCornerShape(12.dp) }
+    val dragShape = continuousCardShape(12.dp)
 
     Card(
         modifier = modifier.fillMaxWidth(),

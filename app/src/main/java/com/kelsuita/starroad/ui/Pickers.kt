@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -71,14 +70,12 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
@@ -325,7 +322,7 @@ internal fun CategoryPickerSheet(
                     LazyColumn(
                         modifier = Modifier
                             .width(108.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(continuousCardShape(14.dp))
                             .background(MiuixTheme.colorScheme.surfaceContainerHigh),
                     ) {
                         items(bigCategories, key = { it.id }) { big ->
@@ -582,7 +579,7 @@ private data class PickerAccountGroup(
 )
 
 /**
- * Full §5.3 Account Picker:
+ * Full 搂5.3 Account Picker:
  * - Search box (auto-switches back to STYLE_SINGLE) + eye toggle + single/group layout switcher.
  * - STYLE_SINGLE: expandable Miuix groups (`Card(insideMargin = 0)` + `BasicComponent` + no group total).
  * - STYLE_GROUP: 108dp left group rail + flat right account list (no fold arrows).
@@ -792,7 +789,7 @@ internal fun AccountPickerSheet(
                     Text(tr("picker.account.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             } else if (effectiveStyle == 0) {
-                // STYLE_SINGLE: Expandable Miuix groups (no group total inside picker per §5.3)
+                // STYLE_SINGLE: Expandable Miuix groups (no group total inside picker per 搂5.3)
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -855,7 +852,7 @@ internal fun AccountPickerSheet(
                     LazyColumn(
                         modifier = Modifier
                             .width(108.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(continuousCardShape(14.dp))
                             .background(MiuixTheme.colorScheme.surfaceContainerHigh),
                     ) {
                         items(grouped, key = { it.key }) { g ->
@@ -1039,7 +1036,7 @@ private fun PickerAccountRow(
     onClick: () -> Unit,
 ) {
     val sub = listOfNotNull(account.remark?.takeIf { it.isNotBlank() }, account.cardNum?.takeIf { it.isNotBlank() })
-        .joinToString(" · ")
+        .joinToString(" 路 ")
     BasicComponent(
         title = account.name,
         summary = sub.ifEmpty { null },

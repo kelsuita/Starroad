@@ -60,7 +60,6 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassCard
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -213,7 +212,7 @@ internal fun CategoryManagePage(
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(continuousCardShape(14.dp))
                                     .background(MiuixTheme.colorScheme.surfaceContainerHigh),
                             ) {
                                 items(filteredBigs, key = { it.id }) { big ->
