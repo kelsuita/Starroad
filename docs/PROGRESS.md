@@ -61,7 +61,13 @@
 - [x] 新增 `ChartSettingsPage`（`每月起始日` 1–28、`每周起始日` 周一–周日）与 `CustomChartHomePage`（3 项开关 + 长按拖动排序），解锁设置页卡 2「报表与统计」入口
 - [x] `zh-CN.json` 增至 1062 条，`Stage2BRulesTest` 及全部 47/47 单测通过
 
-- [ ] 预算、模板与快捷入口
+### 节点 2C（已完成）
+- [x] Room v2 → v3 迁移：新增 `template` 表与 `MIGRATION_2_3`、`TemplateDao`，扩展 `BudgetDao`，导出并核对 `3.json`；备份升级至 v3（兼容恢复 v1/v2 备份），`.lch` 导入清空旧模板
+- [x] 新增纯领域 `BudgetEngine`（月/年/周/自定义、计入 `isNotInclude` 排除报销与预报账、多维筛选含 `tag=0` 无标签哨兵、结余自动结转与过期转移清理）并接线 `HomeSummaryCalculator` 三项预算指标；新增 `BudgetRepository` 与 `TemplateRepository`（含一键自动入账 `source = 6`）
+- [x] 新增 `BudgetListPage` / `BudgetEditPage`（含预算转移与明细下钻）与 `TemplateListPage` / `TemplateEditPage` / `TemplatePickerSheet`（长按拖动排序、记一笔一键套用/存为模板）
+- [x] 首页接线预算进度卡、可自定义快捷入口胶囊栏、FAB 长按动作（首次弹选择并记住：模板 / 语音记账）；更多页卡 1 补充预算管理与记账模板；`MainActivity.onResume` 补齐预算结转结算
+- [x] `zh-CN.json` 增至 1138 条，`Stage2CRulesTest` 及全部 50/50 单测离线通过
+
 - [ ] 设置搜索（`GlassSearchOverlay`）与宽屏双栏设置（`TabletSettingsScreen`）
 
 ## 阶段 3（收尾与后置项）
