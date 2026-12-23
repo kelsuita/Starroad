@@ -326,7 +326,7 @@ internal fun BookManagePage(
     )
 }
 
-private suspend fun copyCoverToPrivateStorage(context: Context, uri: Uri, bookId: Long): String? =
+internal suspend fun copyCoverToPrivateStorage(context: Context, uri: Uri, bookId: Long): String? =
     withContext(Dispatchers.IO) {
         runCatching {
             val dir = File(context.filesDir, "covers").apply { mkdirs() }
