@@ -12,18 +12,27 @@ import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.CreditSelection
+import top.yukonga.miuix.kmp.icon.symbol.Currency
+import top.yukonga.miuix.kmp.icon.symbol.Date
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
+import top.yukonga.miuix.kmp.icon.symbol.Filter
+import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Hide
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.Import
 import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.MoreSettings
+import top.yukonga.miuix.kmp.icon.symbol.MoveFile
+import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.icon.symbol.Notifications
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.PrivacySecurity
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.SelectAll
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.icon.symbol.SharedMembers
 import top.yukonga.miuix.kmp.icon.symbol.Show
@@ -65,3 +74,12 @@ internal val iconAbout: ImageVector by lazy { MiuixIcons.Symbol.Info.toImageVect
 internal val iconStore: ImageVector by lazy { MiuixIcons.Symbol.Store.toImageVector() }
 internal val iconTags: ImageVector by lazy { MiuixIcons.Symbol.Tags.toImageVector() }
 internal val iconMembers: ImageVector by lazy { MiuixIcons.Symbol.SharedMembers.toImageVector() }
+internal val iconDate: ImageVector by lazy { MiuixIcons.Symbol.Date.toImageVector() }
+internal val iconFilter: ImageVector by lazy { MiuixIcons.Symbol.Filter.toImageVector() }
+internal val iconListView: ImageVector by lazy { MiuixIcons.Symbol.ListView.toImageVector() }
+internal val iconGridView: ImageVector by lazy { MiuixIcons.Symbol.GridView.toImageVector() }
+internal val iconSelectAll: ImageVector by lazy { MiuixIcons.Symbol.SelectAll.toImageVector() }
+internal val iconMoveBook: ImageVector by lazy { MiuixIcons.Symbol.MoveFile.toImageVector() }
+internal val iconCurrency: ImageVector by lazy { MiuixIcons.Symbol.Currency.toImageVector() }
+internal val iconNotes: ImageVector by lazy { MiuixIcons.Symbol.Notes.toImageVector() }
+internal val iconOk: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() }

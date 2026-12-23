@@ -1,0 +1,993 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
+import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CategoryBigEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.MemberEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountAllocation
+import com.kelsuita.starroad.domain.Money
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.YearMonth
+import java.time.ZoneId
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.NumberPicker
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTabRow
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun BookPickerSheet(
+    show: Boolean,
+    books: List<BookEntity>,
+    currentBookId: Long,
+    title: String = tr("picker.book.title"),
+    onSelect: (BookEntity) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppBottomSheet(
+        show = show,
+        title = title,
+        onDismissRequest = onDismiss,
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+            contentPadding = PaddingValues(
+                start = 12.dp,
+                end = 12.dp,
+                top = innerPadding.calculateTopPadding() + 8.dp,
+                bottom = innerPadding.calculateBottomPadding() + 20.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = AppCardRadius,
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    books.forEachIndexed { idx, book ->
+                        val selected = book.id == currentBookId
+                        BasicComponent(
+                            title = book.name,
+                            startAction = {
+                                ColoredSymbolBadge(
+                                    icon = iconBook,
+                                    color = if (selected) MiuixTheme.colorScheme.primary else SettingsAccents.Gray,
+                                    sizeDp = 32,
+                                    iconSizeDp = 18,
+                                    cornerDp = 9,
+                                )
+                            },
+                            endActions = {
+                                if (selected) {
+                                    Icon(
+                                        imageVector = iconOk,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp),
+                                    )
+                                }
+                            },
+                            onClick = {
+                                onSelect(book)
+                                onDismiss()
+                            },
+                        )
+                        if (idx < books.lastIndex) {
+                            HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun CategoryPickerSheet(
+    show: Boolean,
+    bigCategories: List<CategoryBigEntity>,
+    smallCategories: List<CategorySmallEntity>,
+    selectedSmallId: Long,
+    onSelect: (CategoryBigEntity, CategorySmallEntity) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val searchState = rememberTextFieldState()
+    var activeBigId by remember(bigCategories) {
+        mutableStateOf(
+            smallCategories.firstOrNull { it.id == selectedSmallId }?.bigTypeId
+                ?: bigCategories.firstOrNull()?.id
+                ?: 0L,
+        )
+    }
+
+    LaunchedEffect(show) {
+        if (show) {
+            searchState.setTextAndPlaceCursorAtEnd("")
+            activeBigId = smallCategories.firstOrNull { it.id == selectedSmallId }?.bigTypeId
+                ?: bigCategories.firstOrNull()?.id
+                ?: 0L
+        }
+    }
+
+    AppBottomSheet(
+        show = show,
+        title = tr("picker.category.title"),
+        onDismissRequest = onDismiss,
+    ) { innerPadding ->
+        val query = searchState.text.toString().trim().lowercase()
+        val bigMap = remember(bigCategories) { bigCategories.associateBy { it.id } }
+        val filteredSmalls = remember(query, activeBigId, smallCategories) {
+            if (query.isNotEmpty()) {
+                smallCategories.filter { it.name.lowercase().contains(query) }
+            } else {
+                smallCategories.filter { it.bigTypeId == activeBigId }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp)
+                .padding(
+                    top = innerPadding.calculateTopPadding() + 4.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                    start = 12.dp,
+                    end = 12.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            GlassTextField(
+                state = searchState,
+                label = tr("picker.category.search"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (query.isNotEmpty()) {
+                LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                    items(filteredSmalls, key = { it.id }) { small ->
+                        val big = bigMap[small.bigTypeId] ?: return@items
+                        BasicComponent(
+                            title = small.name,
+                            summary = big.name,
+                            startAction = {
+                                ColoredSymbolBadge(
+                                    icon = iconAccounting,
+                                    color = categoryBadgeColor(small.tint),
+                                    sizeDp = 32,
+                                    iconSizeDp = 17,
+                                    cornerDp = 9,
+                                )
+                            },
+                            endActions = {
+                                if (small.id == selectedSmallId) {
+                                    Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                }
+                            },
+                            onClick = {
+                                onSelect(big, small)
+                                onDismiss()
+                            },
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    // Left 108dp big category rail
+                    LazyColumn(
+                        modifier = Modifier
+                            .width(108.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        items(bigCategories, key = { it.id }) { big ->
+                            val active = big.id == activeBigId
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (active) MiuixTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .clickable { activeBigId = big.id }
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                            ) {
+                                Text(
+                                    text = big.name,
+                                    style = MiuixTheme.textStyles.body2.copy(
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    ),
+                                    color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    // Right small category list
+                    LazyColumn(modifier = Modifier.weight(1f)) {
+                        items(filteredSmalls, key = { it.id }) { small ->
+                            val big = bigMap[small.bigTypeId] ?: return@items
+                            BasicComponent(
+                                title = small.name,
+                                startAction = {
+                                    ColoredSymbolBadge(
+                                        icon = iconAccounting,
+                                        color = categoryBadgeColor(small.tint),
+                                        sizeDp = 30,
+                                        iconSizeDp = 16,
+                                        cornerDp = 9,
+                                    )
+                                },
+                                endActions = {
+                                    if (small.id == selectedSmallId) {
+                                        Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    }
+                                },
+                                onClick = {
+                                    onSelect(big, small)
+                                    onDismiss()
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class PickerAccountGroup(
+    val key: Long,
+    val title: String,
+    val accounts: List<AccountEntity>,
+    val defaultClosed: Boolean,
+)
+
+/**
+ * Full §5.3 Account Picker:
+ * - Search box (auto-switches back to STYLE_SINGLE) + eye toggle + single/group layout switcher.
+ * - STYLE_SINGLE: expandable COUI groups (`Card(insideMargin = 0)` + `BasicComponent` + no group total).
+ * - STYLE_GROUP: 108dp left group rail + flat right account list (no fold arrows).
+ * - Optional `canMulti` GlassTabRow (primary colors, `LocalModalBackdrop.current`) with allocation dialog.
+ */
+@Composable
+internal fun AccountPickerSheet(
+    show: Boolean,
+    accounts: List<AccountEntity>,
+    accountGroups: List<AccountGroupEntity>,
+    balances: Map<Long, Long>,
+    currencies: Map<Int, CurrencyEntity>,
+    selectedAccountId: Long,
+    amountsHidden: Boolean,
+    onToggleAmountsHidden: () -> Unit,
+    canMulti: Boolean = false,
+    totalAmountCents: Long = 0L,
+    initialMulti: List<AccountAllocation> = emptyList(),
+    onSelectSingle: (AccountEntity) -> Unit,
+    onConfirmMulti: (List<AccountAllocation>) -> Unit = {},
+    onDismiss: () -> Unit,
+) {
+    val searchState = rememberTextFieldState()
+    var layoutStyle by remember { mutableIntStateOf(0) } // 0 = STYLE_SINGLE, 1 = STYLE_GROUP
+    var multiModeIndex by remember { mutableIntStateOf(0) } // 0 = Single, 1 = Multi
+    var activeGroupKey by remember { mutableStateOf(0L) }
+    val expandedMap = remember { mutableStateMapOf<Long, Boolean>() }
+    var multiSelected by remember { mutableStateOf(initialMulti) }
+    var allocationTarget by remember { mutableStateOf<AccountEntity?>(null) }
+    val allocInput = rememberTextFieldState()
+
+    val blurActive = LocalBlurActive.current
+    val modalBackdrop = LocalModalBackdrop.current
+
+    LaunchedEffect(show) {
+        if (show) {
+            searchState.setTextAndPlaceCursorAtEnd("")
+            multiModeIndex = if (canMulti && initialMulti.size >= 2) 1 else 0
+            multiSelected = initialMulti
+        }
+    }
+
+    val query = searchState.text.toString().trim().lowercase()
+    val effectiveStyle = if (query.isNotEmpty()) 0 else layoutStyle
+
+    val grouped = remember(accounts, accountGroups, query) {
+        val filtered = accounts.filter { acc ->
+            acc.isDeleted == 0 && (
+                query.isEmpty() ||
+                    acc.name.lowercase().contains(query) ||
+                    acc.remark.orEmpty().lowercase().contains(query)
+                )
+        }
+        val metaMap = accountGroups.associateBy { it.id }
+        val visible = filtered.filter { it.isHidden == 0 }
+        val hidden = filtered.filter { it.isHidden != 0 }
+        val out = mutableListOf<PickerAccountGroup>()
+        visible.groupBy { it.type }.entries
+            .sortedBy { (type, _) -> metaMap[type.toLong()]?.sortOrder ?: (type.toLong() + 1000L) }
+            .forEach { (type, list) ->
+                val meta = metaMap[type.toLong()]
+                out += PickerAccountGroup(
+                    key = type.toLong(),
+                    title = meta?.name?.takeIf { it.isNotBlank() } ?: accountTypeLabel(type),
+                    accounts = list,
+                    defaultClosed = (meta?.isClosed ?: 0) != 0,
+                )
+            }
+        if (hidden.isNotEmpty()) {
+            out += PickerAccountGroup(
+                key = -999L,
+                title = tr("accounts.group.hidden"),
+                accounts = hidden,
+                defaultClosed = false,
+            )
+        }
+        out
+    }
+
+    LaunchedEffect(grouped) {
+        if (grouped.isNotEmpty() && grouped.none { it.key == activeGroupKey }) {
+            activeGroupKey = grouped.first().key
+        }
+    }
+
+    fun handleAccountClick(acc: AccountEntity) {
+        if (canMulti && multiModeIndex == 1) {
+            val existing = multiSelected.firstOrNull { it.accountId == acc.id }
+            val remaining = (totalAmountCents - multiSelected.filter { it.accountId != acc.id }.sumOf { it.amountCents })
+                .coerceAtLeast(0L)
+            val prefill = existing?.amountCents ?: remaining
+            allocInput.setTextAndPlaceCursorAtEnd(if (prefill > 0L) Money.format(prefill, showSymbol = false, grouping = false) else "")
+            allocationTarget = acc
+        } else {
+            onSelectSingle(acc)
+            onDismiss()
+        }
+    }
+
+    AppBottomSheet(
+        show = show,
+        title = tr("picker.account.title"),
+        onDismissRequest = onDismiss,
+        endAction = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (blurActive) {
+                    GlassIconButton(onClick = { layoutStyle = if (layoutStyle == 0) 1 else 0 }) {
+                        Icon(
+                            imageVector = if (layoutStyle == 0) iconGridView else iconListView,
+                            contentDescription = tr(if (layoutStyle == 0) "picker.account.layout_split" else "picker.account.layout_single"),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    GlassIconButton(onClick = onToggleAmountsHidden) {
+                        Icon(
+                            imageVector = if (amountsHidden) iconHide else iconShow,
+                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                } else {
+                    IconButton(onClick = { layoutStyle = if (layoutStyle == 0) 1 else 0 }) {
+                        Icon(
+                            imageVector = if (layoutStyle == 0) iconGridView else iconListView,
+                            contentDescription = tr(if (layoutStyle == 0) "picker.account.layout_split" else "picker.account.layout_single"),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                    IconButton(onClick = onToggleAmountsHidden) {
+                        Icon(
+                            imageVector = if (amountsHidden) iconHide else iconShow,
+                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                            tint = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 560.dp)
+                .padding(
+                    top = innerPadding.calculateTopPadding() + 4.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                    start = 12.dp,
+                    end = 12.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (canMulti) {
+                GlassTabRow(
+                    tabs = listOf(tr("picker.account.mode_single"), tr("picker.account.mode_multi")),
+                    selectedIndex = multiModeIndex,
+                    onSelect = { multiModeIndex = it },
+                    backdrop = modalBackdrop,
+                    colors = GlassTabRowDefaults.primaryColors(),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (canMulti && multiModeIndex == 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (multiSelected.isEmpty()) {
+                        Text(
+                            text = tr("picker.account.multi_empty"),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    } else {
+                        multiSelected.forEach { alloc ->
+                            val acc = accounts.firstOrNull { it.id == alloc.accountId } ?: return@forEach
+                            ActionCapsule(
+                                label = "${acc.name} ${Money.format(alloc.amountCents)}",
+                                selected = true,
+                                trailingIcon = iconClose,
+                                onClick = {
+                                    multiSelected = multiSelected.filterNot { it.accountId == alloc.accountId }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            GlassTextField(
+                state = searchState,
+                label = tr("picker.account.search"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (grouped.isEmpty()) {
+                Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Text(tr("picker.account.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+            } else if (effectiveStyle == 0) {
+                // STYLE_SINGLE: Expandable COUI groups (no group total inside picker per §5.3)
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(grouped, key = { it.key }) { group ->
+                        val expanded = expandedMap[group.key] ?: !group.defaultClosed
+                        val headerTitle = if (expanded) {
+                            group.title
+                        } else {
+                            tr("accounts.group.collapsed_count", group.title, group.accounts.size)
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            BasicComponent(
+                                modifier = Modifier.semantics {
+                                    if (expanded) {
+                                        collapse { expandedMap[group.key] = false; true }
+                                    } else {
+                                        expand { expandedMap[group.key] = true; true }
+                                    }
+                                },
+                                title = headerTitle,
+                                onClick = { expandedMap[group.key] = !expanded },
+                                endActions = {
+                                    ExpandableGroupArrow(
+                                        expanded = expanded,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                },
+                            )
+                            ExpandableGroupContent(expanded = expanded) {
+                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                group.accounts.forEachIndexed { idx, acc ->
+                                    PickerAccountRow(
+                                        account = acc,
+                                        balanceCents = balances[acc.id] ?: 0L,
+                                        currencyCode = currencies[acc.currencyId]?.code ?: "CNY",
+                                        amountsHidden = amountsHidden,
+                                        selected = if (canMulti && multiModeIndex == 1) {
+                                            multiSelected.any { it.accountId == acc.id }
+                                        } else {
+                                            acc.id == selectedAccountId
+                                        },
+                                        onClick = { handleAccountClick(acc) },
+                                    )
+                                    if (idx < group.accounts.lastIndex) {
+                                        HorizontalDivider(Modifier.padding(start = 58.dp, end = 16.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                // STYLE_GROUP: 108dp left group rail + flat right account list
+                val currentGroup = grouped.firstOrNull { it.key == activeGroupKey } ?: grouped.first()
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(340.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .width(108.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        items(grouped, key = { it.key }) { g ->
+                            val active = g.key == currentGroup.key
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (active) MiuixTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .clickable { activeGroupKey = g.key }
+                                    .padding(horizontal = 12.dp, vertical = 14.dp),
+                            ) {
+                                Text(
+                                    text = g.title,
+                                    style = MiuixTheme.textStyles.body2.copy(
+                                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                    ),
+                                    color = if (active) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                    LazyColumn(modifier = Modifier.weight(1f)) {
+                        items(currentGroup.accounts, key = { it.id }) { acc ->
+                            PickerAccountRow(
+                                account = acc,
+                                balanceCents = balances[acc.id] ?: 0L,
+                                currencyCode = currencies[acc.currencyId]?.code ?: "CNY",
+                                amountsHidden = amountsHidden,
+                                selected = if (canMulti && multiModeIndex == 1) {
+                                    multiSelected.any { it.accountId == acc.id }
+                                } else {
+                                    acc.id == selectedAccountId
+                                },
+                                onClick = { handleAccountClick(acc) },
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (canMulti && multiModeIndex == 1) {
+                Button(
+                    onClick = {
+                        onConfirmMulti(multiSelected)
+                        onDismiss()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+
+    // Allocation amount dialog for multi-account mode
+    val targetAcc = allocationTarget
+    if (blurActive && modalBackdrop != null) {
+        GlassDialog(
+            show = targetAcc != null,
+            title = tr("picker.account.multi_amount_title"),
+            summary = if (targetAcc != null) {
+                val remaining = (totalAmountCents - multiSelected.filter { it.accountId != targetAcc.id }.sumOf { it.amountCents })
+                    .coerceAtLeast(0L)
+                tr("picker.account.multi_amount_hint", targetAcc.name, Money.format(remaining))
+            } else {
+                ""
+            },
+            backdrop = modalBackdrop,
+            onDismissRequest = { allocationTarget = null },
+        ) {
+            GlassCard {
+                GlassTextField(
+                    state = allocInput,
+                    label = "0.00",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassDialogButton(
+                    onClick = { allocationTarget = null },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Normal,
+                ) { Text(tr("common.cancel"), style = MiuixTheme.textStyles.button) }
+                GlassDialogButton(
+                    onClick = {
+                        val cents = Money.yuanStringToCents(allocInput.text.toString())
+                        if (targetAcc != null && cents != null && cents > 0L) {
+                            multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
+                                AccountAllocation(targetAcc.id, cents)
+                        }
+                        allocationTarget = null
+                    },
+                    modifier = Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                ) { Text(tr("common.confirm"), style = MiuixTheme.textStyles.button) }
+            }
+        }
+    } else {
+        OverlayDialog(
+            show = targetAcc != null,
+            title = tr("picker.account.multi_amount_title"),
+            onDismissRequest = { allocationTarget = null },
+        ) {
+            GlassTextField(
+                state = allocInput,
+                label = "0.00",
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    val cents = Money.yuanStringToCents(allocInput.text.toString())
+                    if (targetAcc != null && cents != null && cents > 0L) {
+                        multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
+                            AccountAllocation(targetAcc.id, cents)
+                    }
+                    allocationTarget = null
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerAccountRow(
+    account: AccountEntity,
+    balanceCents: Long,
+    currencyCode: String,
+    amountsHidden: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val sub = listOfNotNull(account.remark?.takeIf { it.isNotBlank() }, account.cardNum?.takeIf { it.isNotBlank() })
+        .joinToString(" · ")
+    BasicComponent(
+        title = account.name,
+        summary = sub.ifEmpty { null },
+        startAction = {
+            ColoredSymbolBadge(
+                icon = if (account.type == 2) iconBankCard else iconWallet,
+                color = if (selected) MiuixTheme.colorScheme.primary else SettingsAccents.Blue,
+                sizeDp = 32,
+                iconSizeDp = 17,
+                cornerDp = 9,
+            )
+        },
+        endActions = {
+            Text(
+                text = Money.format(balanceCents, currencyCode = currencyCode, hidden = amountsHidden),
+                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+            )
+        },
+        onClick = onClick,
+    )
+}
+
+@Composable
+internal fun SimpleItemPickerSheet(
+    show: Boolean,
+    title: String,
+    items: List<Triple<Long, String, String?>>,
+    selectedId: Long,
+    allowClear: Boolean = true,
+    onSelect: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val searchState = rememberTextFieldState()
+    LaunchedEffect(show) { if (show) searchState.setTextAndPlaceCursorAtEnd("") }
+
+    AppBottomSheet(
+        show = show,
+        title = title,
+        onDismissRequest = onDismiss,
+    ) { innerPadding ->
+        val q = searchState.text.toString().trim().lowercase()
+        val filtered = remember(items, q) {
+            if (q.isEmpty()) items else items.filter { it.second.lowercase().contains(q) }
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 460.dp)
+                .padding(
+                    top = innerPadding.calculateTopPadding() + 4.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                    start = 12.dp,
+                    end = 12.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            GlassTextField(
+                state = searchState,
+                label = tr("picker.search_hint"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                if (allowClear && selectedId != 0L) {
+                    item(key = "clear") {
+                        BasicComponent(
+                            title = tr("picker.clear_selection"),
+                            onClick = { onSelect(0L); onDismiss() },
+                        )
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    item(key = "empty") {
+                        Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) {
+                            Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                        }
+                    }
+                } else {
+                    items(filtered, key = { it.first }) { (id, name, summary) ->
+                        BasicComponent(
+                            title = name,
+                            summary = summary,
+                            endActions = {
+                                if (id == selectedId) {
+                                    Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                }
+                            },
+                            onClick = { onSelect(id); onDismiss() },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DateTimePickerSheet(
+    show: Boolean,
+    initialTimeMs: Long,
+    onConfirm: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val zone = remember { ZoneId.systemDefault() }
+    var tab by remember { mutableIntStateOf(0) }
+    var year by remember { mutableIntStateOf(2026) }
+    var month by remember { mutableIntStateOf(1) }
+    var day by remember { mutableIntStateOf(1) }
+    var hour by remember { mutableIntStateOf(12) }
+    var minute by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(show, initialTimeMs) {
+        if (show) {
+            val ldt = Instant.ofEpochMilli(if (initialTimeMs > 0L) initialTimeMs else System.currentTimeMillis())
+                .atZone(zone)
+                .toLocalDateTime()
+            year = ldt.year
+            month = ldt.monthValue
+            day = ldt.dayOfMonth
+            hour = ldt.hour
+            minute = ldt.minute
+            tab = 0
+        }
+    }
+
+    val maxDay = remember(year, month) { YearMonth.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12)).lengthOfMonth() }
+    if (day > maxDay) day = maxDay
+
+    AppBottomSheet(
+        show = show,
+        title = tr("picker.datetime.title"),
+        onDismissRequest = onDismiss,
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 20.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Quick date capsules
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val today = LocalDate.now(zone)
+                ActionCapsule(label = tr("common.today"), onClick = { year = today.year; month = today.monthValue; day = today.dayOfMonth })
+                val yest = today.minusDays(1)
+                ActionCapsule(label = tr("common.yesterday"), onClick = { year = yest.year; month = yest.monthValue; day = yest.dayOfMonth })
+                val prev = today.minusDays(2)
+                ActionCapsule(label = tr("common.day_before_yesterday"), onClick = { year = prev.year; month = prev.monthValue; day = prev.dayOfMonth })
+                ActionCapsule(
+                    label = tr("common.now"),
+                    onClick = {
+                        val now = LocalDateTime.now(zone)
+                        year = now.year; month = now.monthValue; day = now.dayOfMonth; hour = now.hour; minute = now.minute
+                    },
+                )
+            }
+
+            SegmentedTypeRow(
+                tabs = listOf(tr("picker.datetime.tab_date"), tr("picker.datetime.tab_time")),
+                selectedIndex = tab,
+                onSelect = { tab = it },
+                insideCard = true,
+            )
+
+            if (tab == 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    NumberPicker(
+                        value = year.coerceIn(2000, 2040),
+                        onValueChange = { year = it },
+                        range = 2000..2040,
+                        visibleItemCount = 5,
+                        label = { tr("picker.datetime.unit_year", it) },
+                    )
+                    NumberPicker(
+                        value = month.coerceIn(1, 12),
+                        onValueChange = { month = it },
+                        range = 1..12,
+                        visibleItemCount = 5,
+                        label = { tr("picker.datetime.unit_month", it) },
+                    )
+                    NumberPicker(
+                        value = day.coerceIn(1, maxDay),
+                        onValueChange = { day = it },
+                        range = 1..maxDay,
+                        visibleItemCount = 5,
+                        label = { tr("picker.datetime.unit_day", it) },
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    NumberPicker(
+                        value = hour.coerceIn(0, 23),
+                        onValueChange = { hour = it },
+                        range = 0..23,
+                        visibleItemCount = 5,
+                        label = { tr("picker.datetime.unit_hour", it) },
+                    )
+                    NumberPicker(
+                        value = minute.coerceIn(0, 59),
+                        onValueChange = { minute = it },
+                        range = 0..59,
+                        visibleItemCount = 5,
+                        label = { tr("picker.datetime.unit_minute", it) },
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    val date = LocalDate.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12), day.coerceIn(1, maxDay))
+                    val time = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
+                    onConfirm(LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli())
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
+
+internal fun categoryBadgeColor(tint: Int): Color = when (tint % 8) {
+    1 -> Color(0xFFE53935)
+    2 -> Color(0xFF2F6BFF)
+    3 -> Color(0xFF8E24AA)
+    4 -> Color(0xFF00897B)
+    5 -> Color(0xFF1E9F4E)
+    6 -> Color(0xFFFB8C00)
+    7 -> Color(0xFF5C6BC0)
+    else -> Color(0xFF78909C)
+}
+
+internal fun accountTypeLabel(type: Int): String = when (type) {
+    0 -> tr("accounts.group.cash")
+    1 -> tr("accounts.group.debit")
+    2 -> tr("accounts.group.credit")
+    3 -> tr("accounts.group.network")
+    4 -> tr("accounts.group.investment")
+    5 -> tr("accounts.group.prepaid")
+    6 -> tr("accounts.group.virtual")
+    7 -> tr("accounts.group.borrow")
+    else -> tr("accounts.group.custom")
+}

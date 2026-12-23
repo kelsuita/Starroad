@@ -1,0 +1,916 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
+import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CategoryBigEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.MemberEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.repo.DetailRepository
+import com.kelsuita.starroad.data.repo.SaveDetailResult
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountAllocation
+import com.kelsuita.starroad.domain.CalculatorEngine
+import com.kelsuita.starroad.domain.CalculatorState
+import com.kelsuita.starroad.domain.DetailForm
+import com.kelsuita.starroad.domain.Money
+import com.kelsuita.starroad.domain.RefundDraft
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.math.abs
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassCard
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassDialogButton
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun DetailCreatePage(
+    editDetailId: Long?,
+    initialDateMs: Long?,
+    currentBook: BookEntity?,
+    books: List<BookEntity>,
+    accounts: List<AccountEntity>,
+    accountGroups: List<AccountGroupEntity>,
+    balances: Map<Long, Long>,
+    currencies: Map<Int, CurrencyEntity>,
+    bigCategories: List<CategoryBigEntity>,
+    smallCategories: List<CategorySmallEntity>,
+    tags: List<TagEntity>,
+    shops: List<ShopEntity>,
+    members: List<MemberEntity>,
+    defaultAccountId: Long,
+    amountsHidden: Boolean,
+    onToggleAmountsHidden: () -> Unit,
+    onSwitchBook: (Long) -> Unit,
+    detailRepository: DetailRepository,
+    onBack: () -> Unit,
+    onShowNotice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val modalBackdrop = LocalModalBackdrop.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+
+    var loadedSystemDetail by remember { mutableStateOf<DetailEntity?>(null) }
+    var isEditingLoaded by remember { mutableStateOf(editDetailId == null) }
+
+    var detailType by remember { mutableIntStateOf(0) } // 0..3
+    var calcState by remember { mutableStateOf(CalculatorState("0")) }
+    var showOperators by remember { mutableStateOf(false) }
+
+    var selectedBigId by remember { mutableLongStateOf(0L) }
+    var selectedSmallId by remember { mutableLongStateOf(0L) }
+    var selectedAccountId by remember { mutableLongStateOf(0L) }
+    var selectedAccount2Id by remember { mutableLongStateOf(0L) }
+    var multiAccounts by remember { mutableStateOf<List<AccountAllocation>>(emptyList()) }
+    var currencyId by remember { mutableIntStateOf(currentBook?.currencyId ?: 0) }
+    var timeMs by remember { mutableLongStateOf(initialDateMs ?: System.currentTimeMillis()) }
+    var borrowDateMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var selectedTagId by remember { mutableLongStateOf(0L) }
+    var selectedShopId by remember { mutableLongStateOf(0L) }
+    var selectedMemberId by remember { mutableLongStateOf(0L) }
+    var preferentialCents by remember { mutableLongStateOf(0L) }
+    var isNotInclude by remember { mutableStateOf(false) }
+    var refunds by remember { mutableStateOf<List<RefundDraft>>(emptyList()) }
+    val remarkState = rememberTextFieldState()
+
+    // Picker dialog states
+    var showBookPicker by remember { mutableStateOf(false) }
+    var showCategoryPicker by remember { mutableStateOf(false) }
+    var showAccountPicker by remember { mutableStateOf(false) }
+    var pickingAccount2 by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var pickingBorrowDate by remember { mutableStateOf(false) }
+    var showCurrencyPicker by remember { mutableStateOf(false) }
+    var showTagPicker by remember { mutableStateOf(false) }
+    var showShopPicker by remember { mutableStateOf(false) }
+    var showMemberPicker by remember { mutableStateOf(false) }
+    var showDiscountDialog by remember { mutableStateOf(false) }
+    val discountInput = rememberTextFieldState()
+    var showRefundDialog by remember { mutableStateOf(false) }
+    val refundInput = rememberTextFieldState()
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    // Load existing record when editing
+    LaunchedEffect(editDetailId) {
+        if (editDetailId != null) {
+            val loaded = detailRepository.loadDetailWithRefunds(editDetailId)
+            if (loaded != null) {
+                val (d, children) = loaded
+                if (d.detailType == 4) {
+                    loadedSystemDetail = d
+                } else {
+                    detailType = d.detailType.coerceIn(0, 3)
+                    calcState = CalculatorEngine.fromCents(if (d.currencyAmountCents > 0L) d.currencyAmountCents else d.amountCents)
+                    selectedBigId = d.bigTypeId
+                    selectedSmallId = d.smallTypeId
+                    selectedAccountId = d.accountId
+                    selectedAccount2Id = d.account2Id
+                    currencyId = d.currencyId
+                    timeMs = d.timeMs
+                    borrowDateMs = if (d.borrowDateMs > 0L) d.borrowDateMs else System.currentTimeMillis()
+                    selectedTagId = d.tagId
+                    selectedShopId = d.shopId
+                    preferentialCents = d.preferentialAmountCents
+                    isNotInclude = d.isNotInclude != 0
+                    remarkState.setTextAndPlaceCursorAtEnd(d.remark.orEmpty())
+                    refunds = children.map { c ->
+                        RefundDraft(
+                            amountCents = abs(if (c.currencyAmountCents != 0L) c.currencyAmountCents else c.amountCents),
+                            accountId = c.accountId,
+                            timeMs = c.timeMs,
+                            remark = c.remark.orEmpty(),
+                            currencyId = c.currencyId,
+                        )
+                    }
+                }
+            }
+            isEditingLoaded = true
+        }
+    }
+
+    // Seed sensible defaults for new records
+    val typedBigs = remember(bigCategories, detailType) {
+        bigCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
+    }
+    val typedSmalls = remember(smallCategories, detailType) {
+        smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
+    }
+    val quickSmalls = remember(typedSmalls) {
+        typedSmalls.sortedWith(compareByDescending<CategorySmallEntity> { it.commonlyOrder }.thenByDescending { it.useCount }.thenBy { it.sortOrder }).take(7)
+    }
+
+    LaunchedEffect(detailType, typedSmalls, editDetailId) {
+        if (editDetailId == null && (detailType == 0 || detailType == 1)) {
+            if (typedSmalls.none { it.id == selectedSmallId }) {
+                val first = quickSmalls.firstOrNull()
+                selectedSmallId = first?.id ?: 0L
+                selectedBigId = first?.bigTypeId ?: 0L
+            }
+        }
+    }
+    LaunchedEffect(accounts, editDetailId, defaultAccountId) {
+        if (editDetailId == null && selectedAccountId == 0L && accounts.isNotEmpty()) {
+            selectedAccountId = accounts.firstOrNull { it.id == defaultAccountId }?.id
+                ?: accounts.firstOrNull { it.isHidden == 0 }?.id
+                ?: accounts.first().id
+        }
+    }
+
+    val selectedSmall = smallCategories.firstOrNull { it.id == selectedSmallId }
+    val selectedAcc1 = accounts.firstOrNull { it.id == selectedAccountId }
+    val selectedAcc2 = accounts.firstOrNull { it.id == selectedAccount2Id }
+    val selectedCurrency = currencies[currencyId]
+    val baseCurrency = currencies[currentBook?.currencyId ?: 0]
+    val dateFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+
+    fun submit(saveAndAgain: Boolean) {
+        if (calcState.hasPendingOperator) {
+            calcState = CalculatorEngine.equals(calcState)
+            if (calcState.error) onShowNotice(tr("detail.create.keypad_error"))
+            return
+        }
+        val cents = calcState.amountCentsOrNull() ?: 0L
+        val form = DetailForm(
+            editId = editDetailId,
+            bookId = currentBook?.id ?: 1L,
+            detailType = detailType,
+            amountCents = cents,
+            currencyId = currencyId,
+            timeMs = timeMs,
+            bigTypeId = selectedBigId,
+            smallTypeId = selectedSmallId,
+            smallTypeDetailType = selectedSmall?.detailType,
+            accountId = selectedAccountId,
+            account2Id = selectedAccount2Id,
+            multiAccounts = if (editDetailId == null && (detailType == 0 || detailType == 1)) multiAccounts else emptyList(),
+            tagId = selectedTagId,
+            shopId = selectedShopId,
+            memberId = selectedMemberId,
+            remark = remarkState.text.toString(),
+            preferentialCents = preferentialCents,
+            isNotInclude = isNotInclude,
+            borrowDateMs = borrowDateMs,
+            refunds = refunds,
+            activeAccountIds = accounts.filter { it.isDeleted == 0 }.map { it.id }.toSet(),
+        )
+        scope.launch {
+            when (val res = detailRepository.saveDetail(form)) {
+                is SaveDetailResult.ValidationFailed -> onShowNotice(tr(res.error.messageKey))
+                is SaveDetailResult.Success -> {
+                    onShowNotice(tr("common.saved"))
+                    if (saveAndAgain && editDetailId == null) {
+                        // Reset amount, remark, refunds per default DetailRestartConfig; keep date/category/account.
+                        calcState = CalculatorState("0")
+                        remarkState.setTextAndPlaceCursorAtEnd("")
+                        multiAccounts = emptyList()
+                        refunds = emptyList()
+                        preferentialCents = 0L
+                    } else {
+                        onBack()
+                    }
+                }
+            }
+        }
+    }
+
+    // System read-only view for detail_type == 4
+    val sys = loadedSystemDetail
+    if (sys != null) {
+        Scaffold(
+            modifier = modifier.fillMaxSize(),
+            containerColor = pageBackground,
+            topBar = {
+                StarroadTopAppBar(
+                    title = tr("detail.create.title_system"),
+                    expandable = false,
+                    glass = blurActive,
+                    pageBackground = pageBackground,
+                    backdrop = pageBackdrop,
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    },
+                )
+            },
+        ) { innerPadding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                    .padding(top = innerPadding.calculateTopPadding() + 16.dp, start = 16.dp, end = 16.dp),
+            ) {
+                CenteredContentBox {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Text(
+                                text = tr("detail.create.system_readonly_tip"),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            BasicComponent(
+                                title = sys.smallTypeName ?: sys.bigTypeName ?: tr("detail.type.system"),
+                                summary = sys.remark,
+                                endActions = {
+                                    Text(
+                                        text = Money.format(sys.amountCents, currencies[sys.currencyId]?.code ?: "CNY"),
+                                        style = MiuixTheme.textStyles.headline2,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
+                            )
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            BasicComponent(
+                                title = tr("detail.create.chip_date"),
+                                endActions = { Text(dateFmt.format(Date(sys.timeMs)), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) },
+                            )
+                            accounts.firstOrNull { it.id == sys.accountId }?.let { acc ->
+                                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                BasicComponent(
+                                    title = tr("detail.create.account"),
+                                    endActions = { Text(acc.name, color = MiuixTheme.colorScheme.onSurfaceVariantSummary) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val amountColor = when (detailType) {
+        0 -> expenseColor()
+        1 -> incomeColor()
+        else -> MiuixTheme.colorScheme.onSurface
+    }
+    val typeTabs = listOf(
+        tr("detail.type.expense"),
+        tr("detail.type.income"),
+        tr("detail.type.transfer"),
+        tr("detail.type.borrow"),
+    )
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = currentBook?.name ?: tr("common.default_book"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+                actions = {
+                    if (editDetailId == null && books.size > 1) {
+                        IconButton(onClick = { showBookPicker = true }) {
+                            Icon(iconBook, tr("picker.book.title"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    }
+                    if (editDetailId != null) {
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(iconDelete, tr("detail.create.delete_entry"), tint = MiuixTheme.colorScheme.error)
+                        }
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                .padding(top = innerPadding.calculateTopPadding())
+                .imePadding(),
+        ) {
+            // Scrollable form area above the fixed numeric keypad
+            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .widthIn(max = 720.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SegmentedTypeRow(
+                        tabs = typeTabs,
+                        selectedIndex = detailType,
+                        onSelect = { idx ->
+                            if (editDetailId == null || (detailType in 0..1 && idx in 0..1)) {
+                                detailType = idx
+                                if (idx !in 0..1) {
+                                    multiAccounts = emptyList()
+                                    refunds = emptyList()
+                                }
+                            }
+                        },
+                    )
+
+                    // Category/type + Big amount display card
+                    Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.clickable(enabled = detailType in 0..1) {
+                                    showCategoryPicker = true
+                                },
+                            ) {
+                                ColoredSymbolBadge(
+                                    icon = if (detailType == 2) iconRefresh else iconAccounting,
+                                    color = if (detailType in 0..1) categoryBadgeColor(selectedSmall?.tint ?: 0) else SettingsAccents.Blue,
+                                    sizeDp = 38,
+                                    iconSizeDp = 20,
+                                    cornerDp = 11,
+                                )
+                                Text(
+                                    text = if (detailType in 0..1) {
+                                        selectedSmall?.name ?: tr("detail.error.missing_category")
+                                    } else {
+                                        typeTabs[detailType]
+                                    },
+                                    style = MiuixTheme.textStyles.headline2,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                val sym = Money.currencySymbol(selectedCurrency?.code ?: "CNY")
+                                Text(
+                                    text = if (calcState.error) tr("detail.create.keypad_error") else "$sym${calcState.expression}",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = amountColor,
+                                    maxLines = 1,
+                                )
+                                val baseId = currentBook?.currencyId ?: 0
+                                if (currencyId != baseId) {
+                                    val c = calcState.amountCentsOrNull() ?: 0L
+                                    val converted = Money.convert(c, selectedCurrency?.rate ?: 1.0, baseCurrency?.rate ?: 1.0)
+                                    Text(
+                                        text = tr("detail.create.converted_hint", Money.format(converted, baseCurrency?.code ?: "CNY")),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Quick category capsules grid (for expense/income)
+                    if (detailType in 0..1 && quickSmalls.isNotEmpty()) {
+                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val items = quickSmalls.chunked(4)
+                                items.forEachIndexed { rowIdx, row ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        row.forEach { sm ->
+                                            val sel = sm.id == selectedSmallId
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(
+                                                        if (sel) MiuixTheme.colorScheme.primaryContainer
+                                                        else MiuixTheme.colorScheme.surfaceContainerHigh,
+                                                    )
+                                                    .clickable {
+                                                        selectedSmallId = sm.id
+                                                        selectedBigId = sm.bigTypeId
+                                                    }
+                                                    .padding(vertical = 8.dp, horizontal = 4.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = sm.name,
+                                                    style = MiuixTheme.textStyles.footnote1.copy(
+                                                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                                                    ),
+                                                    color = if (sel) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
+                                        if (rowIdx == items.lastIndex && row.size < 4) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(MiuixTheme.colorScheme.secondaryContainer)
+                                                    .clickable { showCategoryPicker = true }
+                                                    .padding(vertical = 8.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = tr("detail.create.more_category"),
+                                                    style = MiuixTheme.textStyles.footnote1,
+                                                    color = MiuixTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                        }
+                                    }
+                                }
+                                if (items.lastOrNull()?.size == 4) {
+                                    ActionCapsule(
+                                        label = tr("detail.create.more_category"),
+                                        icon = iconGridView,
+                                        onClick = { showCategoryPicker = true },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Account row (single / multi or dual for transfer/borrow)
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        val acc1Label = if (multiAccounts.size >= 2) {
+                            tr("detail.create.account_multi_summary", multiAccounts.size)
+                        } else {
+                            selectedAcc1?.name ?: tr("detail.create.account_pick")
+                        }
+                        BasicComponent(
+                            title = if (detailType in 2..3) tr("detail.create.account_from") else tr("detail.create.account"),
+                            startAction = {
+                                ColoredSymbolBadge(iconWallet, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                            },
+                            endActions = {
+                                Text(acc1Label, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                            },
+                            onClick = {
+                                pickingAccount2 = false
+                                showAccountPicker = true
+                            },
+                        )
+                        if (detailType in 2..3) {
+                            HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+                            BasicComponent(
+                                title = tr("detail.create.account_to"),
+                                startAction = {
+                                    ColoredSymbolBadge(iconBankCard, SettingsAccents.Teal, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                },
+                                endActions = {
+                                    Text(
+                                        selectedAcc2?.name ?: tr("detail.create.account_pick"),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                onClick = {
+                                    pickingAccount2 = true
+                                    showAccountPicker = true
+                                },
+                            )
+                        }
+                    }
+
+                    // Remark input
+                    TextField(
+                        state = remarkState,
+                        label = tr("detail.create.remark_hint"),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    // ActionChip horizontal row
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ActionCapsule(
+                            label = dateFmt.format(Date(timeMs)),
+                            icon = iconDate,
+                            selected = true,
+                            onClick = { pickingBorrowDate = false; showDatePicker = true },
+                        )
+                        if (detailType == 3) {
+                            ActionCapsule(
+                                label = "${tr("detail.create.chip_borrow_date")} ${dayFmt.format(Date(borrowDateMs))}",
+                                icon = iconDate,
+                                selected = true,
+                                onClick = { pickingBorrowDate = true; showDatePicker = true },
+                            )
+                        }
+                        ActionCapsule(
+                            label = selectedCurrency?.code ?: "CNY",
+                            icon = iconCurrency,
+                            selected = currencyId != (currentBook?.currencyId ?: 0),
+                            onClick = { showCurrencyPicker = true },
+                        )
+                        ActionCapsule(
+                            label = tags.firstOrNull { it.id == selectedTagId }?.name ?: tr("detail.create.chip_tag"),
+                            icon = iconTags,
+                            selected = selectedTagId != 0L,
+                            onClick = { showTagPicker = true },
+                        )
+                        ActionCapsule(
+                            label = shops.firstOrNull { it.id == selectedShopId }?.name ?: tr("detail.create.chip_shop"),
+                            icon = iconStore,
+                            selected = selectedShopId != 0L,
+                            onClick = { showShopPicker = true },
+                        )
+                        ActionCapsule(
+                            label = members.firstOrNull { it.id == selectedMemberId }?.name ?: tr("detail.create.chip_member"),
+                            icon = iconMembers,
+                            selected = selectedMemberId != 0L,
+                            onClick = { showMemberPicker = true },
+                        )
+                        if (detailType == 0) {
+                            ActionCapsule(
+                                label = if (preferentialCents > 0L) "${tr("detail.create.chip_discount")} ${Money.format(preferentialCents)}" else tr("detail.create.chip_discount"),
+                                selected = preferentialCents > 0L,
+                                onClick = {
+                                    discountInput.setTextAndPlaceCursorAtEnd(
+                                        if (preferentialCents > 0L) Money.format(preferentialCents, showSymbol = false, grouping = false) else "",
+                                    )
+                                    showDiscountDialog = true
+                                },
+                            )
+                        }
+                        ActionCapsule(
+                            label = tr("detail.create.chip_not_include"),
+                            selected = isNotInclude,
+                            onClick = { isNotInclude = !isNotInclude },
+                        )
+                        if (detailType in 0..1) {
+                            val rTotal = refunds.sumOf { it.amountCents }
+                            ActionCapsule(
+                                label = if (rTotal > 0L) tr("detail.create.refund_total", Money.format(rTotal)) else tr("detail.create.chip_refund"),
+                                selected = rTotal > 0L,
+                                onClick = {
+                                    refundInput.setTextAndPlaceCursorAtEnd("")
+                                    showRefundDialog = true
+                                },
+                            )
+                        }
+                    }
+
+                    // Active refunds list (when present)
+                    if (refunds.isNotEmpty() && detailType in 0..1) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            refunds.forEachIndexed { idx, r ->
+                                BasicComponent(
+                                    title = tr("detail.create.refund_title"),
+                                    summary = "${dayFmt.format(Date(r.timeMs))} · ${accounts.firstOrNull { it.id == r.accountId }?.name.orEmpty()}",
+                                    endActions = {
+                                        Text(Money.format(r.amountCents), color = incomeColor())
+                                        Spacer(Modifier.width(8.dp))
+                                        IconButton(onClick = { refunds = refunds.filterIndexed { i, _ -> i != idx } }) {
+                                            Icon(iconClose, tr("common.delete"), modifier = Modifier.size(16.dp))
+                                        }
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Custom bottom numeric keypad
+            if (isEditingLoaded) {
+                NumericKeypad(
+                    showOperators = showOperators,
+                    hasPendingOperator = calcState.hasPendingOperator,
+                    onToggleOperators = { showOperators = !showOperators },
+                    onDigit = { calcState = CalculatorEngine.inputDigit(calcState, it) },
+                    onDecimal = { calcState = CalculatorEngine.inputDecimal(calcState) },
+                    onOperator = { calcState = CalculatorEngine.inputOperator(calcState, it) },
+                    onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
+                    onClear = { calcState = CalculatorEngine.clear() },
+                    onSaveAgain = { submit(saveAndAgain = true) },
+                    onPrimaryAction = { submit(saveAndAgain = false) },
+                )
+            }
+        }
+    }
+
+    // Glass Pickers (kept composed outside lazy containers)
+    BookPickerSheet(
+        show = showBookPicker,
+        books = books,
+        currentBookId = currentBook?.id ?: 1L,
+        onSelect = { onSwitchBook(it.id) },
+        onDismiss = { showBookPicker = false },
+    )
+    CategoryPickerSheet(
+        show = showCategoryPicker,
+        bigCategories = typedBigs,
+        smallCategories = typedSmalls,
+        selectedSmallId = selectedSmallId,
+        onSelect = { big, small ->
+            selectedBigId = big.id
+            selectedSmallId = small.id
+        },
+        onDismiss = { showCategoryPicker = false },
+    )
+    AccountPickerSheet(
+        show = showAccountPicker,
+        accounts = accounts,
+        accountGroups = accountGroups,
+        balances = balances,
+        currencies = currencies,
+        selectedAccountId = if (pickingAccount2) selectedAccount2Id else selectedAccountId,
+        amountsHidden = amountsHidden,
+        onToggleAmountsHidden = onToggleAmountsHidden,
+        canMulti = !pickingAccount2 && editDetailId == null && detailType in 0..1,
+        totalAmountCents = calcState.amountCentsOrNull() ?: 0L,
+        initialMulti = multiAccounts,
+        onSelectSingle = { acc ->
+            if (pickingAccount2) {
+                selectedAccount2Id = acc.id
+            } else {
+                selectedAccountId = acc.id
+                multiAccounts = emptyList()
+            }
+        },
+        onConfirmMulti = { list ->
+            multiAccounts = list
+            if (list.isNotEmpty()) selectedAccountId = list.first().accountId
+        },
+        onDismiss = { showAccountPicker = false },
+    )
+    DateTimePickerSheet(
+        show = showDatePicker,
+        initialTimeMs = if (pickingBorrowDate) borrowDateMs else timeMs,
+        onConfirm = { picked ->
+            if (pickingBorrowDate) borrowDateMs = picked else timeMs = picked
+        },
+        onDismiss = { showDatePicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showCurrencyPicker,
+        title = tr("picker.currency.title"),
+        items = currencies.values.sortedBy { it.sortOrder }.map { Triple(it.id, it.name, it.code) },
+        selectedId = currencyId.toLong(),
+        allowClear = false,
+        onSelect = { currencyId = it.toInt() },
+        onDismiss = { showCurrencyPicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showTagPicker,
+        title = tr("picker.tag.title"),
+        items = tags.map { Triple(it.id, it.name, null) },
+        selectedId = selectedTagId,
+        onSelect = { selectedTagId = it },
+        onDismiss = { showTagPicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showShopPicker,
+        title = tr("picker.shop.title"),
+        items = shops.map { Triple(it.id, it.name, null) },
+        selectedId = selectedShopId,
+        onSelect = { selectedShopId = it },
+        onDismiss = { showShopPicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showMemberPicker,
+        title = tr("picker.member.title"),
+        items = members.map { Triple(it.id, it.name, null) },
+        selectedId = selectedMemberId,
+        onSelect = { selectedMemberId = it },
+        onDismiss = { showMemberPicker = false },
+    )
+
+    // Discount input dialog
+    AmountInputDialog(
+        show = showDiscountDialog,
+        title = tr("detail.create.discount_title"),
+        label = tr("detail.create.discount_label"),
+        state = discountInput,
+        onConfirm = { cents ->
+            preferentialCents = (cents ?: 0L).coerceAtLeast(0L)
+            showDiscountDialog = false
+        },
+        onDismiss = { showDiscountDialog = false },
+    )
+
+    // Add refund input dialog
+    AmountInputDialog(
+        show = showRefundDialog,
+        title = tr("detail.create.refund_add"),
+        label = tr("detail.create.refund_amount_label"),
+        state = refundInput,
+        onConfirm = { cents ->
+            if (cents == null || cents <= 0L) {
+                onShowNotice(tr("detail.error.invalid_refund"))
+            } else {
+                val totalNow = refunds.sumOf { it.amountCents } + cents
+                val mainAmt = calcState.amountCentsOrNull() ?: 0L
+                if (totalNow > mainAmt) {
+                    onShowNotice(tr("detail.error.refund_exceeds"))
+                } else {
+                    refunds = refunds + RefundDraft(
+                        amountCents = cents,
+                        accountId = selectedAccountId,
+                        timeMs = System.currentTimeMillis(),
+                        currencyId = currencyId,
+                    )
+                    showRefundDialog = false
+                }
+            }
+        },
+        onDismiss = { showRefundDialog = false },
+    )
+
+    AppConfirmDialog(
+        show = showDeleteConfirm,
+        title = tr("detail.create.delete_entry"),
+        summary = tr("detail.create.delete_entry_confirm"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showDeleteConfirm = false
+            val id = editDetailId ?: return@AppConfirmDialog
+            scope.launch {
+                detailRepository.softDeleteDetails(listOf(id))
+                onShowNotice(tr("common.deleted"))
+                onBack()
+            }
+        },
+        onDismissRequest = { showDeleteConfirm = false },
+    )
+}
+
+@Composable
+private fun AmountInputDialog(
+    show: Boolean,
+    title: String,
+    label: String,
+    state: androidx.compose.foundation.text.input.TextFieldState,
+    onConfirm: (Long?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val blurActive = LocalBlurActive.current
+    val modalBackdrop = LocalModalBackdrop.current
+    if (blurActive && modalBackdrop != null) {
+        GlassDialog(
+            show = show,
+            title = title,
+            backdrop = modalBackdrop,
+            onDismissRequest = onDismiss,
+        ) {
+            GlassCard {
+                GlassTextField(
+                    state = state,
+                    label = label,
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassDialogButton(onDismiss, Modifier.weight(1f), role = GlassDialogButtonRole.Normal) {
+                    Text(tr("common.cancel"), style = MiuixTheme.textStyles.button)
+                }
+                GlassDialogButton(
+                    { onConfirm(Money.yuanStringToCents(state.text.toString())) },
+                    Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    Text(tr("common.confirm"), style = MiuixTheme.textStyles.button)
+                }
+            }
+        }
+    } else {
+        OverlayDialog(show = show, title = title, onDismissRequest = onDismiss) {
+            GlassTextField(
+                state = state,
+                label = label,
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = { onConfirm(Money.yuanStringToCents(state.text.toString())) },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
