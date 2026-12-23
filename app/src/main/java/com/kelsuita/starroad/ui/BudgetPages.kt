@@ -1,0 +1,836 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.BudgetItemEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.repo.BudgetRepository
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.BudgetEngine
+import com.kelsuita.starroad.domain.BudgetFilterSpec
+import com.kelsuita.starroad.domain.BudgetProgress
+import com.kelsuita.starroad.domain.Money
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupArrow
+import io.github.suqi8.coui.kmp.basic.ExpandableGroupContent
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+@Composable
+internal fun BudgetListPage(
+    currentBook: BookEntity?,
+    budgets: List<BudgetProgress>,
+    currencies: Map<Int, CurrencyEntity>,
+    monthStart: Int,
+    weekStart: Int,
+    amountsHidden: Boolean,
+    budgetRepository: BudgetRepository,
+    onBack: () -> Unit,
+    onCreateBudget: (detailType: Int) -> Unit,
+    onEditBudget: (Long) -> Unit,
+    onDrillDownBudget: (BudgetProgress) -> Unit,
+    onShowNotice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val listState = rememberLazyListState()
+    val scrollBehavior = MiuixScrollBehavior()
+    val isScrolled by remember {
+        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 0 }
+    }
+
+    var selectedTab by remember { mutableIntStateOf(0) } // 0 expense, 1 income, 2 balance
+    var showTransferSheet by remember { mutableStateOf(false) }
+    val expandedGroups = remember { mutableStateMapOf<Int, Boolean>() }
+
+    LaunchedEffect(Unit) {
+        runCatching { budgetRepository.runDueCarryOvers(monthStart, weekStart) }
+    }
+
+    val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
+    val filtered = remember(budgets, selectedTab) {
+        budgets.filter { it.item.detailType == selectedTab }
+    }
+    val grouped = remember(filtered) {
+        // group keys: 0 month, 1 year, 2 week, 3 custom once
+        filtered.groupBy { if (it.item.isRepeat == 0) 3 else it.item.type }
+            .entries
+            .sortedBy { it.key }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr("budget.title"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                isContentScrolled = isScrolled,
+                scrollBehavior = scrollBehavior,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+                actions = {
+                    if (filtered.size >= 2) {
+                        IconButton(onClick = { showTransferSheet = true }) {
+                            Icon(iconRefresh, tr("budget.transfer"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    }
+                    IconButton(onClick = { onCreateBudget(selectedTab) }) {
+                        Icon(iconAdd, tr("budget.create"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { onCreateBudget(selectedTab) },
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                Icon(iconAdd, tr("budget.create"), tint = MiuixTheme.colorScheme.onPrimary)
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            CenteredContentBox {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .scrollEndHaptic()
+                        .overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "budget_tabs") {
+                        SegmentedTypeRow(
+                            tabs = listOf(
+                                tr("budget.tab_expense"),
+                                tr("budget.tab_income"),
+                                tr("budget.tab_balance"),
+                            ),
+                            selectedIndex = selectedTab,
+                            onSelect = { selectedTab = it },
+                        )
+                    }
+
+                    if (grouped.isEmpty()) {
+                        item(key = "budget_empty") {
+                            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    ColoredSymbolBadge(
+                                        icon = iconChart,
+                                        color = MiuixTheme.colorScheme.primaryContainer,
+                                        tint = MiuixTheme.colorScheme.primary,
+                                        sizeDp = 44,
+                                        iconSizeDp = 24,
+                                        cornerDp = 12,
+                                    )
+                                    Text(
+                                        tr("budget.empty_title"),
+                                        style = MiuixTheme.textStyles.headline2,
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        tr("budget.empty_summary"),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        items(grouped, key = { "${selectedTab}_${it.key}" }) { (groupKey, items) ->
+                            val expanded = expandedGroups[groupKey] ?: true
+                            val groupTitle = when (groupKey) {
+                                0 -> tr("budget.group_month")
+                                1 -> tr("budget.group_year")
+                                2 -> tr("budget.group_week")
+                                else -> tr("budget.group_custom")
+                            }
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                BasicComponent(
+                                    title = groupTitle,
+                                    onClick = { expandedGroups[groupKey] = !expanded },
+                                    endActions = {
+                                        Text(
+                                            tr("budget.group_count", items.size),
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        ExpandableGroupArrow(
+                                            expanded = expanded,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                )
+                                ExpandableGroupContent(expanded = expanded) {
+                                    HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                    items.forEachIndexed { idx, bp ->
+                                        BudgetProgressRow(
+                                            progress = bp,
+                                            baseCode = baseCode,
+                                            amountsHidden = amountsHidden,
+                                            onClick = { onDrillDownBudget(bp) },
+                                            onEdit = { onEditBudget(bp.item.id) },
+                                        )
+                                        if (idx < items.lastIndex) {
+                                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    BudgetTransferSheet(
+        show = showTransferSheet,
+        budgets = filtered.map { it.item },
+        baseCode = baseCode,
+        onConfirm = { fromId, toId, cents ->
+            showTransferSheet = false
+            scope.launch {
+                val ok = budgetRepository.transferBudget(fromId, toId, cents, monthStart, weekStart)
+                onShowNotice(tr(if (ok) "budget.transfer_done" else "budget.transfer_failed"))
+            }
+        },
+        onDismiss = { showTransferSheet = false },
+    )
+}
+
+@Composable
+internal fun BudgetProgressRow(
+    progress: BudgetProgress,
+    baseCode: String,
+    amountsHidden: Boolean,
+    onClick: () -> Unit,
+    onEdit: (() -> Unit)? = null,
+) {
+    val barColor = when {
+        progress.isOverspent -> MiuixTheme.colorScheme.error
+        progress.progress >= 0.85f -> SettingsAccents.Orange
+        else -> MiuixTheme.colorScheme.primary
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Text(
+                    text = progress.item.name,
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (progress.item.isDefault != 0) {
+                    BudgetTagChip(tr("budget.badge_default"), MiuixTheme.colorScheme.primaryContainer, MiuixTheme.colorScheme.primary)
+                }
+                if (progress.item.isCarryOver != 0) {
+                    BudgetTagChip(tr("budget.badge_carry"), MiuixTheme.colorScheme.secondaryContainer, MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (progress.isOverspent) {
+                        tr("budget.overspent", Money.format(-progress.remainingCents, baseCode, hidden = amountsHidden))
+                    } else {
+                        tr("budget.remaining", Money.format(progress.remainingCents, baseCode, hidden = amountsHidden))
+                    },
+                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (progress.isOverspent) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurface,
+                )
+                if (onEdit != null) {
+                    IconButton(onClick = onEdit) {
+                        Icon(iconEdit, tr("common.edit"), tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    }
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(3.dp))
+                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(progress.progress.coerceIn(0f, 1f))
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(barColor),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                tr(
+                    "budget.used_of_available",
+                    Money.format(progress.usedCents, baseCode, hidden = amountsHidden),
+                    Money.format(progress.availableCents, baseCode, hidden = amountsHidden),
+                ),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                tr("budget.daily_available", Money.format(progress.dailyAvailableCents, baseCode, hidden = amountsHidden)),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BudgetTagChip(label: String, bg: Color, fg: Color) {
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
+        color = fg,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(bg)
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
+}
+
+@Composable
+private fun BudgetTransferSheet(
+    show: Boolean,
+    budgets: List<BudgetItemEntity>,
+    baseCode: String,
+    onConfirm: (fromId: Long, toId: Long, amountCents: Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var fromId by remember { mutableLongStateOf(0L) }
+    var toId by remember { mutableLongStateOf(0L) }
+    val amountInput = rememberTextFieldState()
+
+    LaunchedEffect(show, budgets) {
+        if (show && budgets.size >= 2) {
+            fromId = budgets[0].id
+            toId = budgets[1].id
+            amountInput.setTextAndPlaceCursorAtEnd("")
+        }
+    }
+
+    AppBottomSheet(
+        show = show,
+        title = tr("budget.transfer"),
+        onDismissRequest = onDismiss,
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(tr("budget.transfer_from"), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                budgets.forEach { b ->
+                    ActionCapsule(label = b.name, selected = fromId == b.id, onClick = { fromId = b.id })
+                }
+            }
+            Text(tr("budget.transfer_to"), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                budgets.forEach { b ->
+                    ActionCapsule(label = b.name, selected = toId == b.id, onClick = { toId = b.id })
+                }
+            }
+            TextField(
+                state = amountInput,
+                label = tr("budget.transfer_amount", baseCode),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    val cents = Money.yuanStringToCents(amountInput.text.toString()) ?: 0L
+                    if (fromId > 0L && toId > 0L && fromId != toId && cents > 0L) {
+                        onConfirm(fromId, toId, cents)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun BudgetEditPage(
+    budgetId: Long?,
+    initialDetailType: Int,
+    currentBook: BookEntity?,
+    budgets: List<BudgetProgress>,
+    smallCategories: List<CategorySmallEntity>,
+    accounts: List<AccountEntity>,
+    tags: List<TagEntity>,
+    shops: List<ShopEntity>,
+    monthStart: Int,
+    weekStart: Int,
+    budgetRepository: BudgetRepository,
+    onBack: () -> Unit,
+    onShowNotice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+
+    val existing = remember(budgetId, budgets) { budgetId?.let { id -> budgets.firstOrNull { it.item.id == id } } }
+    val nameState = rememberTextFieldState(existing?.item?.name.orEmpty())
+    val amountState = rememberTextFieldState(
+        existing?.let { Money.format(it.item.amountCents, showSymbol = false, grouping = false) }.orEmpty(),
+    )
+    var detailType by remember { mutableIntStateOf(existing?.item?.detailType ?: initialDetailType.coerceIn(0, 2)) }
+    var isRepeat by remember { mutableStateOf((existing?.item?.isRepeat ?: 1) != 0) }
+    var periodType by remember { mutableIntStateOf(existing?.item?.type ?: BudgetEngine.TYPE_MONTH) }
+    var startDateMs by remember { mutableLongStateOf(existing?.item?.startDateMs?.takeIf { it > 0L } ?: System.currentTimeMillis()) }
+    var endDateMs by remember { mutableLongStateOf(existing?.item?.endDateMs?.takeIf { it > 0L } ?: (System.currentTimeMillis() + 30L * 86_400_000L)) }
+    var isCarryOver by remember { mutableStateOf((existing?.item?.isCarryOver ?: 0) != 0) }
+    var isDefault by remember { mutableStateOf((existing?.item?.isDefault ?: 0) != 0) }
+    var showHome by remember { mutableStateOf((existing?.item?.showHome ?: 1) != 0) }
+
+    var selectedSmallIds by remember { mutableStateOf(existing?.filters?.smallCategoryIds ?: emptySet()) }
+    var selectedAccountIds by remember { mutableStateOf(existing?.filters?.accountIds ?: emptySet()) }
+    var selectedTagIds by remember { mutableStateOf(existing?.filters?.tagIds ?: emptySet()) }
+    var selectedShopIds by remember { mutableStateOf(existing?.filters?.shopIds ?: emptySet()) }
+
+    var showStartPicker by remember { mutableStateOf(false) }
+    var showEndPicker by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var filterSheetKind by remember { mutableStateOf<String?>(null) }
+
+    fun submit() {
+        val name = nameState.text.toString().trim()
+        val cents = Money.yuanStringToCents(amountState.text.toString())
+        if (name.isEmpty()) {
+            onShowNotice(tr("budget.error_name"))
+            return
+        }
+        if (cents == null || cents <= 0L) {
+            onShowNotice(tr("detail.error.invalid_amount"))
+            return
+        }
+        val item = BudgetItemEntity(
+            id = existing?.item?.id ?: 0L,
+            bookId = existing?.item?.bookId ?: (currentBook?.id ?: 1L),
+            groupId = existing?.item?.groupId ?: 0L,
+            name = name,
+            amountCents = cents,
+            detailType = detailType,
+            type = periodType,
+            isRepeat = if (isRepeat) 1 else 0,
+            startDateMs = if (isRepeat) 0L else startDateMs,
+            endDateMs = if (isRepeat) 0L else maxOf(endDateMs, startDateMs + 86_400_000L),
+            isCarryOver = if (isRepeat && isCarryOver) 1 else 0,
+            nextCarryOverTimeMs = existing?.item?.nextCarryOverTimeMs ?: 0L,
+            carryOverAmountCents = existing?.item?.carryOverAmountCents ?: 0L,
+            transferAmountCents = existing?.item?.transferAmountCents ?: 0L,
+            transferValidTimeMs = existing?.item?.transferValidTimeMs ?: 0L,
+            isDefault = if (isDefault) 1 else 0,
+            showHome = if (showHome) 1 else 0,
+            isHide = 0,
+            sortOrder = existing?.item?.sortOrder ?: 0L,
+        )
+        val filterSpec = BudgetFilterSpec(
+            smallCategoryIds = selectedSmallIds,
+            accountIds = selectedAccountIds,
+            tagIds = selectedTagIds,
+            shopIds = selectedShopIds,
+        )
+        scope.launch {
+            runCatching { budgetRepository.saveBudget(item, filterSpec, monthStart, weekStart) }
+                .onSuccess {
+                    onShowNotice(tr("common.saved"))
+                    onBack()
+                }
+                .onFailure { onShowNotice(it.message ?: tr("budget.save_failed")) }
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr(if (existing == null) "budget.create" else "budget.edit"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+                actions = {
+                    if (existing != null) {
+                        IconButton(onClick = { showDeleteConfirm = true }) {
+                            Icon(iconDelete, tr("common.delete"), tint = MiuixTheme.colorScheme.error)
+                        }
+                    }
+                    IconButton(onClick = ::submit) {
+                        Icon(iconOk, tr("common.save"), tint = MiuixTheme.colorScheme.primary)
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            CenteredContentBox {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .imePadding()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 32.dp,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SegmentedTypeRow(
+                        tabs = listOf(
+                            tr("budget.tab_expense"),
+                            tr("budget.tab_income"),
+                            tr("budget.tab_balance"),
+                        ),
+                        selectedIndex = detailType,
+                        onSelect = { detailType = it },
+                    )
+
+                    TextField(
+                        state = nameState,
+                        label = tr("budget.field_name"),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        state = amountState,
+                        label = tr("budget.field_amount"),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("budget.field_repeat"),
+                            summary = tr("budget.field_repeat_summary"),
+                            checked = isRepeat,
+                            onCheckedChange = { isRepeat = it },
+                        )
+                        if (isRepeat) {
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                listOf(
+                                    BudgetEngine.TYPE_MONTH to "budget.period_month",
+                                    BudgetEngine.TYPE_YEAR to "budget.period_year",
+                                    BudgetEngine.TYPE_WEEK to "budget.period_week",
+                                ).forEach { (type, key) ->
+                                    ActionCapsule(label = tr(key), selected = periodType == type, onClick = { periodType = type })
+                                }
+                            }
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            SwitchPreference(
+                                title = tr("budget.field_carry_over"),
+                                summary = tr("budget.field_carry_over_summary"),
+                                checked = isCarryOver,
+                                onCheckedChange = { isCarryOver = it },
+                            )
+                        } else {
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            BasicComponent(
+                                title = tr("budget.field_start_date"),
+                                endActions = { Text(dayFmt.format(Date(startDateMs)), color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+                                onClick = { showStartPicker = true },
+                            )
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            BasicComponent(
+                                title = tr("budget.field_end_date"),
+                                endActions = { Text(dayFmt.format(Date(endDateMs)), color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+                                onClick = { showEndPicker = true },
+                            )
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("budget.field_default"),
+                            checked = isDefault,
+                            onCheckedChange = { isDefault = it },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("budget.field_show_home"),
+                            checked = showHome,
+                            onCheckedChange = { showHome = it },
+                        )
+                    }
+
+                    SmallTitle(tr("budget.section_filters"), insideMargin = PaddingValues(horizontal = 4.dp, vertical = 2.dp))
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        BasicComponent(
+                            title = tr("chart.dim.small"),
+                            endActions = {
+                                Text(filterCountLabel(selectedSmallIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                            },
+                            onClick = { filterSheetKind = BudgetEngine.KIND_SMALL_CATEGORY },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        BasicComponent(
+                            title = tr("chart.dim.account"),
+                            endActions = {
+                                Text(filterCountLabel(selectedAccountIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                            },
+                            onClick = { filterSheetKind = BudgetEngine.KIND_ACCOUNT },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        BasicComponent(
+                            title = tr("chart.dim.tag"),
+                            endActions = {
+                                Text(filterCountLabel(selectedTagIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                            },
+                            onClick = { filterSheetKind = BudgetEngine.KIND_TAG },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        BasicComponent(
+                            title = tr("chart.dim.shop"),
+                            endActions = {
+                                Text(filterCountLabel(selectedShopIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                            },
+                            onClick = { filterSheetKind = BudgetEngine.KIND_SHOP },
+                        )
+                    }
+
+                    Button(
+                        onClick = ::submit,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+                    }
+                }
+            }
+        }
+    }
+
+    val sheetKind = filterSheetKind
+    val sheetOptions = remember(sheetKind, smallCategories, accounts, tags, shops, detailType) {
+        when (sheetKind) {
+            BudgetEngine.KIND_SMALL_CATEGORY -> smallCategories
+                .filter { it.isDeleted == 0 && (detailType == 2 || it.detailType == detailType) }
+                .map { it.id to it.name }
+            BudgetEngine.KIND_ACCOUNT -> accounts.filter { it.isDeleted == 0 }.map { it.id to it.name }
+            BudgetEngine.KIND_TAG -> listOf(0L to tr("chart.bucket.no_tag")) + tags.filter { it.isDeleted == 0 }.map { it.id to it.name }
+            BudgetEngine.KIND_SHOP -> shops.filter { it.isDeleted == 0 }.map { it.id to it.name }
+            else -> emptyList()
+        }
+    }
+    val sheetSelected = when (sheetKind) {
+        BudgetEngine.KIND_SMALL_CATEGORY -> selectedSmallIds
+        BudgetEngine.KIND_ACCOUNT -> selectedAccountIds
+        BudgetEngine.KIND_TAG -> selectedTagIds
+        BudgetEngine.KIND_SHOP -> selectedShopIds
+        else -> emptySet()
+    }
+    AppBottomSheet(
+        show = sheetKind != null,
+        title = tr("budget.section_filters"),
+        onDismissRequest = { filterSheetKind = null },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+        ) {
+            sheetOptions.forEachIndexed { idx, (id, label) ->
+                val checked = id in sheetSelected
+                val toggle = {
+                    val next = if (checked) sheetSelected - id else sheetSelected + id
+                    when (sheetKind) {
+                        BudgetEngine.KIND_SMALL_CATEGORY -> selectedSmallIds = next
+                        BudgetEngine.KIND_ACCOUNT -> selectedAccountIds = next
+                        BudgetEngine.KIND_TAG -> selectedTagIds = next
+                        BudgetEngine.KIND_SHOP -> selectedShopIds = next
+                    }
+                }
+                BasicComponent(
+                    title = label,
+                    endActions = {
+                        Checkbox(state = ToggleableState(checked), onClick = toggle)
+                    },
+                    onClick = toggle,
+                )
+                if (idx < sheetOptions.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            }
+        }
+    }
+
+    DateTimePickerSheet(
+        show = showStartPicker,
+        initialTimeMs = startDateMs,
+        onConfirm = { startDateMs = it },
+        onDismiss = { showStartPicker = false },
+    )
+    DateTimePickerSheet(
+        show = showEndPicker,
+        initialTimeMs = endDateMs,
+        onConfirm = { endDateMs = it },
+        onDismiss = { showEndPicker = false },
+    )
+    AppConfirmDialog(
+        show = showDeleteConfirm,
+        title = tr("budget.delete_title"),
+        summary = tr("budget.delete_summary"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showDeleteConfirm = false
+            val id = existing?.item?.id ?: return@AppConfirmDialog
+            scope.launch {
+                budgetRepository.deleteBudget(id)
+                onShowNotice(tr("common.deleted"))
+                onBack()
+            }
+        },
+        onDismissRequest = { showDeleteConfirm = false },
+    )
+}
+
+private fun filterCountLabel(count: Int): String =
+    if (count == 0) tr("budget.filter_all") else tr("budget.filter_count", count)

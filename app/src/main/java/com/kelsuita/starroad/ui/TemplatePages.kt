@@ -1,0 +1,614 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
+import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CategoryBigEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.db.TemplateEntity
+import com.kelsuita.starroad.data.repo.TemplateRepository
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.Money
+import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun TemplateListPage(
+    templates: List<TemplateEntity>,
+    accounts: List<AccountEntity>,
+    currencies: Map<Int, CurrencyEntity>,
+    templateRepository: TemplateRepository,
+    onBack: () -> Unit,
+    onCreateTemplate: () -> Unit,
+    onEditTemplate: (Long) -> Unit,
+    onUseTemplate: (TemplateEntity) -> Unit,
+    onShowNotice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    var deleteTarget by remember { mutableStateOf<TemplateEntity?>(null) }
+    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr("template.title"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onCreateTemplate) {
+                        Icon(iconAdd, tr("template.create"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+            )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onCreateTemplate,
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                Icon(iconAdd, tr("template.create"), tint = MiuixTheme.colorScheme.onPrimary)
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            CenteredContentBox {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (templates.isEmpty()) {
+                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(24.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                ColoredSymbolBadge(
+                                    icon = iconNotes,
+                                    color = MiuixTheme.colorScheme.primaryContainer,
+                                    tint = MiuixTheme.colorScheme.primary,
+                                    sizeDp = 44,
+                                    iconSizeDp = 24,
+                                    cornerDp = 12,
+                                )
+                                Text(tr("template.empty_title"), style = MiuixTheme.textStyles.headline2, color = MiuixTheme.colorScheme.onSurface)
+                                Text(tr("template.empty_summary"), style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                            }
+                        }
+                    } else {
+                        DragReorderCard(
+                            items = templates,
+                            itemKey = { it.id },
+                            onReorder = { next ->
+                                scope.launch { templateRepository.reorderTemplates(next.map { it.id }) }
+                            },
+                        ) { tpl, _ ->
+                            val code = currencies[tpl.currencyId]?.code ?: "CNY"
+                            val sub = buildList {
+                                add(
+                                    when (tpl.detailType) {
+                                        1 -> tr("detail.type.income")
+                                        2 -> tr("detail.type.transfer")
+                                        3 -> tr("detail.type.borrow")
+                                        else -> tr("detail.type.expense")
+                                    },
+                                )
+                                tpl.smallTypeName?.takeIf { it.isNotBlank() }?.let { add(it) }
+                                accountNames[tpl.accountId]?.let { add(it) }
+                                if (tpl.amountCents > 0L) add(Money.format(tpl.amountCents, code))
+                                if (tpl.isAutoSave != 0) add(tr("template.badge_auto"))
+                            }.joinToString(" · ")
+                            BasicComponent(
+                                title = tpl.name,
+                                summary = sub,
+                                startAction = {
+                                    Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                },
+                                endActions = {
+                                    IconButton(onClick = { onEditTemplate(tpl.id) }) {
+                                        Icon(iconEdit, tr("common.edit"), modifier = Modifier.size(18.dp))
+                                    }
+                                    IconButton(onClick = { deleteTarget = tpl }) {
+                                        Icon(iconDelete, tr("common.delete"), tint = MiuixTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                    }
+                                },
+                                onClick = { onUseTemplate(tpl) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    AppConfirmDialog(
+        show = deleteTarget != null,
+        title = tr("template.delete_title"),
+        summary = tr("template.delete_summary"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            val target = deleteTarget ?: return@AppConfirmDialog
+            deleteTarget = null
+            scope.launch {
+                templateRepository.deleteTemplate(target.id)
+                onShowNotice(tr("common.deleted"))
+            }
+        },
+        onDismissRequest = { deleteTarget = null },
+    )
+}
+
+@Composable
+internal fun TemplateEditPage(
+    templateId: Long?,
+    currentBook: BookEntity?,
+    templates: List<TemplateEntity>,
+    accounts: List<AccountEntity>,
+    accountGroups: List<AccountGroupEntity>,
+    balances: Map<Long, Long>,
+    currencies: Map<Int, CurrencyEntity>,
+    bigCategories: List<CategoryBigEntity>,
+    smallCategories: List<CategorySmallEntity>,
+    tags: List<TagEntity>,
+    shops: List<ShopEntity>,
+    amountsHidden: Boolean,
+    onToggleAmountsHidden: () -> Unit,
+    templateRepository: TemplateRepository,
+    onBack: () -> Unit,
+    onShowNotice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val scope = rememberCoroutineScope()
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+
+    val existing = remember(templateId, templates) { templateId?.let { id -> templates.firstOrNull { it.id == id } } }
+    val nameState = rememberTextFieldState(existing?.name.orEmpty())
+    val amountState = rememberTextFieldState(
+        existing?.takeIf { it.amountCents > 0L }
+            ?.let { Money.format(it.amountCents, showSymbol = false, grouping = false) }.orEmpty(),
+    )
+    val remarkState = rememberTextFieldState(existing?.remark.orEmpty())
+
+    var detailType by remember { mutableIntStateOf(existing?.detailType ?: 0) }
+    var currencyId by remember { mutableIntStateOf(existing?.currencyId ?: currentBook?.currencyId ?: 0) }
+    var bigTypeId by remember { mutableLongStateOf(existing?.bigTypeId ?: 0L) }
+    var smallTypeId by remember { mutableLongStateOf(existing?.smallTypeId ?: 0L) }
+    var accountId by remember { mutableLongStateOf(existing?.accountId ?: 0L) }
+    var account2Id by remember { mutableLongStateOf(existing?.account2Id ?: 0L) }
+    var tagId by remember { mutableLongStateOf(existing?.tagId ?: 0L) }
+    var shopId by remember { mutableLongStateOf(existing?.shopId ?: 0L) }
+    var isAutoSave by remember { mutableStateOf((existing?.isAutoSave ?: 0) != 0) }
+    var bx by remember { mutableStateOf((existing?.bx ?: 0) == 1) }
+    var isPre by remember { mutableStateOf((existing?.isPre ?: 0) != 0) }
+    var isNotInclude by remember { mutableStateOf((existing?.isNotInclude ?: 0) != 0) }
+    var isReimbursement by remember { mutableStateOf((existing?.isReimbursement ?: 0) != 0) }
+
+    var showCategoryPicker by remember { mutableStateOf(false) }
+    var showAccountPicker by remember { mutableStateOf(false) }
+    var pickingAccount2 by remember { mutableStateOf(false) }
+    var showCurrencyPicker by remember { mutableStateOf(false) }
+    var showTagPicker by remember { mutableStateOf(false) }
+    var showShopPicker by remember { mutableStateOf(false) }
+
+    val typedBigs = remember(bigCategories, detailType) { bigCategories.filter { it.detailType == detailType && it.isDeleted == 0 } }
+    val typedSmalls = remember(smallCategories, detailType) { smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 } }
+    LaunchedEffect(existing, accounts) {
+        if (existing == null && accountId == 0L && accounts.isNotEmpty()) {
+            accountId = accounts.first().id
+        }
+    }
+    LaunchedEffect(existing, typedSmalls, detailType) {
+        if (existing == null && detailType in 0..1 && typedSmalls.none { it.id == smallTypeId }) {
+            val first = typedSmalls.firstOrNull()
+            smallTypeId = first?.id ?: 0L
+            bigTypeId = first?.bigTypeId ?: 0L
+        }
+    }
+
+    fun submit() {
+        val name = nameState.text.toString().trim()
+        if (name.isEmpty()) {
+            onShowNotice(tr("template.error_name"))
+            return
+        }
+        val cents = Money.yuanStringToCents(amountState.text.toString()) ?: 0L
+        if (isAutoSave && cents <= 0L) {
+            onShowNotice(tr("template.error_auto_amount"))
+            return
+        }
+        val big = bigCategories.firstOrNull { it.id == bigTypeId }
+        val small = smallCategories.firstOrNull { it.id == smallTypeId }
+        val tag = tags.firstOrNull { it.id == tagId }
+        val shop = shops.firstOrNull { it.id == shopId }
+        val entity = TemplateEntity(
+            id = existing?.id ?: 0L,
+            bookId = existing?.bookId ?: (currentBook?.id ?: 1L),
+            name = name,
+            detailType = detailType,
+            amountCents = cents.coerceAtLeast(0L),
+            currencyId = currencyId,
+            bigTypeId = if (detailType in 0..1) bigTypeId else 0L,
+            bigTypeName = if (detailType in 0..1) big?.name else null,
+            smallTypeId = if (detailType in 0..1) smallTypeId else 0L,
+            smallTypeName = if (detailType in 0..1) small?.name else null,
+            accountId = accountId,
+            account2Id = if (detailType in 2..3) account2Id else 0L,
+            tagId = tagId,
+            tagName = tag?.name,
+            shopId = shopId,
+            shopName = shop?.name,
+            remark = remarkState.text.toString().trim().ifEmpty { null },
+            isPre = if (detailType in 0..1 && isPre) 1 else 0,
+            bx = if (detailType == 0 && !isPre && bx) 1 else 0,
+            isReimbursement = if (detailType in 0..1 && isReimbursement) 1 else 0,
+            isNotInclude = if (isNotInclude) 1 else 0,
+            isAutoSave = if (isAutoSave) 1 else 0,
+            sortOrder = existing?.sortOrder ?: 0L,
+            createdAtMs = existing?.createdAtMs ?: 0L,
+        )
+        scope.launch {
+            runCatching { templateRepository.saveTemplate(entity) }
+                .onSuccess {
+                    onShowNotice(tr("common.saved"))
+                    onBack()
+                }
+                .onFailure { onShowNotice(it.message ?: tr("template.save_failed")) }
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr(if (existing == null) "template.create" else "template.edit"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = ::submit) {
+                        Icon(iconOk, tr("common.save"), tint = MiuixTheme.colorScheme.primary)
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+        ) {
+            CenteredContentBox {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .imePadding()
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            bottom = innerPadding.calculateBottomPadding() + 32.dp,
+                        ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SegmentedTypeRow(
+                        tabs = listOf(
+                            tr("detail.type.expense"),
+                            tr("detail.type.income"),
+                            tr("detail.type.transfer"),
+                            tr("detail.type.borrow"),
+                        ),
+                        selectedIndex = detailType,
+                        onSelect = { detailType = it },
+                    )
+                    TextField(
+                        state = nameState,
+                        label = tr("template.field_name"),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextField(
+                        state = amountState,
+                        label = tr("template.field_amount"),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        if (detailType in 0..1) {
+                            BasicComponent(
+                                title = tr("cycle.field.category"),
+                                endActions = {
+                                    Text(smallCategories.firstOrNull { it.id == smallTypeId }?.name ?: tr("detail.error.missing_category"), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                },
+                                onClick = { showCategoryPicker = true },
+                            )
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        }
+                        BasicComponent(
+                            title = if (detailType in 2..3) tr("detail.create.account_from") else tr("detail.create.account"),
+                            endActions = {
+                                Text(accounts.firstOrNull { it.id == accountId }?.name ?: tr("detail.create.account_pick"), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                            },
+                            onClick = { pickingAccount2 = false; showAccountPicker = true },
+                        )
+                        if (detailType in 2..3) {
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            BasicComponent(
+                                title = tr("detail.create.account_to"),
+                                endActions = {
+                                    Text(accounts.firstOrNull { it.id == account2Id }?.name ?: tr("detail.create.account_pick"), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                },
+                                onClick = { pickingAccount2 = true; showAccountPicker = true },
+                            )
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        BasicComponent(
+                            title = tr("picker.currency.title"),
+                            endActions = { Text(currencies[currencyId]?.code ?: "CNY", color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+                            onClick = { showCurrencyPicker = true },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        BasicComponent(
+                            title = tr("detail.create.chip_tag"),
+                            endActions = { Text(tags.firstOrNull { it.id == tagId }?.name ?: tr("common.none"), color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+                            onClick = { showTagPicker = true },
+                        )
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        BasicComponent(
+                            title = tr("detail.create.chip_shop"),
+                            endActions = { Text(shops.firstOrNull { it.id == shopId }?.name ?: tr("common.none"), color = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+                            onClick = { showShopPicker = true },
+                        )
+                    }
+
+                    TextField(
+                        state = remarkState,
+                        label = tr("detail.create.remark_hint"),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("template.field_auto_save"),
+                            summary = tr("template.field_auto_save_summary"),
+                            checked = isAutoSave,
+                            onCheckedChange = { isAutoSave = it },
+                        )
+                        if (detailType == 0) {
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            SwitchPreference(
+                                title = tr("detail.create.chip_bx_pending"),
+                                checked = bx,
+                                onCheckedChange = { bx = it; if (it) isPre = false },
+                            )
+                        }
+                        if (detailType in 0..1) {
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            SwitchPreference(
+                                title = tr(if (detailType == 1) "detail.create.chip_receivable" else "detail.create.chip_payable"),
+                                checked = isPre,
+                                onCheckedChange = { isPre = it; if (it) bx = false },
+                            )
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            SwitchPreference(
+                                title = tr("detail.create.chip_no_budget"),
+                                checked = isReimbursement,
+                                onCheckedChange = { isReimbursement = it },
+                            )
+                        }
+                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                        SwitchPreference(
+                            title = tr("detail.create.chip_not_include"),
+                            checked = isNotInclude,
+                            onCheckedChange = { isNotInclude = it },
+                        )
+                    }
+
+                    Button(
+                        onClick = ::submit,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColorsPrimary(),
+                    ) {
+                        Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+                    }
+                }
+            }
+        }
+    }
+
+    CategoryPickerSheet(
+        show = showCategoryPicker,
+        bigCategories = typedBigs,
+        smallCategories = typedSmalls,
+        selectedSmallId = smallTypeId,
+        onSelect = { big, small -> bigTypeId = big.id; smallTypeId = small.id },
+        onDismiss = { showCategoryPicker = false },
+    )
+    AccountPickerSheet(
+        show = showAccountPicker,
+        accounts = accounts,
+        accountGroups = accountGroups,
+        balances = balances,
+        currencies = currencies,
+        selectedAccountId = if (pickingAccount2) account2Id else accountId,
+        amountsHidden = amountsHidden,
+        onToggleAmountsHidden = onToggleAmountsHidden,
+        canMulti = false,
+        totalAmountCents = 0L,
+        initialMulti = emptyList(),
+        onSelectSingle = { acc -> if (pickingAccount2) account2Id = acc.id else accountId = acc.id },
+        onConfirmMulti = {},
+        onDismiss = { showAccountPicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showCurrencyPicker,
+        title = tr("picker.currency.title"),
+        items = currencies.values.sortedBy { it.sortOrder }.map { Triple(it.id, it.name, it.code) },
+        selectedId = currencyId.toLong(),
+        allowClear = false,
+        onSelect = { currencyId = it.toInt() },
+        onDismiss = { showCurrencyPicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showTagPicker,
+        title = tr("picker.tag.title"),
+        items = tags.map { Triple(it.id, it.name, null) },
+        selectedId = tagId,
+        onSelect = { tagId = it },
+        onDismiss = { showTagPicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showShopPicker,
+        title = tr("picker.shop.title"),
+        items = shops.map { Triple(it.id, it.name, null) },
+        selectedId = shopId,
+        onSelect = { shopId = it },
+        onDismiss = { showShopPicker = false },
+    )
+}
+
+@Composable
+internal fun TemplatePickerSheet(
+    show: Boolean,
+    templates: List<TemplateEntity>,
+    currencies: Map<Int, CurrencyEntity>,
+    onSelect: (TemplateEntity) -> Unit,
+    onManage: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppBottomSheet(
+        show = show,
+        title = tr("template.picker_title"),
+        onDismissRequest = onDismiss,
+        endAction = {
+            TextButton(text = tr("template.manage"), onClick = { onDismiss(); onManage() })
+        },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+        ) {
+            if (templates.isEmpty()) {
+                Text(
+                    tr("template.empty_title"),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                )
+            } else {
+                templates.forEachIndexed { idx, tpl ->
+                    val code = currencies[tpl.currencyId]?.code ?: "CNY"
+                    BasicComponent(
+                        title = tpl.name,
+                        summary = listOfNotNull(
+                            tpl.smallTypeName,
+                            if (tpl.amountCents > 0L) Money.format(tpl.amountCents, code) else null,
+                            if (tpl.isAutoSave != 0) tr("template.badge_auto") else null,
+                        ).joinToString(" · "),
+                        endActions = {
+                            if (tpl.amountCents > 0L) {
+                                Text(
+                                    Money.format(tpl.amountCents, code),
+                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                )
+                            }
+                        },
+                        onClick = {
+                            onDismiss()
+                            onSelect(tpl)
+                        },
+                    )
+                    if (idx < templates.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                }
+            }
+        }
+    }
+}

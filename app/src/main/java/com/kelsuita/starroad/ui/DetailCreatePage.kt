@@ -52,8 +52,10 @@ import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
+import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountAllocation
 import com.kelsuita.starroad.domain.CalculatorEngine
@@ -75,6 +77,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -94,6 +97,10 @@ internal fun DetailCreatePage(
     initialDetailType: Int? = null,
     initialIsPre: Boolean = false,
     initialBx: Boolean = false,
+    templateId: Long? = null,
+    templates: List<TemplateEntity> = emptyList(),
+    templateRepository: TemplateRepository? = null,
+    onOpenTemplateList: () -> Unit = {},
     accountingSettings: AccountingSettings = AccountingSettings(),
     currentBook: BookEntity?,
     books: List<BookEntity>,
@@ -171,6 +178,34 @@ internal fun DetailCreatePage(
     var showRefundDialog by remember { mutableStateOf(false) }
     val refundInput = rememberTextFieldState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showTemplateSheet by remember { mutableStateOf(false) }
+    var showSaveTemplateDialog by remember { mutableStateOf(false) }
+    val templateNameInput = rememberTextFieldState()
+
+    fun applyTemplate(tpl: TemplateEntity) {
+        detailType = tpl.detailType.coerceIn(0, 3)
+        if (tpl.amountCents > 0L) calcState = CalculatorEngine.fromCents(tpl.amountCents)
+        currencyId = tpl.currencyId
+        if (tpl.bigTypeId > 0L) selectedBigId = tpl.bigTypeId
+        if (tpl.smallTypeId > 0L) selectedSmallId = tpl.smallTypeId
+        if (tpl.accountId > 0L) selectedAccountId = tpl.accountId
+        if (tpl.account2Id > 0L) selectedAccount2Id = tpl.account2Id
+        if (tpl.tagId > 0L) selectedTagId = tpl.tagId
+        if (tpl.shopId > 0L) selectedShopId = tpl.shopId
+        if (tpl.memberId > 0L) selectedMemberId = tpl.memberId
+        if (!tpl.remark.isNullOrBlank()) remarkState.setTextAndPlaceCursorAtEnd(tpl.remark)
+        preferentialCents = tpl.preferentialCents
+        isPre = tpl.isPre != 0
+        bx = if (detailType == 0 && !isPre) tpl.bx else 0
+        isReimbursement = tpl.isReimbursement != 0
+        isNotInclude = tpl.isNotInclude != 0
+    }
+
+    LaunchedEffect(templateId, templates) {
+        if (editDetailId == null && templateId != null) {
+            templates.firstOrNull { it.id == templateId }?.let(::applyTemplate)
+        }
+    }
 
     // Load existing record when editing
     LaunchedEffect(editDetailId) {
@@ -418,6 +453,11 @@ internal fun DetailCreatePage(
                     }
                 },
                 actions = {
+                    if (editDetailId == null && templateRepository != null) {
+                        IconButton(onClick = { showTemplateSheet = true }) {
+                            Icon(iconNotes, tr("template.title"), tint = MiuixTheme.colorScheme.onSurface)
+                        }
+                    }
                     if (editDetailId == null && books.size > 1) {
                         IconButton(onClick = { showBookPicker = true }) {
                             Icon(iconBook, tr("picker.book.title"), tint = MiuixTheme.colorScheme.onSurface)
@@ -938,6 +978,175 @@ internal fun DetailCreatePage(
         },
         onDismissRequest = { showDeleteConfirm = false },
     )
+
+    AppBottomSheet(
+        show = showTemplateSheet,
+        title = tr("template.title"),
+        onDismissRequest = { showTemplateSheet = false },
+        endAction = {
+            TextButton(
+                text = tr("template.manage"),
+                onClick = { showTemplateSheet = false; onOpenTemplateList() },
+            )
+        },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+        ) {
+            BasicComponent(
+                title = tr("template.save_current"),
+                startAction = {
+                    ColoredSymbolBadge(iconAdd, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                },
+                onClick = {
+                    showTemplateSheet = false
+                    templateNameInput.setTextAndPlaceCursorAtEnd(selectedSmall?.name.orEmpty())
+                    showSaveTemplateDialog = true
+                },
+            )
+            if (templates.isNotEmpty()) {
+                HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                templates.forEachIndexed { idx, tpl ->
+                    BasicComponent(
+                        title = tpl.name,
+                        summary = listOfNotNull(
+                            tpl.smallTypeName,
+                            if (tpl.amountCents > 0L) Money.format(tpl.amountCents, currencies[tpl.currencyId]?.code ?: "CNY") else null,
+                        ).joinToString(" · "),
+                        onClick = {
+                            showTemplateSheet = false
+                            applyTemplate(tpl)
+                        },
+                    )
+                    if (idx < templates.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                }
+            }
+        }
+    }
+
+    if (blurActive && modalBackdrop != null) {
+        GlassDialog(
+            show = showSaveTemplateDialog,
+            title = tr("template.save_current"),
+            backdrop = modalBackdrop,
+            onDismissRequest = { showSaveTemplateDialog = false },
+        ) {
+            GlassCard {
+                GlassTextField(
+                    state = templateNameInput,
+                    label = tr("template.field_name"),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlassDialogButton({ showSaveTemplateDialog = false }, Modifier.weight(1f), role = GlassDialogButtonRole.Normal) {
+                    Text(tr("common.cancel"), style = MiuixTheme.textStyles.button)
+                }
+                GlassDialogButton(
+                    {
+                        val name = templateNameInput.text.toString().trim()
+                        val repo = templateRepository
+                        if (name.isEmpty()) {
+                            onShowNotice(tr("template.error_name"))
+                        } else if (repo != null) {
+                            showSaveTemplateDialog = false
+                            val tpl = TemplateEntity(
+                                bookId = currentBook?.id ?: 1L,
+                                name = name,
+                                detailType = detailType,
+                                amountCents = calcState.amountCentsOrNull() ?: 0L,
+                                currencyId = currencyId,
+                                bigTypeId = if (detailType in 0..1) selectedBigId else 0L,
+                                bigTypeName = bigCategories.firstOrNull { it.id == selectedBigId }?.name,
+                                smallTypeId = if (detailType in 0..1) selectedSmallId else 0L,
+                                smallTypeName = selectedSmall?.name,
+                                accountId = selectedAccountId,
+                                account2Id = if (detailType in 2..3) selectedAccount2Id else 0L,
+                                tagId = selectedTagId,
+                                tagName = tags.firstOrNull { it.id == selectedTagId }?.name,
+                                shopId = selectedShopId,
+                                shopName = shops.firstOrNull { it.id == selectedShopId }?.name,
+                                memberId = selectedMemberId,
+                                remark = remarkState.text.toString().trim().ifEmpty { null },
+                                preferentialCents = preferentialCents,
+                                isPre = if (isPre) 1 else 0,
+                                bx = if (detailType == 0 && !isPre) bx else 0,
+                                isReimbursement = if (isReimbursement) 1 else 0,
+                                isNotInclude = if (isNotInclude) 1 else 0,
+                            )
+                            scope.launch {
+                                repo.saveTemplate(tpl)
+                                onShowNotice(tr("template.saved_done"))
+                            }
+                        }
+                    },
+                    Modifier.weight(1f),
+                    role = GlassDialogButtonRole.Primary,
+                ) {
+                    Text(tr("common.save"), style = MiuixTheme.textStyles.button)
+                }
+            }
+        }
+    } else {
+        OverlayDialog(show = showSaveTemplateDialog, title = tr("template.save_current"), onDismissRequest = { showSaveTemplateDialog = false }) {
+            GlassTextField(
+                state = templateNameInput,
+                label = tr("template.field_name"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(12.dp))
+            Button(
+                onClick = {
+                    val name = templateNameInput.text.toString().trim()
+                    val repo = templateRepository
+                    if (name.isEmpty()) {
+                        onShowNotice(tr("template.error_name"))
+                    } else if (repo != null) {
+                        showSaveTemplateDialog = false
+                        val tpl = TemplateEntity(
+                            bookId = currentBook?.id ?: 1L,
+                            name = name,
+                            detailType = detailType,
+                            amountCents = calcState.amountCentsOrNull() ?: 0L,
+                            currencyId = currencyId,
+                            bigTypeId = if (detailType in 0..1) selectedBigId else 0L,
+                            bigTypeName = bigCategories.firstOrNull { it.id == selectedBigId }?.name,
+                            smallTypeId = if (detailType in 0..1) selectedSmallId else 0L,
+                            smallTypeName = selectedSmall?.name,
+                            accountId = selectedAccountId,
+                            account2Id = if (detailType in 2..3) selectedAccount2Id else 0L,
+                            tagId = selectedTagId,
+                            tagName = tags.firstOrNull { it.id == selectedTagId }?.name,
+                            shopId = selectedShopId,
+                            shopName = shops.firstOrNull { it.id == selectedShopId }?.name,
+                            memberId = selectedMemberId,
+                            remark = remarkState.text.toString().trim().ifEmpty { null },
+                            preferentialCents = preferentialCents,
+                            isPre = if (isPre) 1 else 0,
+                            bx = if (detailType == 0 && !isPre) bx else 0,
+                            isReimbursement = if (isReimbursement) 1 else 0,
+                            isNotInclude = if (isNotInclude) 1 else 0,
+                        )
+                        scope.launch {
+                            repo.saveTemplate(tpl)
+                            onShowNotice(tr("template.saved_done"))
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
 }
 
 @Composable

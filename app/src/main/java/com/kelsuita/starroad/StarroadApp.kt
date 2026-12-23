@@ -42,12 +42,17 @@ import com.kelsuita.starroad.data.db.AppConfigEntity
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.navTabOrderForPreset
+import com.kelsuita.starroad.data.repo.BudgetRepository
 import com.kelsuita.starroad.data.repo.CycleRepository
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
+import com.kelsuita.starroad.data.repo.SaveDetailResult
+import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
+import com.kelsuita.starroad.domain.BudgetEngine
+import com.kelsuita.starroad.domain.BudgetFilterSpec
 import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.NetAssetsCalculator
 import com.kelsuita.starroad.domain.PeriodRange
@@ -70,6 +75,8 @@ import com.kelsuita.starroad.ui.BackupPage
 import com.kelsuita.starroad.ui.BookDataSettingsPage
 import com.kelsuita.starroad.ui.BookManagePage
 import com.kelsuita.starroad.ui.BookPickerSheet
+import com.kelsuita.starroad.ui.BudgetEditPage
+import com.kelsuita.starroad.ui.BudgetListPage
 import com.kelsuita.starroad.ui.CalendarPage
 import com.kelsuita.starroad.ui.CategoryManagePage
 import com.kelsuita.starroad.ui.ChartPage
@@ -108,6 +115,8 @@ import com.kelsuita.starroad.ui.SettingsPage
 import com.kelsuita.starroad.ui.ShopManagePage
 import com.kelsuita.starroad.ui.StarroadNavigationBar
 import com.kelsuita.starroad.ui.TagManagePage
+import com.kelsuita.starroad.ui.TemplateEditPage
+import com.kelsuita.starroad.ui.TemplateListPage
 import com.kelsuita.starroad.ui.ThemeSettingsPage
 import com.kelsuita.starroad.ui.UpdateAvailableDialog
 import com.kelsuita.starroad.ui.UrlSchemeDocsPage
@@ -159,7 +168,15 @@ internal sealed interface StarroadRoute : NavKey {
         val initialDetailType: Int? = null,
         val initialIsPre: Boolean = false,
         val initialBx: Boolean = false,
+        val templateId: Long? = null,
     ) : StarroadRoute
+    @Serializable data object BudgetList : StarroadRoute
+    @Serializable data class BudgetEdit(
+        val budgetId: Long? = null,
+        val initialDetailType: Int = 0,
+    ) : StarroadRoute
+    @Serializable data object TemplateList : StarroadRoute
+    @Serializable data class TemplateEdit(val templateId: Long? = null) : StarroadRoute
     @Serializable data object CycleList : StarroadRoute
     @Serializable data class CycleEdit(
         val planId: Long? = null,
@@ -181,6 +198,11 @@ internal sealed interface StarroadRoute : NavKey {
         val onlyNoShop: Boolean = false,
         val excludeNotInclude: Boolean = false,
         val excludeBx: Boolean = false,
+        val excludeReimbursement: Boolean = false,
+        val smallTypeIds: List<Long> = emptyList(),
+        val accountIds: List<Long> = emptyList(),
+        val tagIds: List<Long> = emptyList(),
+        val shopIds: List<Long> = emptyList(),
         val allBooks: Boolean = false,
     ) : StarroadRoute
     @Serializable data object ChartSettings : StarroadRoute
@@ -232,6 +254,8 @@ internal fun StarroadApp(
     importRepository: LchImportRepository,
     detailRepository: DetailRepository,
     cycleRepository: CycleRepository,
+    budgetRepository: BudgetRepository,
+    templateRepository: TemplateRepository,
     masterDataRepository: MasterDataRepository,
     appearance: Appearance,
     accountingSettings: AccountingSettings,
@@ -336,6 +360,8 @@ internal fun StarroadApp(
     val accountGroups by remember(database) { database.accountDao().observeActiveGroups() }.collectAsState(emptyList())
     val allDetails by remember(database) { database.detailDao().observeAllActive() }.collectAsState(emptyList())
     val cyclePlans by remember(database) { database.cyclePlanDao().observeActive() }.collectAsState(emptyList())
+    val allBudgetItems by remember(database) { database.budgetDao().observeAllItems() }.collectAsState(emptyList())
+    val allBudgetFilters by remember(database) { database.budgetDao().observeAllFilters() }.collectAsState(emptyList())
     val deletedDetails by remember(database) { database.detailDao().observeDeleted() }.collectAsState(emptyList())
     val deletedAccounts by remember(database) { database.accountDao().observeDeletedAccounts() }.collectAsState(emptyList())
     val deletedBooks by remember(database) { database.bookDao().observeDeleted() }.collectAsState(emptyList())
@@ -367,6 +393,26 @@ internal fun StarroadApp(
     val members by remember(database, effectiveBookId) {
         database.memberDao().observeActive(effectiveBookId)
     }.collectAsState(emptyList())
+    val templates by remember(database, effectiveBookId) {
+        database.templateDao().observeByBook(effectiveBookId)
+    }.collectAsState(emptyList())
+
+    val budgetNowMs = remember(allDetails.size, allBudgetItems.size, monthStart, weekStart) { System.currentTimeMillis() }
+    val bookBudgetProgresses = remember(allBudgetItems, allBudgetFilters, allDetails, effectiveBookId, monthStart, weekStart, budgetNowMs) {
+        val filterMap = allBudgetFilters.groupBy { it.budgetItemId }
+        allBudgetItems
+            .filter { it.bookId == effectiveBookId && it.isHide == 0 }
+            .map { item ->
+                BudgetEngine.evaluate(
+                    item = item,
+                    filters = BudgetFilterSpec.fromEntities(filterMap[item.id].orEmpty()),
+                    details = allDetails,
+                    nowMs = budgetNowMs,
+                    monthStart = monthStart,
+                    weekStart = weekStart,
+                )
+            }
+    }
 
     val currencies = remember(currenciesList) { currenciesList.associateBy { it.id.toInt() } }
     val bookDetails = remember(allDetails, effectiveBookId) { allDetails.filter { it.bookId == effectiveBookId } }
@@ -508,6 +554,8 @@ internal fun StarroadApp(
                                         accounts = accounts,
                                         details = bookDetails,
                                         cyclePlans = cyclePlans,
+                                        budgets = bookBudgetProgresses,
+                                        templates = templates,
                                         currencies = currencies,
                                         netAssets = netAssets,
                                         monthStart = monthStart,
@@ -515,6 +563,8 @@ internal fun StarroadApp(
                                         recentCount = displaySettings.home.recentCount,
                                         amountsHidden = appearance.amountsHidden,
                                         fabPosition = accountingSettings.fabPosition,
+                                        fabLongPressAction = accountingSettings.fabLongPressAction,
+                                        showBudgetFeature = displaySettings.features.budget,
                                         coverRelPath = currentBook?.let { configMap[MasterDataRules.bookCoverConfigKey(it.id)] },
                                         homeConfig = displaySettings.home,
                                         hideSystemDetails = displaySettings.dataDisplay.hideSystemDetails,
@@ -534,8 +584,36 @@ internal fun StarroadApp(
                                         onOpenCycle = { backStack.add(StarroadRoute.CycleList) },
                                         onOpenReimbursement = { backStack.add(StarroadRoute.Reimbursement) },
                                         onOpenReceivablePayable = { backStack.add(StarroadRoute.ReceivablePayable()) },
+                                        onOpenBudgetList = { backStack.add(StarroadRoute.BudgetList) },
+                                        onOpenTemplateList = { backStack.add(StarroadRoute.TemplateList) },
+                                        onUseTemplate = { tpl ->
+                                            if (tpl.isAutoSave != 0) {
+                                                scope.launch {
+                                                    val res = templateRepository.saveAutoTemplateDetail(
+                                                        template = tpl,
+                                                        detailRepository = detailRepository,
+                                                        activeAccountIds = accounts.filter { it.isDeleted == 0 }.map { it.id }.toSet(),
+                                                    )
+                                                    when (res) {
+                                                        is SaveDetailResult.Success -> showNotice(tr("template.auto_saved_done", tpl.name))
+                                                        is SaveDetailResult.ValidationFailed -> showNotice(tr(res.error.messageKey))
+                                                    }
+                                                }
+                                            } else {
+                                                backStack.add(StarroadRoute.DetailCreate(templateId = tpl.id))
+                                            }
+                                        },
+                                        onUpdateFabLongPressAction = { action ->
+                                            onUpdateAccountingSettings(accountingSettings.copy(fabLongPressAction = action))
+                                        },
+                                        onUpdateQuickEntries = { next ->
+                                            onUpdateDisplaySettings(
+                                                displaySettings.copy(home = displaySettings.home.copy(quickEntries = next)),
+                                            )
+                                        },
                                         onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
                                         onAddClick = { backStack.add(StarroadRoute.DetailCreate()) },
+                                        onVoiceQuickHint = { showNotice(tr("home.voice_hint")) },
                                         contentPadding = shellPadding,
                                     )
                                     1 -> AccountsPage(
@@ -608,10 +686,13 @@ internal fun StarroadApp(
                                         contentPadding = shellPadding,
                                     )
                                     else -> MorePage(
+                                        showBudget = displaySettings.features.budget,
                                         onOpenAutoAccounting = { backStack.add(StarroadRoute.AutoAccounting) },
                                         onOpenCycle = { backStack.add(StarroadRoute.CycleList) },
                                         onOpenReimbursement = { backStack.add(StarroadRoute.Reimbursement) },
                                         onOpenReceivablePayable = { backStack.add(StarroadRoute.ReceivablePayable()) },
+                                        onOpenBudget = { backStack.add(StarroadRoute.BudgetList) },
+                                        onOpenTemplates = { backStack.add(StarroadRoute.TemplateList) },
                                         onOpenBackup = { backStack.add(StarroadRoute.Backup) },
                                         onOpenRecycle = { backStack.add(StarroadRoute.RecycleBin) },
                                         onOpenSettings = { backStack.add(StarroadRoute.SettingsRoot) },
@@ -700,6 +781,10 @@ internal fun StarroadApp(
                             initialDetailType = route.initialDetailType,
                             initialIsPre = route.initialIsPre,
                             initialBx = route.initialBx,
+                            templateId = route.templateId,
+                            templates = templates,
+                            templateRepository = templateRepository,
+                            onOpenTemplateList = { backStack.add(StarroadRoute.TemplateList) },
                             accountingSettings = accountingSettings,
                             currentBook = currentBook,
                             books = books,
@@ -803,6 +888,107 @@ internal fun StarroadApp(
                         )
                     }
 
+                    entry<StarroadRoute.BudgetList> {
+                        BudgetListPage(
+                            currentBook = currentBook,
+                            budgets = bookBudgetProgresses,
+                            currencies = currencies,
+                            monthStart = monthStart,
+                            weekStart = weekStart,
+                            amountsHidden = appearance.amountsHidden,
+                            budgetRepository = budgetRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onCreateBudget = { type -> backStack.add(StarroadRoute.BudgetEdit(null, type)) },
+                            onEditBudget = { id -> backStack.add(StarroadRoute.BudgetEdit(id, 0)) },
+                            onDrillDownBudget = { bp ->
+                                backStack.add(
+                                    StarroadRoute.DetailList(
+                                        drillTitle = bp.item.name,
+                                        startMs = bp.range.startMs,
+                                        endMs = bp.range.endMs,
+                                        detailType = if (bp.item.detailType in 0..1) bp.item.detailType else null,
+                                        smallTypeIds = bp.filters.smallCategoryIds.toList(),
+                                        accountIds = bp.filters.accountIds.toList(),
+                                        tagIds = bp.filters.tagIds.toList(),
+                                        shopIds = bp.filters.shopIds.toList(),
+                                        excludeBx = true,
+                                        excludeReimbursement = true,
+                                    ),
+                                )
+                            },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.BudgetEdit> { route ->
+                        BudgetEditPage(
+                            budgetId = route.budgetId,
+                            initialDetailType = route.initialDetailType,
+                            currentBook = currentBook,
+                            budgets = bookBudgetProgresses,
+                            smallCategories = smallCategories,
+                            accounts = accounts,
+                            tags = tags,
+                            shops = shops,
+                            monthStart = monthStart,
+                            weekStart = weekStart,
+                            budgetRepository = budgetRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.TemplateList> {
+                        TemplateListPage(
+                            templates = templates,
+                            accounts = accounts,
+                            currencies = currencies,
+                            templateRepository = templateRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onCreateTemplate = { backStack.add(StarroadRoute.TemplateEdit(null)) },
+                            onEditTemplate = { id -> backStack.add(StarroadRoute.TemplateEdit(id)) },
+                            onUseTemplate = { tpl ->
+                                if (tpl.isAutoSave != 0) {
+                                    scope.launch {
+                                        val res = templateRepository.saveAutoTemplateDetail(
+                                            template = tpl,
+                                            detailRepository = detailRepository,
+                                            activeAccountIds = accounts.filter { it.isDeleted == 0 }.map { it.id }.toSet(),
+                                        )
+                                        when (res) {
+                                            is SaveDetailResult.Success -> showNotice(tr("template.auto_saved_done", tpl.name))
+                                            is SaveDetailResult.ValidationFailed -> showNotice(tr(res.error.messageKey))
+                                        }
+                                    }
+                                } else {
+                                    backStack.add(StarroadRoute.DetailCreate(templateId = tpl.id))
+                                }
+                            },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.TemplateEdit> { route ->
+                        TemplateEditPage(
+                            templateId = route.templateId,
+                            currentBook = currentBook,
+                            templates = templates,
+                            accounts = accounts,
+                            accountGroups = accountGroups,
+                            balances = balances,
+                            currencies = currencies,
+                            bigCategories = bigCategories,
+                            smallCategories = smallCategories,
+                            tags = tags,
+                            shops = shops,
+                            amountsHidden = appearance.amountsHidden,
+                            onToggleAmountsHidden = onToggleAmountsHidden,
+                            templateRepository = templateRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
                     entry<StarroadRoute.DetailList> { route ->
                         val drillDetails = if (route.allBooks) allDetails else bookDetails
                         val range = if (route.startMs != null && route.endMs != null) {
@@ -813,15 +999,28 @@ internal fun StarroadApp(
                         val initialCriteria = if (route.drillTitle != null) {
                             DetailFilterCriteria(
                                 detailTypes = route.detailType?.let { setOf(it) } ?: emptySet(),
-                                smallTypeIds = if (route.smallTypeId > 0L) setOf(route.smallTypeId) else emptySet(),
+                                smallTypeIds = buildSet {
+                                    if (route.smallTypeId > 0L) add(route.smallTypeId)
+                                    addAll(route.smallTypeIds)
+                                },
                                 bigTypeIds = if (route.bigTypeId > 0L) setOf(route.bigTypeId) else emptySet(),
-                                tagIds = if (route.tagId > 0L) setOf(route.tagId) else emptySet(),
-                                shopIds = if (route.shopId > 0L) setOf(route.shopId) else emptySet(),
-                                accountIds = if (route.accountId > 0L) setOf(route.accountId) else emptySet(),
+                                tagIds = buildSet {
+                                    if (route.tagId > 0L) add(route.tagId)
+                                    addAll(route.tagIds.filter { it > 0L })
+                                },
+                                shopIds = buildSet {
+                                    if (route.shopId > 0L) add(route.shopId)
+                                    addAll(route.shopIds)
+                                },
+                                accountIds = buildSet {
+                                    if (route.accountId > 0L) add(route.accountId)
+                                    addAll(route.accountIds)
+                                },
                                 onlyNoTag = route.onlyNoTag,
                                 onlyNoShop = route.onlyNoShop,
                                 excludeNotInclude = route.excludeNotInclude,
                                 excludeBx = route.excludeBx,
+                                excludeReimbursement = route.excludeReimbursement,
                             )
                         } else {
                             null

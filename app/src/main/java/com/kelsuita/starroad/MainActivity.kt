@@ -224,6 +224,8 @@ class MainActivity : ComponentActivity() {
                                 importRepository = app.importRepository,
                                 detailRepository = app.detailRepository,
                                 cycleRepository = app.cycleRepository,
+                                budgetRepository = app.budgetRepository,
+                                templateRepository = app.templateRepository,
                                 masterDataRepository = app.masterDataRepository,
                                 appearance = appearance,
                                 accountingSettings = accountingSettings,
@@ -444,6 +446,11 @@ class MainActivity : ComponentActivity() {
         val prefs = app.preferences
         app.appScope.launch {
             runCatching { app.cycleRepository.runDueCycles() }
+            runCatching {
+                val monthStart = app.database.appConfigDao().get(com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_MONTH_START)?.toIntOrNull() ?: 1
+                val weekStart = app.database.appConfigDao().get(com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_WEEK_START)?.toIntOrNull() ?: 1
+                app.budgetRepository.runDueCarryOvers(monthStart, weekStart)
+            }
             LocalBackupService.autoBackupIfDue(this@MainActivity, app.database, prefs)
             if (prefs.quickSyncEnabled() && prefs.webDavBackupConfigured()) {
                 val outcome = runCatching { QuickSync.check(this@MainActivity, app.database, prefs) }.getOrNull()

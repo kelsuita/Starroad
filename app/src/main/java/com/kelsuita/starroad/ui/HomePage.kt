@@ -1,9 +1,12 @@
 package com.kelsuita.starroad.ui
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +20,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -31,6 +39,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,12 +48,15 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.kelsuita.starroad.data.HomeCustomConfig
+import com.kelsuita.starroad.data.HomeQuickEntryIds
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.BudgetProgress
 import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.HomeSummaryCalculator
@@ -60,6 +72,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -67,6 +80,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -75,12 +89,15 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun HomePage(
     currentBook: BookEntity?,
     accounts: List<AccountEntity>,
     details: List<DetailEntity>,
     cyclePlans: List<CyclePlanEntity> = emptyList(),
+    budgets: List<BudgetProgress> = emptyList(),
+    templates: List<TemplateEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
     netAssets: NetAssetsSummary,
     monthStart: Int,
@@ -88,6 +105,8 @@ internal fun HomePage(
     recentCount: Int,
     amountsHidden: Boolean,
     fabPosition: Int = 0,
+    fabLongPressAction: Int = -1,
+    showBudgetFeature: Boolean = true,
     coverRelPath: String? = null,
     homeConfig: HomeCustomConfig = HomeCustomConfig(),
     hideSystemDetails: Boolean = true,
@@ -101,8 +120,14 @@ internal fun HomePage(
     onOpenCycle: () -> Unit = {},
     onOpenReimbursement: () -> Unit = {},
     onOpenReceivablePayable: () -> Unit = {},
+    onOpenBudgetList: () -> Unit = {},
+    onOpenTemplateList: () -> Unit = {},
+    onUseTemplate: (TemplateEntity) -> Unit = {},
+    onUpdateFabLongPressAction: (Int) -> Unit = {},
+    onUpdateQuickEntries: (List<String>) -> Unit = {},
     onEditDetail: (Long) -> Unit,
     onAddClick: () -> Unit,
+    onVoiceQuickHint: () -> Unit = {},
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -116,18 +141,29 @@ internal fun HomePage(
     }
     val baseCurrencyCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
     val nowMs = remember(details.size) { System.currentTimeMillis() }
+    var showTemplatePicker by remember { mutableStateOf(false) }
+    var showFabLongPressChooser by remember { mutableStateOf(false) }
+    var showQuickEntryConfig by remember { mutableStateOf(false) }
+
+    val defaultBudget = remember(budgets) {
+        budgets.firstOrNull { it.item.detailType == 0 && it.item.isDefault != 0 }
+            ?: budgets.firstOrNull { it.item.detailType == 0 }
+    }
+    val homeBudgets = remember(budgets) {
+        budgets.filter { it.item.showHome != 0 }.take(2)
+    }
 
     val m1 = remember(homeConfig.metric1Id) { HomeMetric.fromId(homeConfig.metric1Id) }
     val m2 = remember(homeConfig.metric2Id) { HomeMetric.fromId(homeConfig.metric2Id) }
     val m3 = remember(homeConfig.metric3Id) { HomeMetric.fromId(homeConfig.metric3Id) }
-    val metric1 = remember(details, netAssets, monthStart, weekStart, nowMs, m1) {
-        HomeSummaryCalculator.metricValue(m1, details, netAssets, nowMs, monthStart, weekStart)
+    val metric1 = remember(details, netAssets, monthStart, weekStart, nowMs, m1, defaultBudget) {
+        HomeSummaryCalculator.metricValue(m1, details, netAssets, nowMs, monthStart, weekStart, defaultBudget = defaultBudget)
     }
-    val metric2 = remember(details, netAssets, monthStart, weekStart, nowMs, m2) {
-        HomeSummaryCalculator.metricValue(m2, details, netAssets, nowMs, monthStart, weekStart)
+    val metric2 = remember(details, netAssets, monthStart, weekStart, nowMs, m2, defaultBudget) {
+        HomeSummaryCalculator.metricValue(m2, details, netAssets, nowMs, monthStart, weekStart, defaultBudget = defaultBudget)
     }
-    val metric3 = remember(details, netAssets, monthStart, weekStart, nowMs, m3) {
-        HomeSummaryCalculator.metricValue(m3, details, netAssets, nowMs, monthStart, weekStart)
+    val metric3 = remember(details, netAssets, monthStart, weekStart, nowMs, m3, defaultBudget) {
+        HomeSummaryCalculator.metricValue(m3, details, netAssets, nowMs, monthStart, weekStart, defaultBudget = defaultBudget)
     }
     val recentDetails = remember(details, recentCount, hideSystemDetails) {
         details.filter { it.isDeleted == 0 && it.isPre == 0 && (!hideSystemDetails || it.detailType != 4) }
@@ -236,6 +272,62 @@ internal fun HomePage(
                             onCoverClick = onCoverClick,
                             onToggleHidden = onToggleAmountsHidden,
                         )
+                    }
+
+                    if (homeConfig.showQuickEntry && homeConfig.quickEntries.isNotEmpty()) {
+                        item(key = "home_quick_entries") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                homeConfig.quickEntries.forEach { entryId ->
+                                    if (entryId == HomeQuickEntryIds.BUDGET && !showBudgetFeature) return@forEach
+                                    ActionCapsule(
+                                        label = quickEntryLabel(entryId),
+                                        icon = quickEntryIcon(entryId),
+                                        onClick = {
+                                            when (entryId) {
+                                                HomeQuickEntryIds.BUDGET -> onOpenBudgetList()
+                                                HomeQuickEntryIds.TEMPLATE -> showTemplatePicker = true
+                                                HomeQuickEntryIds.CYCLE -> onOpenCycle()
+                                                HomeQuickEntryIds.REIMBURSE -> onOpenReimbursement()
+                                                HomeQuickEntryIds.PRE -> onOpenReceivablePayable()
+                                                HomeQuickEntryIds.SEARCH -> onOpenSearch()
+                                                HomeQuickEntryIds.CALENDAR -> onOpenCalendar()
+                                            }
+                                        },
+                                    )
+                                }
+                                ActionCapsule(
+                                    label = tr("home.quick.customize"),
+                                    icon = iconSettings,
+                                    onClick = { showQuickEntryConfig = true },
+                                )
+                            }
+                        }
+                    }
+
+                    if (showBudgetFeature && homeConfig.showBudgetCard && homeBudgets.isNotEmpty()) {
+                        item(key = "home_budget_card") {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                homeBudgets.forEachIndexed { idx, bp ->
+                                    BudgetProgressRow(
+                                        progress = bp,
+                                        baseCode = baseCurrencyCode,
+                                        amountsHidden = amountsHidden,
+                                        onClick = onOpenBudgetList,
+                                    )
+                                    if (idx < homeBudgets.lastIndex) {
+                                        HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                    }
+                                }
+                            }
+                        }
                     }
 
                     if (pendingBxItems.isNotEmpty() || preReceivables.isNotEmpty() || prePayables.isNotEmpty() || activeCycleCount > 0) {
@@ -477,24 +569,134 @@ internal fun HomePage(
                 2 -> Alignment.BottomStart
                 else -> Alignment.BottomEnd
             }
-            FloatingActionButton(
-                onClick = onAddClick,
+            val onFabLongClick = {
+                when (fabLongPressAction) {
+                    1 -> showTemplatePicker = true
+                    0 -> {
+                        onVoiceQuickHint()
+                        onAddClick()
+                    }
+                    else -> showFabLongPressChooser = true
+                }
+            }
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MiuixTheme.colorScheme.primary,
                 modifier = Modifier
                     .align(fabAlign)
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
                         bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 16.dp,
+                    )
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .combinedClickable(
+                        onClick = onAddClick,
+                        onLongClick = onFabLongClick,
                     ),
             ) {
-                Icon(
-                    imageVector = iconAdd,
-                    contentDescription = tr("home.add_record"),
-                    tint = MiuixTheme.colorScheme.onPrimary,
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = iconAdd,
+                        contentDescription = tr("home.add_record"),
+                        tint = MiuixTheme.colorScheme.onPrimary,
+                    )
+                }
             }
         }
     }
+
+    TemplatePickerSheet(
+        show = showTemplatePicker,
+        templates = templates,
+        currencies = currencies,
+        onSelect = onUseTemplate,
+        onManage = onOpenTemplateList,
+        onDismiss = { showTemplatePicker = false },
+    )
+
+    AppBottomSheet(
+        show = showFabLongPressChooser,
+        title = tr("home.fab_long_press.title"),
+        onDismissRequest = { showFabLongPressChooser = false },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+        ) {
+            BasicComponent(
+                title = tr("home.fab_long_press.template"),
+                summary = tr("home.fab_long_press.template_summary"),
+                onClick = {
+                    showFabLongPressChooser = false
+                    onUpdateFabLongPressAction(1)
+                    showTemplatePicker = true
+                },
+            )
+            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            BasicComponent(
+                title = tr("home.fab_long_press.voice"),
+                summary = tr("home.fab_long_press.voice_summary"),
+                onClick = {
+                    showFabLongPressChooser = false
+                    onUpdateFabLongPressAction(0)
+                    onVoiceQuickHint()
+                    onAddClick()
+                },
+            )
+        }
+    }
+
+    AppBottomSheet(
+        show = showQuickEntryConfig,
+        title = tr("home.quick.customize"),
+        onDismissRequest = { showQuickEntryConfig = false },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+        ) {
+            HomeQuickEntryIds.all.forEachIndexed { idx, entryId ->
+                val checked = entryId in homeConfig.quickEntries
+                val toggle = {
+                    val next = if (checked) homeConfig.quickEntries - entryId else homeConfig.quickEntries + entryId
+                    onUpdateQuickEntries(next)
+                }
+                BasicComponent(
+                    title = quickEntryLabel(entryId),
+                    endActions = {
+                        Checkbox(state = ToggleableState(checked), onClick = toggle)
+                    },
+                    onClick = toggle,
+                )
+                if (idx < HomeQuickEntryIds.all.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+            }
+        }
+    }
+}
+
+private fun quickEntryLabel(id: String): String = when (id) {
+    HomeQuickEntryIds.BUDGET -> tr("home.quick.budget")
+    HomeQuickEntryIds.TEMPLATE -> tr("home.quick.template")
+    HomeQuickEntryIds.CYCLE -> tr("more.cycle")
+    HomeQuickEntryIds.REIMBURSE -> tr("more.reimburse")
+    HomeQuickEntryIds.PRE -> tr("more.receivable_payable")
+    HomeQuickEntryIds.SEARCH -> tr("common.search")
+    HomeQuickEntryIds.CALENDAR -> tr("detail.calendar.title")
+    else -> id
+}
+
+private fun quickEntryIcon(id: String) = when (id) {
+    HomeQuickEntryIds.BUDGET -> iconChart
+    HomeQuickEntryIds.TEMPLATE -> iconNotes
+    HomeQuickEntryIds.CYCLE -> iconRefresh
+    HomeQuickEntryIds.REIMBURSE -> iconAccounting
+    HomeQuickEntryIds.PRE -> iconDate
+    HomeQuickEntryIds.SEARCH -> iconSearch
+    else -> iconDate
 }
 
 @Composable
