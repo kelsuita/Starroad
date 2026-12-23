@@ -589,3 +589,82 @@ data class ImportResidualEntity(
     @ColumnInfo(name = "imported_at_ms")
     val importedAtMs: Long = 0,
 )
+
+@Serializable
+@Entity(
+    tableName = "cycle_plan",
+    indices = [Index(value = ["book_id", "is_deleted"], name = "idx_cycle_plan_book")],
+)
+data class CyclePlanEntity(
+    @PrimaryKey(autoGenerate = true)
+    @ColumnInfo(name = "id")
+    val id: Long = 0,
+    @ColumnInfo(name = "book_id")
+    val bookId: Long,
+    @ColumnInfo(name = "cycle_type")
+    val cycleType: Int = 0,
+    @ColumnInfo(name = "name")
+    val name: String,
+    @ColumnInfo(name = "detail_type")
+    val detailType: Int = 0,
+    @ColumnInfo(name = "amount_cents")
+    val amountCents: Long = 0,
+    @ColumnInfo(name = "currency_id")
+    val currencyId: Int = 0,
+    @ColumnInfo(name = "big_type_id")
+    val bigTypeId: Long = 0,
+    @ColumnInfo(name = "big_type_name")
+    val bigTypeName: String? = null,
+    @ColumnInfo(name = "small_type_id")
+    val smallTypeId: Long = 0,
+    @ColumnInfo(name = "small_type_name")
+    val smallTypeName: String? = null,
+    @ColumnInfo(name = "account_id")
+    val accountId: Long = 0,
+    @ColumnInfo(name = "account2_id")
+    val account2Id: Long = 0,
+    @ColumnInfo(name = "tag_id")
+    val tagId: Long = 0,
+    @ColumnInfo(name = "tag_name")
+    val tagName: String? = null,
+    @ColumnInfo(name = "shop_id")
+    val shopId: Long = 0,
+    @ColumnInfo(name = "shop_name")
+    val shopName: String? = null,
+    @ColumnInfo(name = "remark")
+    val remark: String? = null,
+    @ColumnInfo(name = "frequency_type")
+    val frequencyType: Int = 2,
+    @ColumnInfo(name = "custom_interval_days")
+    val customIntervalDays: Int = 1,
+    @ColumnInfo(name = "start_time_ms")
+    val startTimeMs: Long = 0,
+    @ColumnInfo(name = "next_run_time_ms")
+    val nextRunTimeMs: Long = 0,
+    @ColumnInfo(name = "end_mode")
+    val endMode: Int = 0,
+    @ColumnInfo(name = "end_time_ms")
+    val endTimeMs: Long = 0,
+    @ColumnInfo(name = "total_count")
+    val totalCount: Int = 0,
+    @ColumnInfo(name = "executed_count")
+    val executedCount: Int = 0,
+    @ColumnInfo(name = "handling_fee_cents")
+    val handlingFeeCents: Long = 0,
+    @ColumnInfo(name = "handling_fee_mode")
+    val handlingFeeMode: Int = 0,
+    @ColumnInfo(name = "fee_in_credit_limit")
+    val feeInCreditLimit: Int = 1,
+    @ColumnInfo(name = "include_remaining_in_account")
+    val includeRemainingInAccount: Int = 1,
+    @ColumnInfo(name = "remainder_mode")
+    val remainderMode: Int = 0,
+    @ColumnInfo(name = "is_paused")
+    val isPaused: Int = 0,
+    @ColumnInfo(name = "is_deleted")
+    val isDeleted: Int = 0,
+    @ColumnInfo(name = "created_at_ms")
+    val createdAtMs: Long = 0,
+    @ColumnInfo(name = "updated_at_ms")
+    val updatedAtMs: Long = 0,
+)

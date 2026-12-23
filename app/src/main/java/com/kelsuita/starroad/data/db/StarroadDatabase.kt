@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
@@ -28,8 +29,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         BudgetItemFilterEntity::class,
         ImportLogEntity::class,
         ImportResidualEntity::class,
+        CyclePlanEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 abstract class StarroadDatabase : RoomDatabase() {
@@ -44,9 +46,59 @@ abstract class StarroadDatabase : RoomDatabase() {
     abstract fun detailDao(): DetailDao
     abstract fun budgetDao(): BudgetDao
     abstract fun importDao(): ImportDao
+    abstract fun cyclePlanDao(): CyclePlanDao
 
     companion object {
         const val DATABASE_NAME = "starroad.db"
+
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `cycle_plan` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `book_id` INTEGER NOT NULL,
+                        `cycle_type` INTEGER NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `detail_type` INTEGER NOT NULL,
+                        `amount_cents` INTEGER NOT NULL,
+                        `currency_id` INTEGER NOT NULL,
+                        `big_type_id` INTEGER NOT NULL,
+                        `big_type_name` TEXT,
+                        `small_type_id` INTEGER NOT NULL,
+                        `small_type_name` TEXT,
+                        `account_id` INTEGER NOT NULL,
+                        `account2_id` INTEGER NOT NULL,
+                        `tag_id` INTEGER NOT NULL,
+                        `tag_name` TEXT,
+                        `shop_id` INTEGER NOT NULL,
+                        `shop_name` TEXT,
+                        `remark` TEXT,
+                        `frequency_type` INTEGER NOT NULL,
+                        `custom_interval_days` INTEGER NOT NULL,
+                        `start_time_ms` INTEGER NOT NULL,
+                        `next_run_time_ms` INTEGER NOT NULL,
+                        `end_mode` INTEGER NOT NULL,
+                        `end_time_ms` INTEGER NOT NULL,
+                        `total_count` INTEGER NOT NULL,
+                        `executed_count` INTEGER NOT NULL,
+                        `handling_fee_cents` INTEGER NOT NULL,
+                        `handling_fee_mode` INTEGER NOT NULL,
+                        `fee_in_credit_limit` INTEGER NOT NULL,
+                        `include_remaining_in_account` INTEGER NOT NULL,
+                        `remainder_mode` INTEGER NOT NULL,
+                        `is_paused` INTEGER NOT NULL,
+                        `is_deleted` INTEGER NOT NULL,
+                        `created_at_ms` INTEGER NOT NULL,
+                        `updated_at_ms` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `idx_cycle_plan_book` ON `cycle_plan` (`book_id`, `is_deleted`)",
+                )
+            }
+        }
 
         @Volatile
         private var instance: StarroadDatabase? = null
@@ -58,6 +110,7 @@ abstract class StarroadDatabase : RoomDatabase() {
                     StarroadDatabase::class.java,
                     DATABASE_NAME,
                 )
+                    .addMigrations(MIGRATION_1_2)
                     .addCallback(
                         object : Callback() {
                             override fun onOpen(db: SupportSQLiteDatabase) {

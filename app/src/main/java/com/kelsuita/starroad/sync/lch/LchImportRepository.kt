@@ -54,6 +54,7 @@ class LchImportRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             // Clear in reverse dependency order
             database.detailDao().clearDetails()
+            database.cyclePlanDao().clearAll()
             database.budgetDao().clearFilters()
             database.budgetDao().clearItems()
             database.budgetDao().clearGroups()

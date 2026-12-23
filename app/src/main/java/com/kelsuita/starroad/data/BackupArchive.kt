@@ -12,6 +12,7 @@ import com.kelsuita.starroad.data.db.BudgetItemFilterEntity
 import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.DetailLinkEntity
 import com.kelsuita.starroad.data.db.ImportLogEntity
@@ -76,6 +77,7 @@ data class BackupData(
     val budgetItemFilters: List<BudgetItemFilterEntity> = emptyList(),
     val importLogs: List<ImportLogEntity> = emptyList(),
     val importResiduals: List<ImportResidualEntity> = emptyList(),
+    val cyclePlans: List<CyclePlanEntity> = emptyList(),
     val appearance: Appearance = Appearance(),
     val accountingSettings: AccountingSettings = AccountingSettings(),
     val displaySettings: DisplaySettings = DisplaySettings(),
@@ -85,7 +87,7 @@ data class BackupData(
 ) {
     companion object {
         const val FORMAT = "starroad-backup"
-        const val VERSION = 1
+        const val VERSION = 2
         const val MAX_BYTES = 64 * 1024 * 1024
 
         private val codec = Json {
@@ -195,6 +197,7 @@ object BackupArchive {
                 budgetItemFilters = database.budgetDao().getAllFilters(),
                 importLogs = database.importDao().getAllLogs(),
                 importResiduals = database.importDao().getAllResiduals(),
+                cyclePlans = database.cyclePlanDao().getAll(),
                 appearance = prefs.appearance(),
                 accountingSettings = prefs.accountingSettings(),
                 displaySettings = prefs.displaySettings(),
@@ -383,6 +386,7 @@ object BackupArchive {
             database.budgetDao().clearFilters()
             database.budgetDao().clearItems()
             database.budgetDao().clearGroups()
+            database.cyclePlanDao().clearAll()
             database.detailDao().clearDetails()
             database.detailDao().clearLinks()
             database.detailDao().clearLocations()
@@ -417,6 +421,7 @@ object BackupArchive {
             database.detailDao().insertLinks(data.detailLinks)
             database.detailDao().insertLocations(data.locations)
             database.detailDao().insertDetails(data.details)
+            database.cyclePlanDao().insertAll(data.cyclePlans)
             database.budgetDao().insertGroups(data.budgetGroups)
             database.budgetDao().insertItems(data.budgetItems)
             database.budgetDao().insertFilters(data.budgetItemFilters)

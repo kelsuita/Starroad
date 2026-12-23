@@ -210,6 +210,9 @@ interface CategoryDao {
     @Query("SELECT * FROM category_small WHERE book_id = :bookId AND name = :name AND is_system = 1 AND is_deleted = 0 LIMIT 1")
     suspend fun getSystemSmallByName(bookId: Long, name: String): CategorySmallEntity?
 
+    @Query("SELECT * FROM category_small WHERE book_id = :bookId AND name = :name AND detail_type = :detailType AND is_deleted = 0 LIMIT 1")
+    suspend fun getSmallByNameAndType(bookId: Long, name: String, detailType: Int): CategorySmallEntity?
+
     @Query("SELECT * FROM category_big WHERE id = :id LIMIT 1")
     suspend fun getBigById(id: Long): CategoryBigEntity?
 
@@ -450,6 +453,12 @@ interface DetailDao {
     @Query("SELECT * FROM detail WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): DetailEntity?
 
+    @Query("SELECT * FROM detail WHERE id IN (:ids) ORDER BY time_ms ASC, id ASC")
+    suspend fun getByIds(ids: List<Long>): List<DetailEntity>
+
+    @Query("SELECT * FROM detail WHERE cycle_id = :cycleId AND source = 3 AND is_deleted = 0 ORDER BY time_ms DESC, id DESC")
+    suspend fun getByCycleId(cycleId: Long): List<DetailEntity>
+
     @Query("SELECT * FROM detail WHERE book_id = :bookId AND is_deleted = 0")
     suspend fun getActiveByBook(bookId: Long): List<DetailEntity>
 
@@ -503,6 +512,9 @@ interface DetailDao {
 
     @Query("DELETE FROM detail WHERE id = :id")
     suspend fun hardDeleteById(id: Long)
+
+    @Query("DELETE FROM detail WHERE id IN (:ids)")
+    suspend fun hardDeleteByIds(ids: List<Long>)
 
     @Query("SELECT COUNT(*) FROM detail WHERE is_deleted = 0 AND is_pre = 0 AND detail_type != 4 AND time_ms >= :startMs AND time_ms < :endMs")
     suspend fun countActiveInRange(startMs: Long, endMs: Long): Int
@@ -572,4 +584,37 @@ interface ImportDao {
 
     @Query("DELETE FROM import_residual")
     suspend fun clearResiduals()
+}
+
+@Dao
+interface CyclePlanDao {
+    @Query("SELECT * FROM cycle_plan WHERE is_deleted = 0 ORDER BY is_paused ASC, next_run_time_ms ASC, id DESC")
+    fun observeActive(): Flow<List<CyclePlanEntity>>
+
+    @Query("SELECT * FROM cycle_plan WHERE is_deleted = 0 ORDER BY is_paused ASC, next_run_time_ms ASC, id DESC")
+    suspend fun getActive(): List<CyclePlanEntity>
+
+    @Query("SELECT * FROM cycle_plan ORDER BY id ASC")
+    suspend fun getAll(): List<CyclePlanEntity>
+
+    @Query("SELECT * FROM cycle_plan WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): CyclePlanEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(item: CyclePlanEntity): Long
+
+    @Update
+    suspend fun update(item: CyclePlanEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(items: List<CyclePlanEntity>)
+
+    @Query("UPDATE cycle_plan SET is_deleted = 1, updated_at_ms = :nowMs WHERE id = :id")
+    suspend fun softDelete(id: Long, nowMs: Long)
+
+    @Query("UPDATE cycle_plan SET is_paused = :paused, updated_at_ms = :nowMs WHERE id = :id")
+    suspend fun setPaused(id: Long, paused: Int, nowMs: Long)
+
+    @Query("DELETE FROM cycle_plan")
+    suspend fun clearAll()
 }
