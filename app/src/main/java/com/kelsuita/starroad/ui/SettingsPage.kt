@@ -35,10 +35,17 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 internal fun SettingsPage(
     currentBookName: String,
+    developerMode: Boolean = false,
     onBack: () -> Unit,
     onOpenBookData: () -> Unit,
+    onOpenTheme: () -> Unit,
     onOpenAccountingSettings: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenExtension: () -> Unit,
     onOpenBackup: () -> Unit,
+    onOpenRecycle: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenDeveloper: () -> Unit,
     onPendingItemClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -112,7 +119,7 @@ internal fun SettingsPage(
                             SettingsEntryRow(
                                 title = tr("settings.theme"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Purple, iconTheme) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenTheme,
                             )
                             SettingsEntryRow(
                                 title = tr("settings.accounting"),
@@ -122,7 +129,7 @@ internal fun SettingsPage(
                             SettingsEntryRow(
                                 title = tr("settings.notifications"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Red, iconNotifications) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenNotifications,
                             )
                         }
                     }
@@ -136,7 +143,7 @@ internal fun SettingsPage(
                             SettingsEntryRow(
                                 title = tr("settings.extension"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Teal, iconExtension) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenExtension,
                             )
                         }
                     }
@@ -150,7 +157,7 @@ internal fun SettingsPage(
                             SettingsEntryRow(
                                 title = tr("settings.recycle"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Orange, iconDelete) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenRecycle,
                             )
                         }
                     }
@@ -160,8 +167,16 @@ internal fun SettingsPage(
                                 title = tr("settings.about"),
                                 summary = tr("settings.about_summary", BuildConfig.VERSION_NAME),
                                 icon = { SettingsEntryIcon(SettingsAccents.Gray, iconAbout) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenAbout,
                             )
+                            if (developerMode) {
+                                SettingsEntryRow(
+                                    title = tr("settings.developer_options"),
+                                    modifier = Modifier.preferenceFlashTarget("settings.developer"),
+                                    icon = { SettingsEntryIcon(SettingsAccents.Teal, iconExtension) },
+                                    onClick = onOpenDeveloper,
+                                )
+                            }
                         }
                     }
                 }

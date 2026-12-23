@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.InterceptBack
+import com.kelsuita.starroad.data.DataDisplayConfig
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
@@ -91,6 +92,7 @@ internal fun DetailListPage(
     currencies: Map<Int, CurrencyEntity>,
     monthStart: Int,
     amountsHidden: Boolean,
+    dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     detailRepository: DetailRepository,
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -138,8 +140,9 @@ internal fun DetailListPage(
             else -> null
         }
     }
-    val filtered = remember(details, filterCriteria, activeRange) {
+    val filtered = remember(details, filterCriteria, activeRange, dataDisplay.hideSystemDetails) {
         DetailFilterEngine.filter(details, filterCriteria.copy(range = activeRange))
+            .let { list -> if (dataDisplay.hideSystemDetails) list.filter { it.detailType != 4 } else list }
     }
     val summary = remember(filtered) { DetailFilterEngine.summarize(filtered) }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
@@ -375,6 +378,7 @@ internal fun DetailListPage(
                                             accountName = accountNames[d.accountId],
                                             currencyCode = currencies[d.currencyId]?.code ?: baseCode,
                                             amountsHidden = amountsHidden,
+                                            dataDisplay = dataDisplay,
                                             selectionMode = selectionMode,
                                             selected = d.id in selectedIds,
                                             onClick = {
@@ -440,6 +444,7 @@ internal fun DetailListPage(
                                             accountName = accountNames[d.accountId],
                                             currencyCode = currencies[d.currencyId]?.code ?: baseCode,
                                             amountsHidden = amountsHidden,
+                                            dataDisplay = dataDisplay,
                                             selectionMode = selectionMode,
                                             selected = d.id in selectedIds,
                                             onClick = {
@@ -530,11 +535,13 @@ internal fun DetailListRow(
     accountName: String?,
     currencyCode: String,
     amountsHidden: Boolean,
+    dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     selectionMode: Boolean = false,
     selected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
+    val style = dataDisplay.detailStyle
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val isExpense = detail.detailType == 0
     val isIncome = detail.detailType == 1
@@ -543,7 +550,7 @@ internal fun DetailListRow(
         isIncome -> incomeColor()
         else -> MiuixTheme.colorScheme.onSurface
     }
-    val title = detail.smallTypeName?.takeIf { it.isNotBlank() }
+    val baseTitle = detail.smallTypeName?.takeIf { it.isNotBlank() }
         ?: detail.bigTypeName?.takeIf { it.isNotBlank() }
         ?: when (detail.detailType) {
             0 -> tr("detail.type.expense")
@@ -552,12 +559,17 @@ internal fun DetailListRow(
             3 -> tr("detail.type.borrow")
             else -> tr("detail.type.system")
         }
+    val title = if (style.showBigCategory && !detail.bigTypeName.isNullOrBlank() && detail.bigTypeName != baseTitle) {
+        "${detail.bigTypeName} - $baseTitle"
+    } else {
+        baseTitle
+    }
     val subParts = buildList {
-        if (!detail.remark.isNullOrBlank()) add(detail.remark)
-        if (!accountName.isNullOrBlank()) add(accountName)
-        if (!detail.tagName.isNullOrBlank()) add(detail.tagName)
-        if (!detail.shopName.isNullOrBlank()) add(detail.shopName)
-        if (detail.timeMs > 0L) add(timeFmt.format(Date(detail.timeMs)))
+        if (style.showRemark && !detail.remark.isNullOrBlank()) add(detail.remark)
+        if (style.showAccount && !accountName.isNullOrBlank()) add(accountName)
+        if (style.showTag && !detail.tagName.isNullOrBlank()) add(detail.tagName)
+        if (style.showShop && !detail.shopName.isNullOrBlank()) add(detail.shopName)
+        if (dataDisplay.showRecordTime && detail.timeMs > 0L) add(timeFmt.format(Date(detail.timeMs)))
     }
     val badgeColor = when (detail.detailType) {
         0 -> SettingsAccents.Red
@@ -574,7 +586,11 @@ internal fun DetailListRow(
     val amtText = if (amountsHidden) {
         Money.MASKED
     } else {
-        sign + Money.format(abs(detail.amountCents), currencyCode = currencyCode)
+        sign + Money.format(
+            abs(detail.amountCents),
+            currencyCode = currencyCode,
+            grouping = style.useThousandSeparator,
+        )
     }
 
     Box(
@@ -587,7 +603,7 @@ internal fun DetailListRow(
     ) {
         BasicComponent(
             title = title,
-            summary = subParts.joinToString(" · "),
+            summary = subParts.joinToString(if (style.remarkSingleLine) "\n" else " · "),
             startAction = {
                 if (selectionMode) {
                     Checkbox(

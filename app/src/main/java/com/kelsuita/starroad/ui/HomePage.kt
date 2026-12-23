@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.kelsuita.starroad.data.HomeCustomConfig
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
@@ -83,6 +84,9 @@ internal fun HomePage(
     amountsHidden: Boolean,
     fabPosition: Int = 0,
     coverRelPath: String? = null,
+    homeConfig: HomeCustomConfig = HomeCustomConfig(),
+    hideSystemDetails: Boolean = true,
+    onCoverClick: () -> Unit = {},
     onToggleAmountsHidden: () -> Unit,
     onOpenBookPicker: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -105,17 +109,21 @@ internal fun HomePage(
     val baseCurrencyCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
     val nowMs = remember(details.size) { System.currentTimeMillis() }
 
-    val metric1 = remember(details, netAssets, monthStart, weekStart, nowMs) {
-        HomeSummaryCalculator.metricValue(HomeMetric.MONTH_BALANCE, details, netAssets, nowMs, monthStart, weekStart)
+    val m1 = remember(homeConfig.metric1Id) { HomeMetric.fromId(homeConfig.metric1Id) }
+    val m2 = remember(homeConfig.metric2Id) { HomeMetric.fromId(homeConfig.metric2Id) }
+    val m3 = remember(homeConfig.metric3Id) { HomeMetric.fromId(homeConfig.metric3Id) }
+    val metric1 = remember(details, netAssets, monthStart, weekStart, nowMs, m1) {
+        HomeSummaryCalculator.metricValue(m1, details, netAssets, nowMs, monthStart, weekStart)
     }
-    val metric2 = remember(details, netAssets, monthStart, weekStart, nowMs) {
-        HomeSummaryCalculator.metricValue(HomeMetric.MONTH_INCOME, details, netAssets, nowMs, monthStart, weekStart)
+    val metric2 = remember(details, netAssets, monthStart, weekStart, nowMs, m2) {
+        HomeSummaryCalculator.metricValue(m2, details, netAssets, nowMs, monthStart, weekStart)
     }
-    val metric3 = remember(details, netAssets, monthStart, weekStart, nowMs) {
-        HomeSummaryCalculator.metricValue(HomeMetric.MONTH_EXPENSE, details, netAssets, nowMs, monthStart, weekStart)
+    val metric3 = remember(details, netAssets, monthStart, weekStart, nowMs, m3) {
+        HomeSummaryCalculator.metricValue(m3, details, netAssets, nowMs, monthStart, weekStart)
     }
-    val recentDetails = remember(details, recentCount) {
-        details.filter { it.isDeleted == 0 && it.isPre == 0 }.take(recentCount.coerceIn(4, 6))
+    val recentDetails = remember(details, recentCount, hideSystemDetails) {
+        details.filter { it.isDeleted == 0 && it.isPre == 0 && (!hideSystemDetails || it.detailType != 4) }
+            .take(recentCount.coerceIn(4, 6))
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val timeFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
@@ -190,14 +198,16 @@ internal fun HomePage(
                 ) {
                     item(key = "home_cover") {
                         HomeCoverCard(
-                            primaryLabel = tr(HomeMetric.MONTH_BALANCE.labelKey),
+                            primaryLabel = tr(m1.labelKey),
                             primaryAmount = Money.format(metric1, currencyCode = baseCurrencyCode, hidden = amountsHidden),
-                            secondLabel = tr(HomeMetric.MONTH_INCOME.labelKey),
+                            secondLabel = tr(m2.labelKey),
                             secondAmount = Money.format(metric2, currencyCode = baseCurrencyCode, hidden = amountsHidden),
-                            thirdLabel = tr(HomeMetric.MONTH_EXPENSE.labelKey),
+                            thirdLabel = tr(m3.labelKey),
                             thirdAmount = Money.format(metric3, currencyCode = baseCurrencyCode, hidden = amountsHidden),
                             amountsHidden = amountsHidden,
                             coverRelPath = coverRelPath,
+                            coverTextDark = homeConfig.coverTextDark,
+                            onCoverClick = onCoverClick,
                             onToggleHidden = onToggleAmountsHidden,
                         )
                     }
@@ -404,6 +414,8 @@ private fun HomeCoverCard(
     thirdAmount: String,
     amountsHidden: Boolean,
     coverRelPath: String?,
+    coverTextDark: Boolean,
+    onCoverClick: () -> Unit,
     onToggleHidden: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -421,6 +433,9 @@ private fun HomeCoverCard(
             }
         }
     }
+    val fg = if (coverTextDark) Color(0xFF1B2340) else Color.White
+    val fgSub = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.85f)
+    val fgLabel = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.78f)
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
@@ -442,10 +457,16 @@ private fun HomeCoverCard(
                         .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF)))),
                 )
             }
+            val scrim = if (coverTextDark) {
+                Brush.verticalGradient(colors = listOf(Color.White.copy(alpha = if (bmp != null) 0.36f else 0.25f), Color.White.copy(alpha = if (bmp != null) 0.68f else 0.45f)))
+            } else {
+                Brush.verticalGradient(colors = listOf(Color.Black.copy(alpha = if (bmp != null) 0.25f else 0.08f), Color.Black.copy(alpha = if (bmp != null) 0.56f else 0.34f)))
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(colors = listOf(Color.Black.copy(alpha = if (bmp != null) 0.25f else 0.08f), Color.Black.copy(alpha = if (bmp != null) 0.56f else 0.34f))))
+                    .background(scrim)
+                    .clickable(onClick = onCoverClick)
                     .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -457,13 +478,13 @@ private fun HomeCoverCard(
                         Text(
                             text = primaryLabel,
                             style = MiuixTheme.textStyles.body2,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = fgSub,
                         )
                         IconButton(onClick = onToggleHidden, modifier = Modifier.size(32.dp)) {
                             Icon(
                                 imageVector = if (amountsHidden) iconHide else iconShow,
                                 contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                                tint = Color.White.copy(alpha = 0.9f),
+                                tint = fg.copy(alpha = 0.9f),
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -473,7 +494,7 @@ private fun HomeCoverCard(
                         text = primaryAmount,
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White,
+                        color = fg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -483,23 +504,23 @@ private fun HomeCoverCard(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(secondLabel, style = MiuixTheme.textStyles.footnote1, color = Color.White.copy(alpha = 0.78f))
+                            Text(secondLabel, style = MiuixTheme.textStyles.footnote1, color = fgLabel)
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = secondAmount,
                                 style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White,
+                                color = fg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(thirdLabel, style = MiuixTheme.textStyles.footnote1, color = Color.White.copy(alpha = 0.78f))
+                            Text(thirdLabel, style = MiuixTheme.textStyles.footnote1, color = fgLabel)
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = thirdAmount,
                                 style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White,
+                                color = fg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )

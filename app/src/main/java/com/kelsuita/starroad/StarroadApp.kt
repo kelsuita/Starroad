@@ -28,9 +28,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.AccountingSettings
+import com.kelsuita.starroad.data.AppLanguage
+import com.kelsuita.starroad.data.AppUpdates
 import com.kelsuita.starroad.data.Appearance
+import com.kelsuita.starroad.data.DisplaySettings
+import com.kelsuita.starroad.data.ExtensionSettings
+import com.kelsuita.starroad.data.ReminderSettings
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.data.navTabOrderForPreset
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
@@ -38,6 +44,7 @@ import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.NetAssetsCalculator
 import com.kelsuita.starroad.sync.lch.LchImportRepository
+import com.kelsuita.starroad.ui.AboutPage
 import com.kelsuita.starroad.ui.AccountDetailPage
 import com.kelsuita.starroad.ui.AccountEditPage
 import com.kelsuita.starroad.ui.AccountSortPage
@@ -54,22 +61,34 @@ import com.kelsuita.starroad.ui.CategoryManagePage
 import com.kelsuita.starroad.ui.ChartPlaceholderPage
 import com.kelsuita.starroad.ui.CommonRemarkManagePage
 import com.kelsuita.starroad.ui.CreatePreferencesPage
+import com.kelsuita.starroad.ui.CreditsPage
 import com.kelsuita.starroad.ui.CurrencyManagePage
+import com.kelsuita.starroad.ui.CustomHomeSettingsPage
 import com.kelsuita.starroad.ui.DetailCreatePage
 import com.kelsuita.starroad.ui.DetailListPage
+import com.kelsuita.starroad.ui.DetailListStylePage
 import com.kelsuita.starroad.ui.DetailSearchPage
+import com.kelsuita.starroad.ui.DeveloperOptionsPage
+import com.kelsuita.starroad.ui.ExtensionPage
+import com.kelsuita.starroad.ui.FeatureSwitchesPage
 import com.kelsuita.starroad.ui.HomePage
 import com.kelsuita.starroad.ui.LinkSettingsPage
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.MemberManagePage
 import com.kelsuita.starroad.ui.MorePage
+import com.kelsuita.starroad.ui.NavigationBarSettingsPage
+import com.kelsuita.starroad.ui.NotificationSettingsPage
+import com.kelsuita.starroad.ui.RecycleBinPage
 import com.kelsuita.starroad.ui.ReimbursementSettingsPage
 import com.kelsuita.starroad.ui.RemarkSettingsPage
 import com.kelsuita.starroad.ui.SettingsPage
 import com.kelsuita.starroad.ui.ShopManagePage
 import com.kelsuita.starroad.ui.StarroadNavigationBar
 import com.kelsuita.starroad.ui.TagManagePage
+import com.kelsuita.starroad.ui.ThemeSettingsPage
+import com.kelsuita.starroad.ui.UpdateAvailableDialog
+import com.kelsuita.starroad.ui.UrlSchemeDocsPage
 import com.kelsuita.starroad.ui.iconAccounts
 import com.kelsuita.starroad.ui.iconChart
 import com.kelsuita.starroad.ui.iconHome
@@ -135,6 +154,18 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object ActionOptions : StarroadRoute
     @Serializable data object ReimbursementSettings : StarroadRoute
     @Serializable data object LinkSettings : StarroadRoute
+    @Serializable data object ThemeSettings : StarroadRoute
+    @Serializable data object NavBarSettings : StarroadRoute
+    @Serializable data object CustomHome : StarroadRoute
+    @Serializable data object DetailListStyle : StarroadRoute
+    @Serializable data object FeatureSwitches : StarroadRoute
+    @Serializable data object DeveloperOptions : StarroadRoute
+    @Serializable data object Notifications : StarroadRoute
+    @Serializable data object Extension : StarroadRoute
+    @Serializable data object UrlSchemeDocs : StarroadRoute
+    @Serializable data object RecycleBin : StarroadRoute
+    @Serializable data object About : StarroadRoute
+    @Serializable data object Credits : StarroadRoute
     @Serializable data object Backup : StarroadRoute
     @Serializable data object AutoAccounting : StarroadRoute
 }
@@ -148,9 +179,22 @@ internal fun StarroadApp(
     masterDataRepository: MasterDataRepository,
     appearance: Appearance,
     accountingSettings: AccountingSettings,
+    displaySettings: DisplaySettings,
+    reminderSettings: ReminderSettings,
+    extensionSettings: ExtensionSettings,
+    developerMode: Boolean,
+    monetAvailable: Boolean,
     dark: Boolean,
+    pendingDeepRoute: String?,
+    onClearDeepRoute: () -> Unit,
     onToggleAmountsHidden: () -> Unit,
+    onUpdateAppearance: (Appearance) -> Unit,
     onUpdateAccountingSettings: (AccountingSettings) -> Unit,
+    onUpdateDisplaySettings: (DisplaySettings) -> Unit,
+    onUpdateReminderSettings: (ReminderSettings) -> Unit,
+    onUpdateExtensionSettings: (ExtensionSettings) -> Unit,
+    onSetDeveloperMode: (Boolean) -> Unit,
+    onLanguageChange: (AppLanguage) -> Unit,
 ) {
     val pageBackground = MiuixTheme.colorScheme.background
     val blurActive = LocalBlurActive.current
@@ -172,6 +216,24 @@ internal fun StarroadApp(
     var navJob by remember { mutableStateOf<Job?>(null) }
     var navBarInteracting by remember { mutableStateOf(false) }
     var showHomeBookPicker by remember { mutableStateOf(false) }
+    var devTapCount by remember { mutableIntStateOf(0) }
+    val updateState by AppUpdates.state.collectAsState()
+    val updateDownload by AppUpdates.download.collectAsState()
+    val updateDialogRelease by AppUpdates.dialogRelease.collectAsState()
+
+    LaunchedEffect(pendingDeepRoute) {
+        val target = pendingDeepRoute ?: return@LaunchedEffect
+        when {
+            target == "detail_create" -> backStack.add(StarroadRoute.DetailCreate())
+            target.startsWith("account_detail:") -> target.removePrefix("account_detail:").toLongOrNull()?.let {
+                backStack.add(StarroadRoute.AccountDetail(it))
+            }
+            target.startsWith("detail_edit:") -> target.removePrefix("detail_edit:").toLongOrNull()?.let {
+                backStack.add(StarroadRoute.DetailCreate(editDetailId = it))
+            }
+        }
+        onClearDeepRoute()
+    }
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.currentPage }.collect { page ->
@@ -206,6 +268,9 @@ internal fun StarroadApp(
     val accounts by remember(database) { database.accountDao().observeActiveAccounts() }.collectAsState(emptyList())
     val accountGroups by remember(database) { database.accountDao().observeActiveGroups() }.collectAsState(emptyList())
     val allDetails by remember(database) { database.detailDao().observeAllActive() }.collectAsState(emptyList())
+    val deletedDetails by remember(database) { database.detailDao().observeDeleted() }.collectAsState(emptyList())
+    val deletedAccounts by remember(database) { database.accountDao().observeDeletedAccounts() }.collectAsState(emptyList())
+    val deletedBooks by remember(database) { database.bookDao().observeDeleted() }.collectAsState(emptyList())
     val importLogs by remember(database) { database.importDao().observeLogs() }.collectAsState(emptyList())
 
     val configMap = remember(configEntries) { configEntries.associate { it.key to it.value } }
@@ -247,12 +312,18 @@ internal fun StarroadApp(
         )
     }
 
-    val navItems = listOf(
+    val tabOrder = remember(displaySettings.dataDisplay.navOrderPreset) {
+        navTabOrderForPreset(displaySettings.dataDisplay.navOrderPreset)
+    }
+    val navMeta = listOf(
         tr("nav.home") to iconHome,
         tr("nav.accounts") to iconAccounts,
         tr("nav.chart") to iconChart,
         tr("nav.more") to iconMore,
     )
+    val navItems = remember(tabOrder, navMeta) {
+        tabOrder.map { navMeta[it] }
+    }
 
     fun selectTab(index: Int) {
         val target = index.coerceIn(0, 3)
@@ -349,7 +420,7 @@ internal fun StarroadApp(
                                         },
                                     ),
                             ) { page ->
-                                when (page) {
+                                when (tabOrder.getOrElse(page) { page }) {
                                     0 -> HomePage(
                                         currentBook = currentBook,
                                         accounts = accounts,
@@ -358,10 +429,19 @@ internal fun StarroadApp(
                                         netAssets = netAssets,
                                         monthStart = monthStart,
                                         weekStart = weekStart,
-                                        recentCount = recentCount,
+                                        recentCount = displaySettings.home.recentCount,
                                         amountsHidden = appearance.amountsHidden,
                                         fabPosition = accountingSettings.fabPosition,
                                         coverRelPath = currentBook?.let { configMap[MasterDataRules.bookCoverConfigKey(it.id)] },
+                                        homeConfig = displaySettings.home,
+                                        hideSystemDetails = displaySettings.dataDisplay.hideSystemDetails,
+                                        onCoverClick = {
+                                            if (displaySettings.home.coverClickToBook) {
+                                                backStack.add(StarroadRoute.BookManage)
+                                            } else {
+                                                backStack.add(StarroadRoute.CustomHome)
+                                            }
+                                        },
                                         onToggleAmountsHidden = onToggleAmountsHidden,
                                         onOpenBookPicker = { showHomeBookPicker = true },
                                         onOpenSearch = { backStack.add(StarroadRoute.DetailSearch) },
@@ -380,6 +460,15 @@ internal fun StarroadApp(
                                         netAssets = netAssets,
                                         amountsHidden = appearance.amountsHidden,
                                         accountSortMode = accountingSettings.accountSortMode,
+                                        coverRelPath = currentBook?.let { configMap[MasterDataRules.bookCoverConfigKey(it.id)] },
+                                        coverTextDark = displaySettings.home.coverTextDark,
+                                        onCoverClick = {
+                                            if (displaySettings.home.coverClickToBook) {
+                                                backStack.add(StarroadRoute.BookManage)
+                                            } else {
+                                                onToggleAmountsHidden()
+                                            }
+                                        },
                                         onToggleAmountsHidden = onToggleAmountsHidden,
                                         onSetGroupClosed = { groupId, closed ->
                                             scope.launch {
@@ -395,7 +484,7 @@ internal fun StarroadApp(
                                     else -> MorePage(
                                         onOpenAutoAccounting = { backStack.add(StarroadRoute.AutoAccounting) },
                                         onOpenBackup = { backStack.add(StarroadRoute.Backup) },
-                                        onOpenRecycle = { showNotice(tr("more.recycle_coming_soon")) },
+                                        onOpenRecycle = { backStack.add(StarroadRoute.RecycleBin) },
                                         onOpenSettings = { backStack.add(StarroadRoute.SettingsRoot) },
                                         contentPadding = shellPadding,
                                     )
@@ -515,6 +604,7 @@ internal fun StarroadApp(
                             currencies = currencies,
                             monthStart = monthStart,
                             amountsHidden = appearance.amountsHidden,
+                            dataDisplay = displaySettings.dataDisplay,
                             detailRepository = detailRepository,
                             onBack = { backStack.removeLastOrNull() },
                             onOpenSearch = { backStack.add(StarroadRoute.DetailSearch) },
@@ -599,10 +689,17 @@ internal fun StarroadApp(
                     entry<StarroadRoute.SettingsRoot> {
                         SettingsPage(
                             currentBookName = currentBook?.name ?: tr("common.default_book"),
+                            developerMode = developerMode,
                             onBack = { backStack.removeLastOrNull() },
                             onOpenBookData = { backStack.add(StarroadRoute.BookData) },
+                            onOpenTheme = { backStack.add(StarroadRoute.ThemeSettings) },
                             onOpenAccountingSettings = { backStack.add(StarroadRoute.AccountingSettings) },
+                            onOpenNotifications = { backStack.add(StarroadRoute.Notifications) },
+                            onOpenExtension = { backStack.add(StarroadRoute.Extension) },
                             onOpenBackup = { backStack.add(StarroadRoute.Backup) },
+                            onOpenRecycle = { backStack.add(StarroadRoute.RecycleBin) },
+                            onOpenAbout = { backStack.add(StarroadRoute.About) },
+                            onOpenDeveloper = { backStack.add(StarroadRoute.DeveloperOptions) },
                             onPendingItemClick = { showNotice(tr("settings.node_pending")) },
                         )
                     }
@@ -755,6 +852,149 @@ internal fun StarroadApp(
                         )
                     }
 
+                    entry<StarroadRoute.ThemeSettings> {
+                        ThemeSettingsPage(
+                            appearance = appearance,
+                            displaySettings = displaySettings,
+                            dark = dark,
+                            monetAvailable = monetAvailable,
+                            wideLayout = wideLayout,
+                            onUpdateAppearance = onUpdateAppearance,
+                            onUpdateDisplay = onUpdateDisplaySettings,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenNavBar = { backStack.add(StarroadRoute.NavBarSettings) },
+                            onOpenCustomHome = { backStack.add(StarroadRoute.CustomHome) },
+                            onOpenDetailStyle = { backStack.add(StarroadRoute.DetailListStyle) },
+                            onOpenFeatureSwitches = { backStack.add(StarroadRoute.FeatureSwitches) },
+                        )
+                    }
+
+                    entry<StarroadRoute.NavBarSettings> {
+                        NavigationBarSettingsPage(
+                            appearance = appearance,
+                            navItems = navItems,
+                            dark = dark,
+                            onUpdateAppearance = onUpdateAppearance,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.CustomHome> {
+                        CustomHomeSettingsPage(
+                            currentBook = currentBook,
+                            configMap = configMap,
+                            displaySettings = displaySettings,
+                            masterRepo = masterDataRepository,
+                            onUpdateDisplay = onUpdateDisplaySettings,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.DetailListStyle> {
+                        DetailListStylePage(
+                            displaySettings = displaySettings,
+                            onUpdateDisplay = onUpdateDisplaySettings,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.FeatureSwitches> {
+                        FeatureSwitchesPage(
+                            displaySettings = displaySettings,
+                            onUpdateDisplay = onUpdateDisplaySettings,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.DeveloperOptions> {
+                        DeveloperOptionsPage(
+                            appearance = appearance,
+                            onUpdateAppearance = onUpdateAppearance,
+                            onDisableDeveloperMode = { onSetDeveloperMode(false) },
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.Notifications> {
+                        NotificationSettingsPage(
+                            settings = reminderSettings,
+                            onUpdate = onUpdateReminderSettings,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.Extension> {
+                        ExtensionPage(
+                            settings = extensionSettings,
+                            onUpdate = onUpdateExtensionSettings,
+                            onOpenUrlSchemeDocs = { backStack.add(StarroadRoute.UrlSchemeDocs) },
+                            onOpenAutoAccounting = { backStack.add(StarroadRoute.AutoAccounting) },
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.UrlSchemeDocs> {
+                        UrlSchemeDocsPage(
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.RecycleBin> {
+                        RecycleBinPage(
+                            deletedDetails = deletedDetails,
+                            deletedAccounts = deletedAccounts,
+                            deletedBooks = deletedBooks,
+                            currencies = currencies,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.About> {
+                        AboutPage(
+                            versionName = BuildConfig.VERSION_NAME,
+                            updateState = updateState,
+                            updateDownload = updateDownload,
+                            onCheckUpdate = {
+                                if (updateState is AppUpdates.State.Available || updateDownload !is AppUpdates.Download.Idle) {
+                                    AppUpdates.reopenDialog()
+                                } else {
+                                    AppUpdates.checkManually(
+                                        currentVersionName = BuildConfig.VERSION_NAME,
+                                        onUpToDate = { showNotice(tr("about.update_latest")) },
+                                        onFailed = { showNotice(tr("about.update_failed_summary")) },
+                                    )
+                                }
+                            },
+                            onIconClick = {
+                                if (developerMode) {
+                                    showNotice(tr("developer.already_enabled"))
+                                } else {
+                                    devTapCount++
+                                    val left = 10 - devTapCount
+                                    if (left <= 0) {
+                                        devTapCount = 0
+                                        onSetDeveloperMode(true)
+                                        showNotice(tr("developer.enabled"))
+                                    } else if (left <= 4) {
+                                        showNotice(tr("developer.countdown", left))
+                                    }
+                                }
+                            },
+                            onLanguageChange = onLanguageChange,
+                            onOpenCredits = { backStack.add(StarroadRoute.Credits) },
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.Credits> {
+                        CreditsPage(onBack = { backStack.removeLastOrNull() })
+                    }
+
                     entry<StarroadRoute.Backup> {
                         BackupPage(
                             importRepository = importRepository,
@@ -779,6 +1019,13 @@ internal fun StarroadApp(
                     scope.launch { detailRepository.switchCurrentBook(target.id) }
                 },
                 onDismiss = { showHomeBookPicker = false },
+            )
+
+            UpdateAvailableDialog(
+                release = updateDialogRelease,
+                download = updateDownload,
+                onDismiss = { AppUpdates.dismissDialog() },
+                onShowNotice = ::showNotice,
             )
         }
     }
