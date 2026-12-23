@@ -40,6 +40,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kelsuita.starroad.data.AccountingSettings
+import com.kelsuita.starroad.data.RestartResetKeys
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.BookEntity
@@ -88,6 +90,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun DetailCreatePage(
     editDetailId: Long?,
     initialDateMs: Long?,
+    initialAccountId: Long? = null,
+    accountingSettings: AccountingSettings = AccountingSettings(),
     currentBook: BookEntity?,
     books: List<BookEntity>,
     accounts: List<AccountEntity>,
@@ -117,9 +121,13 @@ internal fun DetailCreatePage(
     var loadedSystemDetail by remember { mutableStateOf<DetailEntity?>(null) }
     var isEditingLoaded by remember { mutableStateOf(editDetailId == null) }
 
-    var detailType by remember { mutableIntStateOf(0) } // 0..3
+    var detailType by remember {
+        mutableIntStateOf(
+            if (editDetailId == null) accountingSettings.initialDetailType.coerceIn(0, 3) else 0,
+        )
+    } // 0..3
     var calcState by remember { mutableStateOf(CalculatorState("0")) }
-    var showOperators by remember { mutableStateOf(false) }
+    var showOperators by remember { mutableStateOf(accountingSettings.keypadShowOperatorsByDefault) }
 
     var selectedBigId by remember { mutableLongStateOf(0L) }
     var selectedSmallId by remember { mutableLongStateOf(0L) }
@@ -199,8 +207,9 @@ internal fun DetailCreatePage(
     val typedSmalls = remember(smallCategories, detailType) {
         smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
     }
-    val quickSmalls = remember(typedSmalls) {
-        typedSmalls.sortedWith(compareByDescending<CategorySmallEntity> { it.commonlyOrder }.thenByDescending { it.useCount }.thenBy { it.sortOrder }).take(7)
+    val quickSmalls = remember(typedSmalls, accountingSettings.commonCategoryCount) {
+        val cap = (accountingSettings.commonCategoryCount - 1).coerceIn(7, 15)
+        typedSmalls.sortedWith(compareByDescending<CategorySmallEntity> { it.commonlyOrder }.thenByDescending { it.useCount }.thenBy { it.sortOrder }).take(cap)
     }
 
     LaunchedEffect(detailType, typedSmalls, editDetailId) {
@@ -212,9 +221,10 @@ internal fun DetailCreatePage(
             }
         }
     }
-    LaunchedEffect(accounts, editDetailId, defaultAccountId) {
+    LaunchedEffect(accounts, editDetailId, defaultAccountId, initialAccountId) {
         if (editDetailId == null && selectedAccountId == 0L && accounts.isNotEmpty()) {
-            selectedAccountId = accounts.firstOrNull { it.id == defaultAccountId }?.id
+            selectedAccountId = initialAccountId?.let { id -> accounts.firstOrNull { it.id == id }?.id }
+                ?: accounts.firstOrNull { it.id == defaultAccountId }?.id
                 ?: accounts.firstOrNull { it.isHidden == 0 }?.id
                 ?: accounts.first().id
         }
@@ -264,12 +274,30 @@ internal fun DetailCreatePage(
                 is SaveDetailResult.Success -> {
                     onShowNotice(tr("common.saved"))
                     if (saveAndAgain && editDetailId == null) {
-                        // Reset amount, remark, refunds per default DetailRestartConfig; keep date/category/account.
-                        calcState = CalculatorState("0")
-                        remarkState.setTextAndPlaceCursorAtEnd("")
-                        multiAccounts = emptyList()
-                        refunds = emptyList()
-                        preferentialCents = 0L
+                        val resets = accountingSettings.restartResetItems
+                        if (RestartResetKeys.AMOUNT in resets) {
+                            calcState = CalculatorState("0")
+                            preferentialCents = 0L
+                        }
+                        if (RestartResetKeys.REMARK in resets) {
+                            remarkState.setTextAndPlaceCursorAtEnd("")
+                        }
+                        if (RestartResetKeys.IMAGE in resets) {
+                            multiAccounts = emptyList()
+                            refunds = emptyList()
+                        }
+                        if (RestartResetKeys.DATE in resets) {
+                            timeMs = System.currentTimeMillis()
+                        }
+                        if (RestartResetKeys.TAG in resets) {
+                            selectedTagId = 0L
+                        }
+                        if (RestartResetKeys.MEMBER in resets) {
+                            selectedMemberId = 0L
+                        }
+                        if (RestartResetKeys.SHOP in resets) {
+                            selectedShopId = 0L
+                        }
                     } else {
                         onBack()
                     }
@@ -693,6 +721,9 @@ internal fun DetailCreatePage(
                 NumericKeypad(
                     showOperators = showOperators,
                     hasPendingOperator = calcState.hasPendingOperator,
+                    hapticEnabled = accountingSettings.keypadHaptic,
+                    reverseDigits = accountingSettings.keypadReverseDigits,
+                    largeSize = accountingSettings.keypadSizeLarge,
                     onToggleOperators = { showOperators = !showOperators },
                     onDigit = { calcState = CalculatorEngine.inputDigit(calcState, it) },
                     onDecimal = { calcState = CalculatorEngine.inputDecimal(calcState) },

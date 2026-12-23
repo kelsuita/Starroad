@@ -1,5 +1,7 @@
 package com.kelsuita.starroad.ui
 
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,16 +20,24 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
@@ -71,6 +81,8 @@ internal fun HomePage(
     weekStart: Int,
     recentCount: Int,
     amountsHidden: Boolean,
+    fabPosition: Int = 0,
+    coverRelPath: String? = null,
     onToggleAmountsHidden: () -> Unit,
     onOpenBookPicker: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -154,18 +166,6 @@ internal fun HomePage(
                 },
             )
         },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = onAddClick,
-                modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
-            ) {
-                Icon(
-                    imageVector = iconAdd,
-                    contentDescription = tr("home.add_record"),
-                    tint = MiuixTheme.colorScheme.onPrimary,
-                )
-            }
-        },
     ) { innerPadding ->
         Box(
             modifier = Modifier
@@ -197,6 +197,7 @@ internal fun HomePage(
                             thirdLabel = tr(HomeMetric.MONTH_EXPENSE.labelKey),
                             thirdAmount = Money.format(metric3, currencyCode = baseCurrencyCode, hidden = amountsHidden),
                             amountsHidden = amountsHidden,
+                            coverRelPath = coverRelPath,
                             onToggleHidden = onToggleAmountsHidden,
                         )
                     }
@@ -368,6 +369,27 @@ internal fun HomePage(
                     }
                 }
             }
+            val fabAlign = when (fabPosition) {
+                1 -> Alignment.BottomCenter
+                2 -> Alignment.BottomStart
+                else -> Alignment.BottomEnd
+            }
+            FloatingActionButton(
+                onClick = onAddClick,
+                modifier = Modifier
+                    .align(fabAlign)
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 16.dp,
+                    ),
+            ) {
+                Icon(
+                    imageVector = iconAdd,
+                    contentDescription = tr("home.add_record"),
+                    tint = MiuixTheme.colorScheme.onPrimary,
+                )
+            }
         }
     }
 }
@@ -381,75 +403,107 @@ private fun HomeCoverCard(
     thirdLabel: String,
     thirdAmount: String,
     amountsHidden: Boolean,
+    coverRelPath: String?,
     onToggleHidden: () -> Unit,
 ) {
+    val context = LocalContext.current
+    val coverBitmap by produceState<ImageBitmap?>(initialValue = null, coverRelPath) {
+        value = if (coverRelPath.isNullOrBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                val file = File(context.filesDir, coverRelPath)
+                if (file.isFile) {
+                    runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
+                } else {
+                    null
+                }
+            }
+        }
+    }
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(0.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF))))
-                .background(Brush.verticalGradient(colors = listOf(Color.Black.copy(alpha = 0.08f), Color.Black.copy(alpha = 0.34f))))
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        text = primaryLabel,
-                        style = MiuixTheme.textStyles.body2,
-                        color = Color.White.copy(alpha = 0.85f),
-                    )
-                    IconButton(onClick = onToggleHidden, modifier = Modifier.size(32.dp)) {
-                        Icon(
-                            imageVector = if (amountsHidden) iconHide else iconShow,
-                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                            tint = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    text = primaryAmount,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        Box(modifier = Modifier.fillMaxWidth()) {
+            val bmp = coverBitmap
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
                 )
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(secondLabel, style = MiuixTheme.textStyles.footnote1, color = Color.White.copy(alpha = 0.78f))
-                        Spacer(Modifier.height(2.dp))
+            } else {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF)))),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Brush.verticalGradient(colors = listOf(Color.Black.copy(alpha = if (bmp != null) 0.25f else 0.08f), Color.Black.copy(alpha = if (bmp != null) 0.56f else 0.34f))))
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
                         Text(
-                            text = secondAmount,
-                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            text = primaryLabel,
+                            style = MiuixTheme.textStyles.body2,
+                            color = Color.White.copy(alpha = 0.85f),
                         )
+                        IconButton(onClick = onToggleHidden, modifier = Modifier.size(32.dp)) {
+                            Icon(
+                                imageVector = if (amountsHidden) iconHide else iconShow,
+                                contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                                tint = Color.White.copy(alpha = 0.9f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(thirdLabel, style = MiuixTheme.textStyles.footnote1, color = Color.White.copy(alpha = 0.78f))
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = thirdAmount,
-                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = primaryAmount,
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(secondLabel, style = MiuixTheme.textStyles.footnote1, color = Color.White.copy(alpha = 0.78f))
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = secondAmount,
+                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(thirdLabel, style = MiuixTheme.textStyles.footnote1, color = Color.White.copy(alpha = 0.78f))
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = thirdAmount,
+                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }

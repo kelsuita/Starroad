@@ -40,6 +40,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun NumericKeypad(
     showOperators: Boolean,
     hasPendingOperator: Boolean,
+    hapticEnabled: Boolean = true,
+    reverseDigits: Boolean = false,
+    largeSize: Boolean = false,
     onToggleOperators: () -> Unit,
     onDigit: (Char) -> Unit,
     onDecimal: () -> Unit,
@@ -57,9 +60,24 @@ internal fun NumericKeypad(
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val onSurface = MiuixTheme.colorScheme.onSurface
     val shape = RoundedCornerShape(14.dp)
+    val btnHeight = if (largeSize) 58 else 50
+    val btnFont = if (largeSize) 22 else 20
+    val digitRows = if (reverseDigits) {
+        listOf(
+            listOf('7', '8', '9'),
+            listOf('4', '5', '6'),
+            listOf('1', '2', '3'),
+        )
+    } else {
+        listOf(
+            listOf('1', '2', '3'),
+            listOf('4', '5', '6'),
+            listOf('7', '8', '9'),
+        )
+    }
 
     fun buzz() {
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
     Box(
@@ -102,11 +120,7 @@ internal fun NumericKeypad(
                     modifier = Modifier.weight(3f),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    listOf(
-                        listOf('1', '2', '3'),
-                        listOf('4', '5', '6'),
-                        listOf('7', '8', '9'),
-                    ).forEach { row ->
+                    digitRows.forEach { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -117,6 +131,8 @@ internal fun NumericKeypad(
                                     background = keyBg,
                                     contentColor = onSurface,
                                     shape = shape,
+                                    heightDp = btnHeight,
+                                    fontSizeSp = btnFont,
                                     modifier = Modifier.weight(1f),
                                     onClick = { buzz(); onDigit(d) },
                                 )
@@ -132,6 +148,7 @@ internal fun NumericKeypad(
                             background = if (showOperators) MiuixTheme.colorScheme.primaryContainer else opBg,
                             contentColor = if (showOperators) MiuixTheme.colorScheme.primary else onSurface,
                             shape = shape,
+                            heightDp = btnHeight,
                             fontSizeSp = 15,
                             modifier = Modifier.weight(1f),
                             onClick = { buzz(); onToggleOperators() },
@@ -141,6 +158,8 @@ internal fun NumericKeypad(
                             background = keyBg,
                             contentColor = onSurface,
                             shape = shape,
+                            heightDp = btnHeight,
+                            fontSizeSp = btnFont,
                             modifier = Modifier.weight(1f),
                             onClick = { buzz(); onDigit('0') },
                         )
@@ -149,6 +168,8 @@ internal fun NumericKeypad(
                             background = keyBg,
                             contentColor = onSurface,
                             shape = shape,
+                            heightDp = btnHeight,
+                            fontSizeSp = btnFont,
                             modifier = Modifier.weight(1f),
                             onClick = { buzz(); onDecimal() },
                         )
@@ -163,13 +184,13 @@ internal fun NumericKeypad(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(50.dp)
+                            .height(btnHeight.dp)
                             .clip(shape)
                             .background(opBg)
                             .combinedClickable(
                                 onClick = { buzz(); onBackspace() },
                                 onLongClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    if (hapticEnabled) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     onClear()
                                 },
                             ),
@@ -188,7 +209,7 @@ internal fun NumericKeypad(
                         contentColor = MiuixTheme.colorScheme.primary,
                         shape = shape,
                         fontSizeSp = 15,
-                        heightDp = 50,
+                        heightDp = btnHeight,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { buzz(); onSaveAgain() },
                     )
@@ -199,7 +220,7 @@ internal fun NumericKeypad(
                         contentColor = onPrimary,
                         shape = shape,
                         fontSizeSp = if (hasPendingOperator) 24 else 16,
-                        heightDp = 108,
+                        heightDp = btnHeight * 2 + 8,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { buzz(); onPrimaryAction() },
                     )

@@ -6,6 +6,7 @@ import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.repo.DetailRepository
+import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.sync.lch.LchImportRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,8 @@ class StarroadApplication : Application() {
         private set
     lateinit var detailRepository: DetailRepository
         private set
+    lateinit var masterDataRepository: MasterDataRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -32,6 +35,7 @@ class StarroadApplication : Application() {
         database = StarroadDatabase.getInstance(this)
         importRepository = LchImportRepository(database)
         detailRepository = DetailRepository(database)
+        masterDataRepository = MasterDataRepository(database)
         appScope.launch {
             DatabaseSeeder.seedIfNeeded(database)
         }

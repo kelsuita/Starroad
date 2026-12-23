@@ -27,29 +27,49 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.AccountingSettings
 import com.kelsuita.starroad.data.Appearance
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.repo.DetailRepository
+import com.kelsuita.starroad.data.repo.MasterDataRepository
+import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.NetAssetsCalculator
 import com.kelsuita.starroad.sync.lch.LchImportRepository
+import com.kelsuita.starroad.ui.AccountDetailPage
+import com.kelsuita.starroad.ui.AccountEditPage
+import com.kelsuita.starroad.ui.AccountSortPage
+import com.kelsuita.starroad.ui.AccountingSettingsPage
 import com.kelsuita.starroad.ui.AccountsPage
+import com.kelsuita.starroad.ui.ActionOptionsPage
 import com.kelsuita.starroad.ui.AutoAccountingPage
 import com.kelsuita.starroad.ui.BackupPage
+import com.kelsuita.starroad.ui.BookDataSettingsPage
+import com.kelsuita.starroad.ui.BookManagePage
 import com.kelsuita.starroad.ui.BookPickerSheet
 import com.kelsuita.starroad.ui.CalendarPage
+import com.kelsuita.starroad.ui.CategoryManagePage
 import com.kelsuita.starroad.ui.ChartPlaceholderPage
+import com.kelsuita.starroad.ui.CommonRemarkManagePage
+import com.kelsuita.starroad.ui.CreatePreferencesPage
+import com.kelsuita.starroad.ui.CurrencyManagePage
 import com.kelsuita.starroad.ui.DetailCreatePage
 import com.kelsuita.starroad.ui.DetailListPage
 import com.kelsuita.starroad.ui.DetailSearchPage
 import com.kelsuita.starroad.ui.HomePage
+import com.kelsuita.starroad.ui.LinkSettingsPage
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
+import com.kelsuita.starroad.ui.MemberManagePage
 import com.kelsuita.starroad.ui.MorePage
+import com.kelsuita.starroad.ui.ReimbursementSettingsPage
+import com.kelsuita.starroad.ui.RemarkSettingsPage
 import com.kelsuita.starroad.ui.SettingsPage
+import com.kelsuita.starroad.ui.ShopManagePage
 import com.kelsuita.starroad.ui.StarroadNavigationBar
+import com.kelsuita.starroad.ui.TagManagePage
 import com.kelsuita.starroad.ui.iconAccounts
 import com.kelsuita.starroad.ui.iconChart
 import com.kelsuita.starroad.ui.iconHome
@@ -89,11 +109,32 @@ import top.yukonga.miuix.kmp.utils.springAnimateToPage
 @Serializable
 internal sealed interface StarroadRoute : NavKey {
     @Serializable data object Root : StarroadRoute
-    @Serializable data class DetailCreate(val editDetailId: Long? = null, val initialDateMs: Long? = null) : StarroadRoute
+    @Serializable data class DetailCreate(
+        val editDetailId: Long? = null,
+        val initialDateMs: Long? = null,
+        val initialAccountId: Long? = null,
+    ) : StarroadRoute
     @Serializable data object DetailList : StarroadRoute
     @Serializable data object DetailSearch : StarroadRoute
     @Serializable data object Calendar : StarroadRoute
+    @Serializable data object AccountSort : StarroadRoute
+    @Serializable data class AccountDetail(val accountId: Long) : StarroadRoute
+    @Serializable data class AccountEdit(val accountId: Long? = null) : StarroadRoute
     @Serializable data object SettingsRoot : StarroadRoute
+    @Serializable data object BookManage : StarroadRoute
+    @Serializable data object BookData : StarroadRoute
+    @Serializable data class CategoryManage(val detailType: Int) : StarroadRoute
+    @Serializable data object TagManage : StarroadRoute
+    @Serializable data object ShopManage : StarroadRoute
+    @Serializable data object MemberManage : StarroadRoute
+    @Serializable data object CurrencyManage : StarroadRoute
+    @Serializable data object AccountingSettings : StarroadRoute
+    @Serializable data object CreatePreferences : StarroadRoute
+    @Serializable data object RemarkSettings : StarroadRoute
+    @Serializable data object CommonRemarkManage : StarroadRoute
+    @Serializable data object ActionOptions : StarroadRoute
+    @Serializable data object ReimbursementSettings : StarroadRoute
+    @Serializable data object LinkSettings : StarroadRoute
     @Serializable data object Backup : StarroadRoute
     @Serializable data object AutoAccounting : StarroadRoute
 }
@@ -104,9 +145,12 @@ internal fun StarroadApp(
     database: StarroadDatabase,
     importRepository: LchImportRepository,
     detailRepository: DetailRepository,
+    masterDataRepository: MasterDataRepository,
     appearance: Appearance,
+    accountingSettings: AccountingSettings,
     dark: Boolean,
     onToggleAmountsHidden: () -> Unit,
+    onUpdateAccountingSettings: (AccountingSettings) -> Unit,
 ) {
     val pageBackground = MiuixTheme.colorScheme.background
     val blurActive = LocalBlurActive.current
@@ -316,6 +360,8 @@ internal fun StarroadApp(
                                         weekStart = weekStart,
                                         recentCount = recentCount,
                                         amountsHidden = appearance.amountsHidden,
+                                        fabPosition = accountingSettings.fabPosition,
+                                        coverRelPath = currentBook?.let { configMap[MasterDataRules.bookCoverConfigKey(it.id)] },
                                         onToggleAmountsHidden = onToggleAmountsHidden,
                                         onOpenBookPicker = { showHomeBookPicker = true },
                                         onOpenSearch = { backStack.add(StarroadRoute.DetailSearch) },
@@ -333,12 +379,16 @@ internal fun StarroadApp(
                                         currencies = currencies,
                                         netAssets = netAssets,
                                         amountsHidden = appearance.amountsHidden,
+                                        accountSortMode = accountingSettings.accountSortMode,
                                         onToggleAmountsHidden = onToggleAmountsHidden,
                                         onSetGroupClosed = { groupId, closed ->
                                             scope.launch {
                                                 database.accountDao().setGroupClosed(groupId, if (closed) 1 else 0)
                                             }
                                         },
+                                        onOpenAddAccount = { backStack.add(StarroadRoute.AccountEdit(null)) },
+                                        onOpenSortAccounts = { backStack.add(StarroadRoute.AccountSort) },
+                                        onOpenAccountDetail = { id -> backStack.add(StarroadRoute.AccountDetail(id)) },
                                         contentPadding = shellPadding,
                                     )
                                     2 -> ChartPlaceholderPage(contentPadding = shellPadding)
@@ -428,6 +478,8 @@ internal fun StarroadApp(
                         DetailCreatePage(
                             editDetailId = route.editDetailId,
                             initialDateMs = route.initialDateMs,
+                            initialAccountId = route.initialAccountId,
+                            accountingSettings = accountingSettings,
                             currentBook = currentBook,
                             books = books,
                             accounts = accounts,
@@ -502,12 +554,204 @@ internal fun StarroadApp(
                         )
                     }
 
+                    entry<StarroadRoute.AccountDetail> { route ->
+                        val acc = accounts.firstOrNull { it.id == route.accountId }
+                        AccountDetailPage(
+                            account = acc,
+                            allDetails = allDetails,
+                            currencies = currencies,
+                            balanceCents = balances[route.accountId] ?: 0L,
+                            currentBookId = effectiveBookId,
+                            monthStart = monthStart,
+                            amountsHidden = appearance.amountsHidden,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onEditAccount = { id -> backStack.add(StarroadRoute.AccountEdit(id)) },
+                            onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
+                            onAddRecord = { id -> backStack.add(StarroadRoute.DetailCreate(initialAccountId = id)) },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.AccountEdit> { route ->
+                        val existing = route.accountId?.let { id -> accounts.firstOrNull { it.id == id } }
+                        AccountEditPage(
+                            existing = existing,
+                            currencies = currenciesList,
+                            currentBookId = effectiveBookId,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.AccountSort> {
+                        AccountSortPage(
+                            accounts = accounts,
+                            groups = accountGroups,
+                            settings = accountingSettings,
+                            onUpdateSettings = onUpdateAccountingSettings,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
                     entry<StarroadRoute.SettingsRoot> {
                         SettingsPage(
                             currentBookName = currentBook?.name ?: tr("common.default_book"),
                             onBack = { backStack.removeLastOrNull() },
+                            onOpenBookData = { backStack.add(StarroadRoute.BookData) },
+                            onOpenAccountingSettings = { backStack.add(StarroadRoute.AccountingSettings) },
                             onOpenBackup = { backStack.add(StarroadRoute.Backup) },
                             onPendingItemClick = { showNotice(tr("settings.node_pending")) },
+                        )
+                    }
+
+                    entry<StarroadRoute.BookData> {
+                        BookDataSettingsPage(
+                            currentBook = currentBook,
+                            smallCategories = smallCategories,
+                            tags = tags,
+                            members = members,
+                            shops = shops,
+                            currencies = currenciesList,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenCategories = { type -> backStack.add(StarroadRoute.CategoryManage(type)) },
+                            onOpenTags = { backStack.add(StarroadRoute.TagManage) },
+                            onOpenMembers = { backStack.add(StarroadRoute.MemberManage) },
+                            onOpenShops = { backStack.add(StarroadRoute.ShopManage) },
+                            onOpenCurrencies = { backStack.add(StarroadRoute.CurrencyManage) },
+                            onOpenBookManage = { backStack.add(StarroadRoute.BookManage) },
+                        )
+                    }
+
+                    entry<StarroadRoute.BookManage> {
+                        BookManagePage(
+                            books = books,
+                            currentBookId = effectiveBookId,
+                            currencies = currenciesList,
+                            configMap = configMap,
+                            masterRepo = masterDataRepository,
+                            onSwitchBook = { bookId ->
+                                scope.launch { detailRepository.switchCurrentBook(bookId) }
+                            },
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.CategoryManage> { route ->
+                        CategoryManagePage(
+                            detailType = route.detailType,
+                            bookId = effectiveBookId,
+                            bigCategories = bigCategories,
+                            smallCategories = smallCategories,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.TagManage> {
+                        TagManagePage(
+                            bookId = effectiveBookId,
+                            tags = tags,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.ShopManage> {
+                        ShopManagePage(
+                            bookId = effectiveBookId,
+                            shops = shops,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.MemberManage> {
+                        MemberManagePage(
+                            bookId = effectiveBookId,
+                            members = members,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.CurrencyManage> {
+                        CurrencyManagePage(
+                            currencies = currenciesList,
+                            masterRepo = masterDataRepository,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.AccountingSettings> {
+                        AccountingSettingsPage(
+                            settings = accountingSettings,
+                            onUpdate = onUpdateAccountingSettings,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenPreferences = { backStack.add(StarroadRoute.CreatePreferences) },
+                            onOpenReimbursement = { backStack.add(StarroadRoute.ReimbursementSettings) },
+                            onOpenLink = { backStack.add(StarroadRoute.LinkSettings) },
+                            onOpenCurrencies = { backStack.add(StarroadRoute.CurrencyManage) },
+                        )
+                    }
+
+                    entry<StarroadRoute.CreatePreferences> {
+                        CreatePreferencesPage(
+                            settings = accountingSettings,
+                            onUpdate = onUpdateAccountingSettings,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenRemarks = { backStack.add(StarroadRoute.RemarkSettings) },
+                            onOpenActionOptions = { backStack.add(StarroadRoute.ActionOptions) },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.RemarkSettings> {
+                        RemarkSettingsPage(
+                            settings = accountingSettings,
+                            onUpdate = onUpdateAccountingSettings,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenCommonRemarks = { backStack.add(StarroadRoute.CommonRemarkManage) },
+                        )
+                    }
+
+                    entry<StarroadRoute.CommonRemarkManage> {
+                        CommonRemarkManagePage(
+                            settings = accountingSettings,
+                            onUpdate = onUpdateAccountingSettings,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.ActionOptions> {
+                        ActionOptionsPage(
+                            settings = accountingSettings,
+                            onUpdate = onUpdateAccountingSettings,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.ReimbursementSettings> {
+                        ReimbursementSettingsPage(
+                            settings = accountingSettings,
+                            onUpdate = onUpdateAccountingSettings,
+                            onBack = { backStack.removeLastOrNull() },
+                        )
+                    }
+
+                    entry<StarroadRoute.LinkSettings> {
+                        LinkSettingsPage(
+                            settings = accountingSettings,
+                            onUpdate = onUpdateAccountingSettings,
+                            onBack = { backStack.removeLastOrNull() },
                         )
                     }
 

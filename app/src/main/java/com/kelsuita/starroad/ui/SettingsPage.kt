@@ -36,6 +36,8 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 internal fun SettingsPage(
     currentBookName: String,
     onBack: () -> Unit,
+    onOpenBookData: () -> Unit,
+    onOpenAccountingSettings: () -> Unit,
     onOpenBackup: () -> Unit,
     onPendingItemClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -101,7 +103,7 @@ internal fun SettingsPage(
                                 title = tr("settings.book_data"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Blue, iconBook) },
                                 endText = currentBookName,
-                                onClick = onPendingItemClick,
+                                onClick = onOpenBookData,
                             )
                         }
                     }
@@ -115,7 +117,7 @@ internal fun SettingsPage(
                             SettingsEntryRow(
                                 title = tr("settings.accounting"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Orange, iconAccounting) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenAccountingSettings,
                             )
                             SettingsEntryRow(
                                 title = tr("settings.notifications"),

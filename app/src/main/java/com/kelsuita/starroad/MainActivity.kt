@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var appearance by remember { mutableStateOf(prefs.appearance()) }
+            var accountingSettings by remember { mutableStateOf(prefs.accountingSettings()) }
             val systemDark = isSystemInDarkTheme()
             val dark = when (appearance.themeMode) {
                 1 -> true
@@ -106,12 +107,18 @@ class MainActivity : ComponentActivity() {
                         database = app.database,
                         importRepository = app.importRepository,
                         detailRepository = app.detailRepository,
+                        masterDataRepository = app.masterDataRepository,
                         appearance = appearance,
+                        accountingSettings = accountingSettings,
                         dark = dark,
                         onToggleAmountsHidden = {
                             val next = !appearance.amountsHidden
                             prefs.setAmountsHidden(next)
                             appearance = appearance.copy(amountsHidden = next)
+                        },
+                        onUpdateAccountingSettings = { next ->
+                            prefs.setAccountingSettings(next)
+                            accountingSettings = next
                         },
                     )
                 }
