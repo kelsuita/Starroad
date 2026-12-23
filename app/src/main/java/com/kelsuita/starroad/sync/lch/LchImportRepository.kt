@@ -1,0 +1,100 @@
+package com.kelsuita.starroad.sync.lch
+
+import androidx.room.withTransaction
+import com.kelsuita.starroad.data.db.StarroadDatabase
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Coordinates end-to-end `.lch` import into Room inside a single atomic transaction.
+ * Any failure at read/decrypt/parse/validate/write leaves the existing database untouched.
+ */
+class LchImportRepository(private val database: StarroadDatabase) {
+    suspend fun importFromFile(
+        file: File,
+        displayName: String = file.name,
+        onStage: (LchImportStage) -> Unit = {},
+    ): MappedLchData = withContext(Dispatchers.IO) {
+        if (!displayName.lowercase().endsWith(".lch") && !file.name.lowercase().endsWith(".lch")) {
+            throw LchImportException(
+                stage = LchImportStage.READ,
+                detail = "File extension is not .lch: $displayName",
+                messageKey = "backup.error.not_lch",
+            )
+        }
+
+        onStage(LchImportStage.DECRYPT)
+        val decrypted = LchDecryptor.decrypt(file)
+
+        onStage(LchImportStage.PARSE)
+        val snapshot = ObjectBoxReader.read(decrypted.databaseBytes)
+
+        onStage(LchImportStage.VALIDATE)
+        val mapped = LchMapper.map(
+            snapshot = snapshot,
+            fileName = displayName,
+            sourceVersion = decrypted.sourceVersion,
+        )
+
+        onStage(LchImportStage.WRITE)
+        try {
+            replaceAllAtomic(mapped)
+        } catch (e: Exception) {
+            throw LchImportException(
+                stage = LchImportStage.WRITE,
+                detail = e.message ?: "Database transaction failed",
+                cause = e,
+            )
+        }
+        mapped
+    }
+
+    suspend fun replaceAllAtomic(data: MappedLchData) {
+        database.withTransaction {
+            // Clear in reverse dependency order
+            database.detailDao().clearDetails()
+            database.budgetDao().clearFilters()
+            database.budgetDao().clearItems()
+            database.budgetDao().clearGroups()
+            database.detailDao().clearLinks()
+            database.detailDao().clearLocations()
+            database.categoryDao().clearSmall()
+            database.categoryDao().clearBig()
+            database.tagDao().clearAll()
+            database.tagDao().clearGroups()
+            database.shopDao().clearAll()
+            database.shopDao().clearGroups()
+            database.memberDao().clearAll()
+            database.accountDao().clearAccounts()
+            database.accountDao().clearGroups()
+            database.bookDao().clearAll()
+            database.currencyDao().clearAll()
+            database.importDao().clearResiduals()
+            database.importDao().clearLogs()
+            database.appConfigDao().clearAll()
+
+            // Insert in dependency order preserving original IDs
+            database.currencyDao().insertAll(data.currencies)
+            database.bookDao().insertAll(data.books)
+            database.accountDao().insertGroups(data.accountGroups)
+            database.accountDao().insertAccounts(data.accounts)
+            database.categoryDao().insertBigAll(data.categoryBigs)
+            database.categoryDao().insertSmallAll(data.categorySmalls)
+            database.tagDao().insertGroups(data.tagGroups)
+            database.tagDao().insertAll(data.tags)
+            database.shopDao().insertGroups(data.shopGroups)
+            database.shopDao().insertAll(data.shops)
+            database.memberDao().insertAll(data.members)
+            database.detailDao().insertLinks(data.detailLinks)
+            database.detailDao().insertLocations(data.locations)
+            database.detailDao().insertDetails(data.details)
+            database.budgetDao().insertGroups(data.budgetGroups)
+            database.budgetDao().insertItems(data.budgetItems)
+            database.budgetDao().insertFilters(data.budgetFilters)
+            database.importDao().insertResiduals(data.residuals)
+            database.appConfigDao().putAll(data.configEntries)
+            database.importDao().insertLog(data.importLog)
+        }
+    }
+}
