@@ -1,0 +1,513 @@
+package com.kelsuita.starroad.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.BackupArchive
+import com.kelsuita.starroad.data.BackupOptions
+import com.kelsuita.starroad.data.BackupPayload
+import com.kelsuita.starroad.data.PreferencesStore
+import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.sync.WebDavBackup
+import com.kelsuita.starroad.sync.WebDavBackupLock
+import com.kelsuita.starroad.sync.WebDavBackupScheduler
+import com.kelsuita.starroad.sync.WebDavBackupService
+import com.kelsuita.starroad.sync.WebDavSettings
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
+import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+@Composable
+internal fun WebDavBackupPage(
+    database: StarroadDatabase,
+    prefs: PreferencesStore,
+    onRestored: () -> Unit,
+    onBack: () -> Unit,
+    onShowNotice: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val pageBackground = MiuixTheme.colorScheme.background
+    val blurActive = LocalBlurActive.current
+    val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
+
+    val urlState = rememberTextFieldState(prefs.webDavBackupUrl().ifBlank { WebDavSettings.DEFAULT_URL })
+    val accountState = rememberTextFieldState(prefs.webDavBackupAccount())
+    val passwordState = rememberTextFieldState(
+        runCatching { WebDavSettings.decryptPassword(prefs.encryptedWebDavBackupPassword()) }.getOrDefault(""),
+    )
+    val secretState = rememberTextFieldState(
+        runCatching { WebDavSettings.decryptPassword(prefs.encryptedWebDavBackupSecret()) }.getOrDefault(""),
+    )
+
+    var autoEnabled by remember { mutableStateOf(prefs.webDavBackupEnabled()) }
+    var intervalHours by remember { mutableIntStateOf(prefs.webDavBackupIntervalHours()) }
+    var keepCount by remember { mutableIntStateOf(prefs.webDavBackupKeep()) }
+    var wifiOnly by remember { mutableStateOf(prefs.webDavBackupWifiOnly()) }
+    var quickSyncEnabled by remember { mutableStateOf(prefs.quickSyncEnabled()) }
+    var lastAt by remember { mutableStateOf(prefs.webDavBackupLastAt()) }
+    var failure by remember { mutableStateOf(prefs.webDavBackupFailure()) }
+    var remoteList by remember { mutableStateOf<List<WebDavBackup>>(emptyList()) }
+    var busy by remember { mutableStateOf(false) }
+
+    var showOptionsSheet by remember { mutableStateOf(false) }
+    var pendingOptions by remember { mutableStateOf(BackupOptions()) }
+    var showExportPassword by remember { mutableStateOf(false) }
+    var showQuickSyncNotice by remember { mutableStateOf(false) }
+
+    var restoreTarget by remember { mutableStateOf<WebDavBackup?>(null) }
+    var showRestorePassword by remember { mutableStateOf(false) }
+    var restorePwError by remember { mutableStateOf("") }
+    var pendingPayload by remember { mutableStateOf<BackupPayload?>(null) }
+    var deleteTarget by remember { mutableStateOf<WebDavBackup?>(null) }
+
+    val service = remember(context, database, prefs) { WebDavBackupService(context, database, prefs) }
+
+    fun refreshRemote() {
+        if (!prefs.webDavBackupConfigured()) return
+        scope.launch {
+            runCatching { service.list() }
+                .onSuccess { remoteList = it }
+                .onFailure { onShowNotice(tr("webdav.list_failed", it.message ?: "")) }
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshRemote() }
+
+    fun saveAndTest() {
+        val url = urlState.text.toString().trim()
+        val account = accountState.text.toString().trim()
+        val pw = passwordState.text.toString()
+        val sec = secretState.text.toString()
+        if (url.isBlank() || account.isBlank() || pw.isBlank()) {
+            onShowNotice(tr("webdav.config_incomplete"))
+            return
+        }
+        busy = true
+        scope.launch {
+            val res = runCatching { service.testConnection(url, account, pw) }
+            busy = false
+            res.onSuccess {
+                prefs.saveWebDavConfig(
+                    url = url,
+                    account = account,
+                    encryptedPassword = WebDavSettings.encryptPassword(pw),
+                    encryptedSecret = WebDavSettings.encryptPassword(sec),
+                )
+                WebDavBackupScheduler.ensure(context, prefs)
+                onShowNotice(tr("webdav.test_ok"))
+                refreshRemote()
+            }.onFailure {
+                onShowNotice(tr("webdav.test_failed", it.message ?: ""))
+            }
+        }
+    }
+
+    fun runManualBackup(options: BackupOptions, password: String?) {
+        busy = true
+        scope.launch {
+            val res = runCatching {
+                WebDavBackupLock.withLock {
+                    service.backup(options = options, password = password)
+                }
+            }
+            busy = false
+            res.onSuccess {
+                lastAt = prefs.webDavBackupLastAt()
+                failure = null
+                refreshRemote()
+                onShowNotice(tr("backup.export_success", it.name))
+            }.onFailure {
+                onShowNotice(tr("backup.export_failed", it.message ?: ""))
+            }
+        }
+    }
+
+    fun tryRestore(target: WebDavBackup, password: String?) {
+        busy = true
+        scope.launch {
+            try {
+                val payload = WebDavBackupLock.withLock {
+                    service.restore(target, password)
+                }
+                busy = false
+                showRestorePassword = false
+                restorePwError = ""
+                pendingPayload = payload
+            } catch (_: BackupArchive.BackupPasswordRequiredException) {
+                busy = false
+                restorePwError = ""
+                showRestorePassword = true
+            } catch (_: BackupArchive.BackupPasswordException) {
+                busy = false
+                restorePwError = tr("backup.error_wrong_password")
+                showRestorePassword = true
+            } catch (e: Exception) {
+                busy = false
+                showRestorePassword = false
+                restoreTarget = null
+                onShowNotice(tr("backup.restore_failed", e.message ?: ""))
+            }
+        }
+    }
+
+    val intervalOptions = listOf(1, 3, 6, 12, 24, 72)
+    val intervalLabels = intervalOptions.map { tr("backup.interval_hours", it) }
+    val keepOptions = listOf(10, 20, 30, 50, 100, 200)
+    val keepLabels = keepOptions.map { tr("backup.keep_count", it) }
+
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        containerColor = pageBackground,
+        topBar = {
+            StarroadTopAppBar(
+                title = tr("backup.cloud_title"),
+                expandable = false,
+                glass = blurActive,
+                pageBackground = pageBackground,
+                backdrop = pageBackdrop,
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { refreshRemote() }) {
+                        Icon(iconRefresh, tr("common.retry"), tint = MiuixTheme.colorScheme.onSurface)
+                    }
+                },
+            )
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+                .navigationBarsPadding(),
+        ) {
+            CenteredContentBox {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = 28.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item { SmallTitle(tr("webdav.section_config")) }
+                    item {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                            androidx.compose.foundation.layout.Column(
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                TextField(
+                                    state = urlState,
+                                    label = tr("webdav.url"),
+                                    useLabelAsPlaceholder = true,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                TextField(
+                                    state = accountState,
+                                    label = tr("webdav.account"),
+                                    useLabelAsPlaceholder = true,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                TextField(
+                                    state = passwordState,
+                                    label = tr("webdav.password"),
+                                    useLabelAsPlaceholder = true,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    outputTransformation = StarroadPasswordMask,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                TextField(
+                                    state = secretState,
+                                    label = tr("webdav.auto_secret"),
+                                    useLabelAsPlaceholder = true,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    outputTransformation = StarroadPasswordMask,
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = tr("webdav.auto_secret_hint"),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Button(
+                                    onClick = ::saveAndTest,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                ) {
+                                    Text(tr("webdav.save_and_test"), color = MiuixTheme.colorScheme.onPrimary)
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Button(
+                            onClick = {
+                                if (!prefs.webDavBackupConfigured()) onShowNotice(tr("webdav.config_incomplete"))
+                                else showOptionsSheet = true
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColorsPrimary(),
+                        ) {
+                            Text(tr("backup.backup_now"), color = MiuixTheme.colorScheme.onPrimary)
+                        }
+                    }
+
+                    item { SmallTitle(tr("backup.section_auto")) }
+                    item {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            SwitchPreference(
+                                title = tr("backup.auto_enabled"),
+                                summary = when {
+                                    failure != null -> tr(failure!!.first)
+                                    lastAt > 0L -> tr("backup.last_time", dateFmt.format(Date(lastAt)))
+                                    else -> tr("backup.last_never")
+                                },
+                                checked = autoEnabled,
+                                onCheckedChange = {
+                                    autoEnabled = it
+                                    prefs.setWebDavBackupEnabled(it)
+                                    WebDavBackupScheduler.ensure(context, prefs)
+                                },
+                            )
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            AppDropdownPreference(
+                                title = tr("backup.interval"),
+                                items = intervalLabels,
+                                selectedIndex = intervalOptions.indexOf(intervalHours).coerceAtLeast(0),
+                                onSelectedIndexChange = { idx ->
+                                    intervalHours = intervalOptions[idx]
+                                    prefs.setWebDavBackupIntervalHours(intervalHours)
+                                    WebDavBackupScheduler.ensure(context, prefs)
+                                },
+                            )
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            AppDropdownPreference(
+                                title = tr("backup.keep"),
+                                items = keepLabels,
+                                selectedIndex = keepOptions.indexOf(keepCount).coerceAtLeast(0),
+                                onSelectedIndexChange = { idx ->
+                                    keepCount = keepOptions[idx]
+                                    prefs.setWebDavBackupKeep(keepCount)
+                                },
+                            )
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            SwitchPreference(
+                                title = tr("backup.wifi_only"),
+                                checked = wifiOnly,
+                                onCheckedChange = {
+                                    wifiOnly = it
+                                    prefs.setWebDavBackupWifiOnly(it)
+                                },
+                            )
+                            HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                            SwitchPreference(
+                                title = tr("quicksync.title"),
+                                summary = tr("quicksync.summary"),
+                                checked = quickSyncEnabled,
+                                onCheckedChange = { enable ->
+                                    if (enable && !prefs.quickSyncNoticeShown()) {
+                                        showQuickSyncNotice = true
+                                    } else {
+                                        quickSyncEnabled = enable
+                                        prefs.setQuickSyncEnabled(enable)
+                                    }
+                                },
+                            )
+                        }
+                    }
+
+                    item { SmallTitle(tr("webdav.remote_files")) }
+                    item {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            if (remoteList.isEmpty()) {
+                                BasicComponent(title = tr("backup.files_empty"))
+                            } else {
+                                remoteList.forEachIndexed { idx, file ->
+                                    BasicComponent(
+                                        title = file.name,
+                                        summary = "${if (file.modified > 0L) dateFmt.format(Date(file.modified)) else "--"} · ${formatBytes(file.length)}",
+                                        onClick = {
+                                            restoreTarget = file
+                                            tryRestore(file, null)
+                                        },
+                                        endActions = {
+                                            IconButton(onClick = { deleteTarget = file }) {
+                                                Icon(iconDelete, tr("common.delete"), modifier = Modifier.size(18.dp), tint = MiuixTheme.colorScheme.error)
+                                            }
+                                        },
+                                    )
+                                    if (idx < remoteList.lastIndex) HorizontalDivider(Modifier.padding(horizontal = 16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    BackupOptionsSheet(
+        show = showOptionsSheet,
+        onConfirm = { opts ->
+            pendingOptions = opts
+            showExportPassword = true
+        },
+        onDismiss = { showOptionsSheet = false },
+    )
+
+    BackupPasswordDialog(
+        show = showExportPassword,
+        title = tr("backup.export_password_title"),
+        summary = tr("backup.export_password_summary"),
+        allowEmpty = true,
+        onConfirm = { pw ->
+            showExportPassword = false
+            runManualBackup(pendingOptions, pw.takeIf { it.isNotEmpty() })
+        },
+        onDismiss = { showExportPassword = false },
+    )
+
+    BackupPasswordDialog(
+        show = showRestorePassword,
+        title = tr("backup.restore_password_title"),
+        summary = tr("backup.restore_password_summary"),
+        allowEmpty = false,
+        errorText = restorePwError,
+        onConfirm = { pw ->
+            val target = restoreTarget ?: return@BackupPasswordDialog
+            tryRestore(target, pw)
+        },
+        onDismiss = {
+            showRestorePassword = false
+            restoreTarget = null
+        },
+    )
+
+    AppConfirmDialog(
+        show = showQuickSyncNotice,
+        title = tr("quicksync.title"),
+        summary = tr("quicksync.notice_body"),
+        confirmText = tr("common.confirm"),
+        onConfirm = {
+            showQuickSyncNotice = false
+            prefs.setQuickSyncNoticeShown()
+            quickSyncEnabled = true
+            prefs.setQuickSyncEnabled(true)
+        },
+        onDismissRequest = { showQuickSyncNotice = false },
+    )
+
+    AppConfirmDialog(
+        show = pendingPayload != null,
+        title = tr("backup.restore_confirm_title"),
+        summary = tr("backup.restore_confirm_summary"),
+        confirmText = tr("backup.restore_action"),
+        destructive = true,
+        onConfirm = {
+            val payload = pendingPayload ?: return@AppConfirmDialog
+            val src = restoreTarget
+            pendingPayload = null
+            restoreTarget = null
+            busy = true
+            scope.launch {
+                val res = runCatching {
+                    WebDavBackupLock.withLock {
+                        val r = BackupArchive.applyPayload(context, database, prefs, payload)
+                        if (src != null) prefs.recordSync(src.name, prefs.lastLocalChangeAt())
+                        r
+                    }
+                }.also { payload.close() }
+                busy = false
+                res.onSuccess {
+                    onRestored()
+                    if (it.attachmentFailures > 0) {
+                        onShowNotice(tr("backup.restore_done_with_failures", it.attachmentFailures))
+                    } else {
+                        onShowNotice(tr("backup.restore_done"))
+                    }
+                }.onFailure {
+                    onShowNotice(tr("backup.restore_failed", it.message ?: ""))
+                }
+            }
+        },
+        onDismissRequest = {
+            pendingPayload?.close()
+            pendingPayload = null
+            restoreTarget = null
+        },
+    )
+
+    AppConfirmDialog(
+        show = deleteTarget != null,
+        title = tr("backup.delete_file_title"),
+        summary = deleteTarget?.name.orEmpty(),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            val target = deleteTarget ?: return@AppConfirmDialog
+            deleteTarget = null
+            scope.launch {
+                runCatching { service.delete(target) }
+                    .onSuccess {
+                        refreshRemote()
+                        onShowNotice(tr("common.deleted"))
+                    }
+                    .onFailure { onShowNotice(tr("webdav.delete_failed", it.message ?: "")) }
+            }
+        },
+        onDismissRequest = { deleteTarget = null },
+    )
+
+    AppLoadingDialog(show = busy, title = tr("backup.working_title"), message = tr("backup.working_message"))
+}

@@ -54,7 +54,8 @@ internal fun BackupPage(
     importRepository: LchImportRepository,
     importLogs: List<ImportLogEntity>,
     onBack: () -> Unit,
-    onPendingItemClick: () -> Unit,
+    onOpenLocalBackup: () -> Unit,
+    onOpenWebDavBackup: () -> Unit,
     onShowNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -233,13 +234,13 @@ internal fun BackupPage(
                                 title = tr("backup.local_title"),
                                 summary = tr("backup.local_summary"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Blue, iconBackupData) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenLocalBackup,
                             )
                             SettingsEntryRow(
                                 title = tr("backup.cloud_title"),
                                 summary = tr("backup.cloud_summary"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Teal, iconCloud) },
-                                onClick = onPendingItemClick,
+                                onClick = onOpenWebDavBackup,
                             )
                         }
                     }
