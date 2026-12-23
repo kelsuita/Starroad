@@ -46,8 +46,16 @@
 - [x] 实时接线 `MainActivity` 生命周期、全量设置重载、`StarroadApp` 路由与 872 条中文文案
 
 ## 阶段 2（完整功能）
+
+### 节点 2A（已完成）
+- [x] Room v1 → v2 迁移：新增 `cycle_plan` 表与 `MIGRATION_1_2`、`CyclePlanDao`，导出并核对 `2.json`；备份升级至 v2（兼容恢复 v1 备份），`.lch` 导入清空旧周期计划
+- [x] 纯领域引擎：`CycleEngine`（4 类周期/分期、7 种频率含月末锚定、3 种结束条件、暂停跳过不补账、分期均摊与信用承诺扣减）、`ReimbursementEngine`（分批/全额结算与差额收支）、`ReceivablePayableEngine`（单笔拆分/多笔合并物理删源/逐条确认 +1ms）、`BalanceCalculator` / `NetAssetsCalculator` / `DetailValidator` 联动
+- [x] `CycleRepository` 与 `DetailRepository` 事务扩展（申请账单分期记录、消费/账单分期本金与手续费入账、提前结清、亲情卡余额重置、报销关联与差额单、预报账确认与物理删）
+- [x] 新增 `CycleListPage` / `CycleEditPage`、`ReimbursementPage`、`ReceivablePayablePage`，扩展 `DetailCreatePage` 报销/应收应付/不计入预算胶囊，解锁「更多」页卡 1 全部 4 项入口，接线首页/账户页非空摘要卡及前台 `onResume` 补生成
+- [x] `zh-CN.json` 增至 1006 条，`Stage2ARulesTest` 及全部 43/43 单测通过
+
 - [ ] Vico 统计图表 + 图表下钻 + 图表设置 / 自定义报表首页
-- [ ] 预算、周期/分期、模板/快捷入口、报销/应收应付
+- [ ] 预算、模板与快捷入口
 - [ ] 设置搜索（`GlassSearchOverlay`）与宽屏双栏设置（`TabletSettingsScreen`）
 
 ## 阶段 3（收尾与后置项）
