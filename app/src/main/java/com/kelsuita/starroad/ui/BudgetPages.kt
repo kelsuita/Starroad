@@ -414,7 +414,7 @@ private fun BudgetTransferSheet(
     var toId by remember { mutableLongStateOf(0L) }
     val amountInput = rememberTextFieldState()
 
-    LaunchedEffect(show, budgets) {
+    LaunchedEffect(show) {
         if (show && budgets.size >= 2) {
             fromId = budgets[0].id
             toId = budgets[1].id
@@ -446,7 +446,7 @@ private fun BudgetTransferSheet(
                     ActionCapsule(label = b.name, selected = toId == b.id, onClick = { toId = b.id })
                 }
             }
-            TextField(
+            SheetTextField(
                 state = amountInput,
                 label = tr("budget.transfer_amount", baseCode),
                 useLabelAsPlaceholder = true,
@@ -758,6 +758,23 @@ internal fun BudgetEditPage(
         BudgetEngine.KIND_SHOP -> selectedShopIds
         else -> emptySet()
     }
+    var lastFilterKind by remember { mutableStateOf<Int?>(null) }
+    if (sheetKind != null) lastFilterKind = sheetKind
+    val activeKind = sheetKind ?: lastFilterKind
+    val activeOptions = when (activeKind) {
+        BudgetEngine.KIND_SMALL_CATEGORY -> smallCategories.map { it.id to it.name }
+        BudgetEngine.KIND_ACCOUNT -> accounts.map { it.id to it.name }
+        BudgetEngine.KIND_TAG -> listOf(0L to tr("common.none")) + tags.map { it.id to it.name }
+        BudgetEngine.KIND_SHOP -> shops.map { it.id to it.name }
+        else -> emptyList()
+    }
+    val activeSelected = when (activeKind) {
+        BudgetEngine.KIND_SMALL_CATEGORY -> selectedSmallIds
+        BudgetEngine.KIND_ACCOUNT -> selectedAccountIds
+        BudgetEngine.KIND_TAG -> selectedTagIds
+        BudgetEngine.KIND_SHOP -> selectedShopIds
+        else -> emptySet()
+    }
     AppBottomSheet(
         show = sheetKind != null,
         title = tr("budget.section_filters"),
@@ -766,14 +783,15 @@ internal fun BudgetEditPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.65f)
                 .verticalScroll(rememberScrollState())
                 .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
-            sheetOptions.forEachIndexed { idx, (id, label) ->
-                val checked = id in sheetSelected
+            activeOptions.forEachIndexed { idx, (id, label) ->
+                val checked = id in activeSelected
                 val toggle = {
-                    val next = if (checked) sheetSelected - id else sheetSelected + id
-                    when (sheetKind) {
+                    val next = if (checked) activeSelected - id else activeSelected + id
+                    when (activeKind) {
                         BudgetEngine.KIND_SMALL_CATEGORY -> selectedSmallIds = next
                         BudgetEngine.KIND_ACCOUNT -> selectedAccountIds = next
                         BudgetEngine.KIND_TAG -> selectedTagIds = next

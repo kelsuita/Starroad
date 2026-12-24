@@ -508,11 +508,14 @@ internal fun UpdateAvailableDialog(
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val show = release != null
-    val changelog = remember(release?.body) {
-        release?.let { AppUpdates.extractChangelog(it.body, chinese = true) }
+    var lastRelease by remember { mutableStateOf<AppUpdates.ReleaseInfo?>(null) }
+    if (release != null) lastRelease = release
+    val displayRelease = release ?: lastRelease
+    val changelog = remember(displayRelease?.body) {
+        displayRelease?.let { AppUpdates.extractChangelog(it.body, chinese = true) }
     }
     val summary = buildString {
-        release?.let {
+        displayRelease?.let {
             append(it.tagName)
             if (changelog?.headline != null) {
                 append("\n")
@@ -595,7 +598,7 @@ internal fun UpdateAvailableDialog(
 
     AppDialog(
         show = show,
-        title = tr("about.update_dialog_title", release?.versionName.orEmpty()),
+        title = tr("about.update_dialog_title", displayRelease?.versionName.orEmpty()),
         summary = summary.ifBlank { null },
         onDismissRequest = onDismiss,
     ) {

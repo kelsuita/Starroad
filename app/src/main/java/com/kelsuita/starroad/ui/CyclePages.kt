@@ -323,10 +323,12 @@ internal fun CycleListPage(
         }
     }
 
-    // Plan actions sheet
-    val currentAction = actionTarget
+    // Plan actions sheet (retain last non-null snapshot during exit animation)
+    var lastAction by remember { mutableStateOf<CyclePlanEntity?>(null) }
+    if (actionTarget != null) lastAction = actionTarget
+    val currentAction = actionTarget ?: lastAction
     AppBottomSheet(
-        show = currentAction != null,
+        show = actionTarget != null,
         title = currentAction?.name.orEmpty(),
         onDismissRequest = { actionTarget = null },
     ) { sheetPadding ->
