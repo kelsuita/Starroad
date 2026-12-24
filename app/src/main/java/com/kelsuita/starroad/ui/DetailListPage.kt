@@ -111,7 +111,7 @@ internal fun DetailListPage(
     val scrollBehavior = MiuixScrollBehavior()
     val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
-    var viewMode by remember { mutableIntStateOf(0) } // 0 = month, 1 = year, 2 = all
+    var viewMode by remember { mutableIntStateOf(0) } // 0 = month, 1 = year
     var anchorDate by remember { mutableStateOf(LocalDate.now(zone)) }
     var filterCriteria by remember { mutableStateOf(initialCriteria ?: DetailFilterCriteria()) }
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -134,11 +134,8 @@ internal fun DetailListPage(
     val anchorMs = remember(anchorDate) { anchorDate.atStartOfDay(zone).toInstant().toEpochMilli() }
     val activeRange = remember(viewMode, anchorMs, monthStart, fixedRange) {
         if (fixedRange != null) fixedRange
-        else when (viewMode) {
-            0 -> DatePeriods.monthRange(anchorMs, monthStart, zone)
-            1 -> DatePeriods.yearRange(anchorMs, monthStart, zone)
-            else -> null
-        }
+        else if (viewMode == 0) DatePeriods.monthRange(anchorMs, monthStart, zone)
+        else DatePeriods.yearRange(anchorMs, monthStart, zone)
     }
     val filtered = remember(details, filterCriteria, activeRange, dataDisplay.hideSystemDetails) {
         DetailFilterEngine.filter(details, filterCriteria.copy(range = activeRange))
@@ -152,17 +149,13 @@ internal fun DetailListPage(
         if (viewMode == 0) DetailFilterEngine.groupByDay(filtered, zone) else emptyList()
     }
     val periodGroups = remember(filtered, viewMode) {
-        when (viewMode) {
-            1 -> DetailFilterEngine.groupByMonth(filtered, zone)
-            2 -> DetailFilterEngine.groupByYear(filtered, zone)
-            else -> emptyList()
-        }
+        if (viewMode == 1) DetailFilterEngine.groupByMonth(filtered, zone) else emptyList()
     }
 
-    val periodLabel = drillTitle ?: when (viewMode) {
-        0 -> tr("detail.list.month_title", anchorDate.year, anchorDate.monthValue)
-        1 -> tr("detail.list.year_title", anchorDate.year)
-        else -> tr("detail.list.mode_all")
+    val periodLabel = drillTitle ?: if (viewMode == 0) {
+        tr("detail.list.month_title", anchorDate.year, anchorDate.monthValue)
+    } else {
+        tr("detail.list.year_title", anchorDate.year)
     }
 
     Scaffold(
@@ -336,18 +329,16 @@ internal fun DetailListPage(
                                     onClick = {
                                         anchorDate = if (viewMode == 0) anchorDate.minusMonths(1) else anchorDate.minusYears(1)
                                     },
-                                    enabled = viewMode != 2,
                                 ) {
-                                    Icon(iconBack, tr("common.back"), tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                                    Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
                                 }
                                 Box(Modifier.weight(1f)) {
                                     SegmentedTypeRow(
                                         tabs = listOf(
                                             tr("detail.list.mode_month"),
                                             tr("detail.list.mode_year"),
-                                            tr("detail.list.mode_all"),
                                         ),
-                                        selectedIndex = viewMode,
+                                        selectedIndex = viewMode.coerceIn(0, 1),
                                         onSelect = { viewMode = it },
                                         insideCard = true,
                                     )
@@ -356,9 +347,8 @@ internal fun DetailListPage(
                                     onClick = {
                                         anchorDate = if (viewMode == 0) anchorDate.plusMonths(1) else anchorDate.plusYears(1)
                                     },
-                                    enabled = viewMode != 2,
                                 ) {
-                                    Icon(iconChevronForward, tr("common.confirm"), tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                                    Icon(iconChevronForward, tr("common.confirm"), tint = MiuixTheme.colorScheme.onSurface)
                                 }
                             }
                         }
