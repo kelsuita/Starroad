@@ -1,10 +1,8 @@
 package com.kelsuita.starroad.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
+import android.graphics.Color as AndroidColor
+import android.graphics.drawable.GradientDrawable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -30,7 +28,6 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -39,23 +36,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.github.mikephil.charting.animation.Easing
+import com.github.mikephil.charting.charts.LineChart
+import com.github.mikephil.charting.charts.PieChart
+import com.github.mikephil.charting.components.LimitLine
+import com.github.mikephil.charting.components.XAxis
+import com.github.mikephil.charting.data.Entry
+import com.github.mikephil.charting.data.LineData
+import com.github.mikephil.charting.data.LineDataSet
+import com.github.mikephil.charting.data.PieData
+import com.github.mikephil.charting.data.PieDataSet
+import com.github.mikephil.charting.data.PieEntry
+import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
+import com.github.mikephil.charting.formatter.ValueFormatter
 import com.kelsuita.starroad.data.ChartCardIds
 import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.db.AccountEntity
@@ -1226,8 +1228,8 @@ private fun BalanceReportCard(
 }
 
 /**
- * Custom Canvas donut chart matching Xiaoxing's original proportions:
- * 80% inner hole (12dp ring in a 120dp circle), smooth sweep-in animation, zero Vico dependency.
+ * MPAndroidChart PieChart configured in Xiaoxing's donut ring proportions (78% inner hole),
+ * smooth sweep-in animation, and tap-highlight support.
  */
 @Composable
 private fun XiaoxingDonutChart(
@@ -1236,69 +1238,72 @@ private fun XiaoxingDonutChart(
     modifier: Modifier = Modifier,
 ) {
     val total = remember(values) { values.sumOf { it.toDouble().coerceAtLeast(0.0) }.toFloat() }
-    val sweepProgress = remember { Animatable(0f) }
-    val trackColor = MiuixTheme.colorScheme.surfaceContainerHigh
+    val trackColorArgb = MiuixTheme.colorScheme.surfaceContainerHigh.toArgb()
+    val sliceColorsArgb = remember(colors) { colors.map { it.toArgb() } }
+    val dataKey = remember(values, sliceColorsArgb) { values.hashCode() to sliceColorsArgb.hashCode() }
 
-    LaunchedEffect(values) {
-        sweepProgress.snapTo(0f)
-        sweepProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-        )
-    }
-
-    Canvas(modifier = modifier) {
-        val strokePx = size.minDimension * 0.10f // 10% each side => 80% inner hole diameter
-        val diameter = size.minDimension - strokePx
-        val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-        val arcSize = Size(diameter, diameter)
-        val stroke = Stroke(width = strokePx)
-
-        if (total <= 0f || values.isEmpty()) {
-            drawArc(
-                color = trackColor,
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = stroke,
-            )
-            return@Canvas
-        }
-
-        val maxSweep = 360f * sweepProgress.value
-        var cursorAngle = -90f
-        var consumed = 0f
-        val gapDeg = if (values.count { it > 0f } > 1) 1.2f else 0f
-
-        values.forEachIndexed { idx, raw ->
-            if (raw <= 0f || consumed >= maxSweep) return@forEachIndexed
-            val fullSlice = (raw / total) * 360f
-            val visibleSlice = (maxSweep - consumed).coerceAtMost(fullSlice)
-            val drawnSweep = (visibleSlice - gapDeg).coerceAtLeast(0.6f)
-            drawArc(
-                color = colors[idx % colors.size],
-                startAngle = cursorAngle + gapDeg / 2f,
-                sweepAngle = drawnSweep,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = stroke,
-            )
-            cursorAngle += fullSlice
-            consumed += fullSlice
-        }
-    }
+    AndroidView(
+        modifier = modifier,
+        factory = { context ->
+            PieChart(context).apply {
+                description.isEnabled = false
+                legend.isEnabled = false
+                setDrawEntryLabels(false)
+                isDrawHoleEnabled = true
+                holeRadius = 78f
+                transparentCircleRadius = 80f
+                setHoleColor(AndroidColor.TRANSPARENT)
+                setTransparentCircleAlpha(0)
+                setBackgroundColor(AndroidColor.TRANSPARENT)
+                isRotationEnabled = false
+                setExtraOffsets(0f, 0f, 0f, 0f)
+                minOffset = 0f
+                setNoDataText("")
+            }
+        },
+        update = { chart ->
+            val positiveEntries = mutableListOf<PieEntry>()
+            val entryColors = mutableListOf<Int>()
+            values.forEachIndexed { idx, raw ->
+                if (raw > 0f) {
+                    positiveEntries += PieEntry(raw)
+                    entryColors += sliceColorsArgb[idx % sliceColorsArgb.size]
+                }
+            }
+            val dataSet = if (total <= 0f || positiveEntries.isEmpty()) {
+                chart.isHighlightPerTapEnabled = false
+                PieDataSet(listOf(PieEntry(1f)), "").apply {
+                    setDrawValues(false)
+                    setColors(listOf(trackColorArgb))
+                    sliceSpace = 0f
+                    selectionShift = 0f
+                }
+            } else {
+                chart.isHighlightPerTapEnabled = true
+                PieDataSet(positiveEntries, "").apply {
+                    setDrawValues(false)
+                    setColors(entryColors)
+                    sliceSpace = if (positiveEntries.size > 1) 1.5f else 0f
+                    selectionShift = 3f
+                }
+            }
+            chart.data = PieData(dataSet)
+            if (chart.tag != dataKey) {
+                chart.tag = dataKey
+                chart.animateY(600, Easing.EaseInOutQuad)
+            } else {
+                chart.invalidate()
+            }
+        },
+    )
 }
 
 /**
- * Custom Canvas horizontal-bezier area chart matching Xiaoxing's `h3/j.java` aesthetics:
- * - No cluttered Y-axis ticks or gridlines; crisp X-axis month labels at bottom.
- * - Smooth monotone horizontal cubic Bezier curve (`cubicTo(midX, y0, midX, y1, x1, y1)`).
- * - Soft vertical gradient area fill below the curve fading cleanly to transparent.
- * - Concise value labels directly above non-zero data points (suppressed when amounts are hidden).
- * - Optional dashed average/zero reference line and smooth 600ms rise-in animation.
+ * MPAndroidChart LineChart configured in Xiaoxing's horizontal-bezier area style:
+ * - Clean X-axis labels at bottom, no cluttered Y-axis ticks.
+ * - `LineDataSet.Mode.HORIZONTAL_BEZIER` curve with vertical gradient area fill.
+ * - Hollow circular point markers and compact value labels above non-zero points.
+ * - Optional dashed average/zero reference LimitLine and smooth Y-axis rise-in animation.
  */
 @Composable
 private fun XiaoxingBezierAreaChart(
@@ -1327,164 +1332,141 @@ private fun XiaoxingBezierAreaChart(
         return
     }
 
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(rawValues) {
-        progress.snapTo(0f)
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
-        )
-    }
-
-    val textMeasurer = rememberTextMeasurer()
-    val xLabelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    val valueLabelColor = MiuixTheme.colorScheme.onSurface
-    val refLineColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f)
-    val dotFillColor = MiuixTheme.colorScheme.surfaceContainer
-    val xLabelStyle = remember(xLabelColor) {
-        TextStyle(color = xLabelColor, fontSize = 11.sp, fontWeight = FontWeight.Normal)
-    }
-    val valueLabelStyle = remember(valueLabelColor) {
-        TextStyle(color = valueLabelColor, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
-    }
     val labels = remember(points) { points.map { it.label } }
+    val xLabelColorArgb = MiuixTheme.colorScheme.onSurfaceVariantSummary.toArgb()
+    val valueLabelColorArgb = MiuixTheme.colorScheme.onSurface.toArgb()
+    val refLineColorArgb = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f).toArgb()
+    val dotFillColorArgb = MiuixTheme.colorScheme.surfaceContainer.toArgb()
+    val lineColorArgb = lineColor.toArgb()
+    val fillTopArgb = lineColor.copy(alpha = 0.26f).toArgb()
+    val fillBottomArgb = lineColor.copy(alpha = 0.0f).toArgb()
+    val avgLineArgb = lineColor.copy(alpha = 0.48f).toArgb()
+    val highlightArgb = lineColor.copy(alpha = 0.45f).toArgb()
+    val dataKey = remember(rawValues, labels, lineColorArgb, amountsHidden) {
+        listOf(rawValues.hashCode(), labels.hashCode(), lineColorArgb, amountsHidden)
+    }
 
-    Canvas(
+    AndroidView(
         modifier = modifier
             .fillMaxWidth()
-            .height(168.dp),
-    ) {
-        val padLeft = 18.dp.toPx()
-        val padRight = 18.dp.toPx()
-        val padTop = 26.dp.toPx()
-        val padBottom = 28.dp.toPx()
-        val plotW = (size.width - padLeft - padRight).coerceAtLeast(1f)
-        val plotH = (size.height - padTop - padBottom).coerceAtLeast(1f)
-        val plotBottom = padTop + plotH
-
-        val minVal = if (allowNegative) minOf(0L, rawValues.minOrNull() ?: 0L) else 0L
-        val maxVal = maxOf(0L, rawValues.maxOrNull() ?: 0L)
-        val span = (maxVal - minVal).coerceAtLeast(100L).toFloat()
-        val anim = progress.value
-
-        fun yFor(cents: Long): Float {
-            val ratio = (cents - minVal).toFloat() / span
-            return plotBottom - ratio * plotH
-        }
-
-        val zeroY = yFor(0L)
-        val stepX = if (rawValues.size > 1) plotW / (rawValues.size - 1) else 0f
-        val coords = rawValues.mapIndexed { idx, cents ->
-            val x = if (rawValues.size == 1) padLeft + plotW / 2f else padLeft + stepX * idx
-            val targetY = yFor(cents)
-            val animatedY = zeroY + (targetY - zeroY) * anim
-            Offset(x, animatedY)
-        }
-
-        // Subtle baseline (zero line)
-        drawLine(
-            color = refLineColor,
-            start = Offset(padLeft - 6.dp.toPx(), zeroY),
-            end = Offset(size.width - padRight + 6.dp.toPx(), zeroY),
-            strokeWidth = 0.8.dp.toPx(),
-            pathEffect = if (allowNegative && minVal < 0L) {
-                PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
-            } else {
-                null
-            },
-        )
-
-        // Optional dashed monthly average line in YEAR mode
-        if (averageCents != null && averageCents != 0L) {
-            val avgY = yFor(averageCents).coerceIn(padTop, plotBottom)
-            drawLine(
-                color = lineColor.copy(alpha = 0.45f),
-                start = Offset(padLeft, avgY),
-                end = Offset(size.width - padRight, avgY),
-                strokeWidth = 1.dp.toPx(),
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
-            )
-        }
-
-        // Smooth horizontal cubic Bezier stroke & gradient area fill
-        if (coords.size >= 2) {
-            val linePath = Path().apply {
-                moveTo(coords[0].x, coords[0].y)
-                for (i in 0 until coords.lastIndex) {
-                    val p0 = coords[i]
-                    val p1 = coords[i + 1]
-                    val midX = (p0.x + p1.x) / 2f
-                    cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+            .height(176.dp),
+        factory = { context ->
+            LineChart(context).apply {
+                description.isEnabled = false
+                legend.isEnabled = false
+                setBackgroundColor(AndroidColor.TRANSPARENT)
+                setDrawGridBackground(false)
+                setScaleEnabled(false)
+                isDragEnabled = false
+                setPinchZoom(false)
+                isDoubleTapToZoomEnabled = false
+                setTouchEnabled(true)
+                isHighlightPerTapEnabled = true
+                setNoDataText("")
+                extraTopOffset = 14f
+                extraBottomOffset = 6f
+                extraLeftOffset = 10f
+                extraRightOffset = 10f
+                axisRight.isEnabled = false
+                xAxis.apply {
+                    position = XAxis.XAxisPosition.BOTTOM
+                    setDrawGridLines(false)
+                    setDrawAxisLine(true)
+                    axisLineWidth = 0.8f
+                    textSize = 11f
+                    granularity = 1f
+                    isGranularityEnabled = true
+                    setAvoidFirstLastClipping(true)
+                }
+                axisLeft.apply {
+                    isEnabled = true
+                    setDrawLabels(false)
+                    setDrawAxisLine(false)
+                    setDrawGridLines(false)
                 }
             }
-            val fillPath = Path().apply {
-                addPath(linePath)
-                lineTo(coords.last().x, zeroY)
-                lineTo(coords.first().x, zeroY)
-                close()
+        },
+        update = { chart ->
+            val entries = rawValues.mapIndexed { idx, cents ->
+                Entry(idx.toFloat(), (cents / 100.0).toFloat())
             }
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(lineColor.copy(alpha = 0.24f), lineColor.copy(alpha = 0.0f)),
-                    startY = padTop,
-                    endY = plotBottom,
-                ),
-            )
-            drawPath(
-                path = linePath,
-                color = lineColor,
-                style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round),
-            )
-        }
+            val minYuan = if (allowNegative) minOf(0f, entries.minOfOrNull { it.y } ?: 0f) else 0f
+            val maxYuan = maxOf(0f, entries.maxOfOrNull { it.y } ?: 0f)
+            val span = (maxYuan - minYuan).coerceAtLeast(1f)
 
-        // Hollow data point markers & concise value labels above non-zero points
-        val dense = rawValues.size > 7
-        val labelStep = if (rawValues.size > 8) 2 else 1
-        val outerR = 3.6.dp.toPx()
-        val innerR = 2.0.dp.toPx()
-        var lastValueRight = Float.NEGATIVE_INFINITY
-
-        coords.forEachIndexed { idx, pt ->
-            val cents = rawValues[idx]
-            if (cents != 0L || coords.size == 1) {
-                drawCircle(color = lineColor, radius = outerR, center = pt)
-                drawCircle(color = dotFillColor, radius = innerR, center = pt)
+            chart.xAxis.apply {
+                textColor = xLabelColorArgb
+                axisLineColor = refLineColorArgb
+                valueFormatter = IndexAxisValueFormatter(labels)
+                setLabelCount(minOf(labels.size, 6), false)
             }
 
-            // Value label above point (skip zero unless all zero; avoid overlap in dense 12-month view)
-            if (!amountsHidden && cents != 0L && anim > 0.65f) {
-                val labelText = formatCompactChartAmount(cents)
-                val layout = textMeasurer.measure(labelText, style = valueLabelStyle)
-                val tx = (pt.x - layout.size.width / 2f).coerceIn(2f, size.width - layout.size.width - 2f)
-                val ty = if (cents >= 0L) {
-                    (pt.y - layout.size.height - 6.dp.toPx()).coerceAtLeast(2f)
-                } else {
-                    (pt.y + 6.dp.toPx()).coerceAtMost(plotBottom - layout.size.height)
-                }
-                if (!dense || tx >= lastValueRight + 4.dp.toPx()) {
-                    drawText(
-                        textLayoutResult = layout,
-                        topLeft = Offset(tx, ty),
-                        alpha = ((anim - 0.65f) / 0.35f).coerceIn(0f, 1f),
+            chart.axisLeft.apply {
+                removeAllLimitLines()
+                axisMinimum = if (allowNegative && minYuan < 0f) minYuan - span * 0.14f else 0f
+                axisMaximum = maxYuan + span * 0.22f
+                if (allowNegative && minYuan < 0f) {
+                    addLimitLine(
+                        LimitLine(0f).apply {
+                            lineWidth = 0.8f
+                            this.lineColor = refLineColorArgb
+                            enableDashedLine(8f, 6f, 0f)
+                        },
                     )
-                    lastValueRight = tx + layout.size.width
+                }
+                if (averageCents != null && averageCents != 0L) {
+                    addLimitLine(
+                        LimitLine((averageCents / 100.0).toFloat()).apply {
+                            lineWidth = 1f
+                            this.lineColor = avgLineArgb
+                            enableDashedLine(10f, 8f, 0f)
+                        },
+                    )
                 }
             }
 
-            // Bottom X-axis month label
-            val xLabel = labels.getOrNull(idx).orEmpty()
-            if (xLabel.isNotEmpty() && (idx % labelStep == 0 || idx == coords.lastIndex)) {
-                val xLayout = textMeasurer.measure(xLabel, style = xLabelStyle)
-                val tx = (pt.x - xLayout.size.width / 2f).coerceIn(2f, size.width - xLayout.size.width - 2f)
-                val ty = plotBottom + 8.dp.toPx()
-                drawText(
-                    textLayoutResult = xLayout,
-                    topLeft = Offset(tx, ty),
+            val dense = entries.size > 7
+            val dataSet = LineDataSet(entries, "").apply {
+                mode = LineDataSet.Mode.HORIZONTAL_BEZIER
+                cubicIntensity = 0.2f
+                color = lineColorArgb
+                lineWidth = 2.2f
+                setDrawCircles(true)
+                circleRadius = 3.6f
+                circleHoleRadius = 2.0f
+                setCircleColor(lineColorArgb)
+                circleHoleColor = dotFillColorArgb
+                setDrawFilled(true)
+                fillDrawable = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(fillTopArgb, fillBottomArgb),
                 )
+                setDrawValues(!amountsHidden)
+                valueTextColor = valueLabelColorArgb
+                valueTextSize = 10f
+                valueFormatter = object : ValueFormatter() {
+                    override fun getPointLabel(entry: Entry?): String {
+                        if (entry == null || entry.y == 0f) return ""
+                        val idx = entry.x.toInt()
+                        if (dense && idx % 2 != 0 && idx != entries.lastIndex) return ""
+                        return formatCompactChartAmount((entry.y * 100.0).toLong())
+                    }
+                }
+                highLightColor = highlightArgb
+                highlightLineWidth = 1f
+                enableDashedHighlightLine(8f, 6f, 0f)
+                setDrawHorizontalHighlightIndicator(false)
             }
-        }
-    }
+
+            chart.data = LineData(dataSet)
+            if (chart.tag != dataKey) {
+                chart.tag = dataKey
+                chart.animateY(520, Easing.EaseInOutCubic)
+            } else {
+                chart.invalidate()
+            }
+        },
+    )
 }
 
 private fun formatCompactChartAmount(cents: Long): String {

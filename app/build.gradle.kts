@@ -215,6 +215,9 @@ dependencies {
     // COUI 2.3.0 (used for CalendarPicker & TimePicker in DateTimePickerSheet)
     implementation("io.github.suqi8.coui.kmp:coui-ui:2.3.0")
 
+    // MPAndroidChart (PieChart & LineChart in ChartPage)
+    implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
+
     // Liquid glass & smooth squircle shapes
     implementation("io.github.kyant0:backdrop:2.0.2")
     implementation("io.github.kyant0:shapes:1.2.1")
