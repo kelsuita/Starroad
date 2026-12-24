@@ -2,7 +2,6 @@ package com.kelsuita.starroad.auto
 
 import android.content.Context
 import android.graphics.PixelFormat
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
@@ -73,7 +72,6 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
 
                 val prefs = PreferencesStore(serviceContext)
                 val appearance = prefs.appearance()
-                val blurActive = appearance.blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                 val database = StarroadDatabase.getInstance(serviceContext)
 
                 val composeView = ComposeView(serviceContext).apply {
@@ -92,7 +90,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                         }
                         MiuixTheme(controller = controller) {
                             CompositionLocalProvider(
-                                LocalBlurActive provides blurActive,
+                                LocalBlurActive provides false,
                                 LocalModalBackdrop provides null,
                             ) {
                                 // Direct self-contained bottom card (like Tally) — zero dependency
@@ -154,23 +152,15 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
                 }
 
-                var windowFlags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_DIM_BEHIND
-                if (blurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    windowFlags = windowFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                }
-
                 val params = WindowManager.LayoutParams(
                     WindowManager.LayoutParams.MATCH_PARENT,
                     WindowManager.LayoutParams.MATCH_PARENT,
                     windowType,
-                    windowFlags,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_DIM_BEHIND,
                     PixelFormat.TRANSLUCENT,
                 ).apply {
-                    dimAmount = if (blurActive) 0.25f else 0.45f
-                    if (blurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        blurBehindRadius = 72
-                    }
+                    dimAmount = 0.45f
                     @Suppress("DEPRECATION")
                     softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 }

@@ -1,8 +1,6 @@
 package com.kelsuita.starroad.auto
 
-import android.os.Build
 import android.os.Bundle
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -133,11 +131,6 @@ class AutoConfirmActivity : ComponentActivity() {
 
         val prefs = PreferencesStore(this)
         val appearance = prefs.appearance()
-        val blurActive = appearance.blurEnabled && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-        if (blurActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            window.attributes = window.attributes.apply { blurBehindRadius = 72 }
-        }
         val database = StarroadDatabase.getInstance(this)
 
         setContent {
@@ -151,7 +144,7 @@ class AutoConfirmActivity : ComponentActivity() {
             }
             MiuixTheme(controller = controller) {
                 CompositionLocalProvider(
-                    LocalBlurActive provides blurActive,
+                    LocalBlurActive provides false,
                     LocalModalBackdrop provides null,
                 ) {
                     AutoConfirmSheetHost(
@@ -346,18 +339,10 @@ internal fun AutoConfirmSheetHost(
         }
     }
 
-    val blurActive = LocalBlurActive.current
-    val sheetBgColor = if (blurActive) {
-        MiuixTheme.colorScheme.surface.copy(alpha = 0.78f)
-    } else {
-        MiuixTheme.colorScheme.surface
-    }
-    val scrimAlpha = if (!visible) 0f else if (blurActive) 0.14f else 0.28f
-
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = scrimAlpha))
+            .background(Color.Black.copy(alpha = if (visible) 0.28f else 0f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -377,7 +362,7 @@ internal fun AutoConfirmSheetHost(
                 modifier = Modifier
                     .fillMaxWidth()
                     .absoluteSquircleSurface(
-                        color = sheetBgColor,
+                        color = MiuixTheme.colorScheme.surface,
                         topLeft = 28.dp,
                         topRight = 28.dp,
                         bottomRight = 0.dp,
