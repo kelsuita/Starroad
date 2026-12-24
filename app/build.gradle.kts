@@ -211,13 +211,6 @@ dependencies {
     implementation("androidx.compose.ui:ui:1.13.1")
     implementation("androidx.compose.ui:ui-tooling-preview:1.13.1")
 
-    // AndroidX View & Material 3 (used by ported Xiaoxing XML screens & overlay widget)
-    implementation("androidx.appcompat:appcompat:1.7.1")
-    implementation("com.google.android.material:material:1.13.0")
-    implementation("androidx.recyclerview:recyclerview:1.4.0")
-    implementation("androidx.viewpager2:viewpager2:1.0.0")
-    implementation("androidx.constraintlayout:constraintlayout:2.2.1")
-
     // Miuix 0.9.5-rc06
     implementation("top.yukonga.miuix.kmp:miuix-ui:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-preference:0.9.5-rc06")
