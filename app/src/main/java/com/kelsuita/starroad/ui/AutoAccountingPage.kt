@@ -50,6 +50,9 @@ import com.kelsuita.starroad.auto.A11yRule
 import com.kelsuita.starroad.auto.A11yRuleRepository
 import com.kelsuita.starroad.auto.AutoAssetManager
 import com.kelsuita.starroad.auto.AutoAssetRule
+import com.kelsuita.starroad.auto.AutoConfirmActivity
+import com.kelsuita.starroad.auto.AutoDraftEntry
+import com.kelsuita.starroad.auto.AutoDraftManager
 import com.kelsuita.starroad.auto.AutoLogEntry
 import com.kelsuita.starroad.auto.AutoTrackConfig
 import com.kelsuita.starroad.auto.AutoTrackLogManager
@@ -128,12 +131,14 @@ internal fun AutoAccountingPage(
     var rules by remember { mutableStateOf(A11yRuleRepository.loadRules(context)) }
     var assetRules by remember { mutableStateOf(AutoAssetManager.getRules(context)) }
     var logs by remember { mutableStateOf<List<AutoLogEntry>>(emptyList()) }
+    var drafts by remember { mutableStateOf(AutoDraftManager.loadAll(context)) }
 
     var showRulesSheet by remember { mutableStateOf(false) }
     var showAddRuleSheet by remember { mutableStateOf(false) }
     var showAssetRulesSheet by remember { mutableStateOf(false) }
     var showLogsSheet by remember { mutableStateOf(false) }
     var showVectorSheet by remember { mutableStateOf(false) }
+    var showDraftsSheet by remember { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -142,6 +147,7 @@ internal fun AutoAccountingPage(
                 a11yRunning = AutoTrackConfig.isAccessibilityServiceEnabled(context)
                 overlayGranted = AutoTrackConfig.isOverlayPermissionGranted(context)
                 vecReady = VectorConfig.isModelReady(context)
+                drafts = AutoDraftManager.loadAll(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -258,6 +264,14 @@ internal fun AutoAccountingPage(
                                     onCheckedChange = {
                                         AutoTrackConfig.setSilentSaveDefault(context, it)
                                         silentDefault = it
+                                    },
+                                )
+                                ArrowPreference(
+                                    title = tr("auto.draft_box"),
+                                    summary = tr("auto.draft_box_summary", drafts.size),
+                                    onClick = {
+                                        drafts = AutoDraftManager.loadAll(context)
+                                        showDraftsSheet = true
                                     },
                                 )
                                 ArrowPreference(
@@ -417,6 +431,40 @@ internal fun AutoAccountingPage(
         },
         onAddCustom = { showAddRuleSheet = true },
         onDismiss = { showRulesSheet = false },
+    )
+
+    // 0. Auto-Accounting Draft Box BottomSheet
+    AutoDraftBoxSheet(
+        show = showDraftsSheet,
+        drafts = drafts,
+        onOpenDraft = { d ->
+            showDraftsSheet = false
+            context.startActivity(
+                Intent(context, AutoConfirmActivity::class.java).apply {
+                    putExtra(AutoConfirmActivity.EXTRA_BOOK_ID, d.bookId)
+                    putExtra(AutoConfirmActivity.EXTRA_DETAIL_TYPE, d.detailType)
+                    putExtra(AutoConfirmActivity.EXTRA_AMOUNT_CENTS, d.amountCents)
+                    putExtra(AutoConfirmActivity.EXTRA_TIME_MS, d.timeMs)
+                    putExtra(AutoConfirmActivity.EXTRA_BIG_ID, d.bigId)
+                    putExtra(AutoConfirmActivity.EXTRA_SMALL_ID, d.smallId)
+                    putExtra(AutoConfirmActivity.EXTRA_ACCOUNT_ID, d.accountId)
+                    putExtra(AutoConfirmActivity.EXTRA_ACCOUNT2_ID, d.account2Id)
+                    putExtra(AutoConfirmActivity.EXTRA_REMARK, d.remark)
+                    putExtra(AutoConfirmActivity.EXTRA_RULE_NAME, d.ruleName)
+                    putExtra(AutoConfirmActivity.EXTRA_DRAFT_ID, d.id)
+                },
+            )
+        },
+        onDeleteDraft = { id ->
+            AutoDraftManager.remove(context, id)
+            drafts = AutoDraftManager.loadAll(context)
+        },
+        onClearAll = {
+            AutoDraftManager.clear(context)
+            drafts = emptyList()
+            onShowNotice(tr("auto.draft_cleared"))
+        },
+        onDismiss = { showDraftsSheet = false },
     )
 
     // 1b. Add Custom Rule BottomSheet
@@ -954,6 +1002,96 @@ private fun VectorLearningSheet(
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+    }
+}
+
+@Composable
+private fun AutoDraftBoxSheet(
+    show: Boolean,
+    drafts: List<AutoDraftEntry>,
+    onOpenDraft: (AutoDraftEntry) -> Unit,
+    onDeleteDraft: (String) -> Unit,
+    onClearAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val dateFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA) }
+    AppBottomSheet(
+        show = show,
+        title = tr("auto.draft_box"),
+        onDismissRequest = onDismiss,
+        endAction = if (drafts.isNotEmpty()) {
+            {
+                TextButton(
+                    text = tr("auto.draft_clear"),
+                    onClick = onClearAll,
+                )
+            }
+        } else {
+            null
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.65f)
+                .padding(
+                    top = innerPadding.calculateTopPadding() + 4.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                    start = 12.dp,
+                    end = 12.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (drafts.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = tr("auto.draft_empty"),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(drafts, key = { it.id }) { d ->
+                        val typeLabel = when (d.detailType) {
+                            1 -> tr("detail.type.income")
+                            2 -> tr("detail.type.transfer")
+                            3 -> tr("detail.type.borrow")
+                            else -> tr("detail.type.expense")
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            BasicComponent(
+                                title = "$typeLabel ¥${"%.2f".format(d.amountCents / 100.0)}",
+                                summary = listOf(
+                                    d.remark.ifBlank { d.ruleName },
+                                    dateFmt.format(java.util.Date(d.timeMs)),
+                                ).filter { it.isNotBlank() }.joinToString(" · "),
+                                endActions = {
+                                    IconButton(onClick = { onDeleteDraft(d.id) }) {
+                                        Icon(
+                                            imageVector = iconDelete,
+                                            contentDescription = tr("common.delete"),
+                                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                        )
+                                    }
+                                },
+                                onClick = { onOpenDraft(d) },
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

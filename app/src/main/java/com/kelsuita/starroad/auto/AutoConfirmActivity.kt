@@ -103,9 +103,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.QuickNotes
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.squircle.absoluteSquircleSurface
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -129,6 +131,7 @@ class AutoConfirmActivity : ComponentActivity() {
         val initAccount2Id = intent.getLongExtra(EXTRA_ACCOUNT2_ID, 0L)
         val initRemark = intent.getStringExtra(EXTRA_REMARK).orEmpty()
         val ruleName = intent.getStringExtra(EXTRA_RULE_NAME).orEmpty()
+        val draftId = intent.getStringExtra(EXTRA_DRAFT_ID).orEmpty()
 
         val prefs = PreferencesStore(this)
         val appearance = prefs.appearance()
@@ -164,6 +167,7 @@ class AutoConfirmActivity : ComponentActivity() {
                             initAccount2Id = initAccount2Id,
                             initRemark = initRemark,
                             ruleName = ruleName,
+                            draftId = draftId,
                             enableCollapseBar = false,
                             onClose = { finish() },
                             onSaved = { msg ->
@@ -188,6 +192,7 @@ class AutoConfirmActivity : ComponentActivity() {
         const val EXTRA_ACCOUNT2_ID = "account2_id"
         const val EXTRA_REMARK = "remark"
         const val EXTRA_RULE_NAME = "rule_name"
+        const val EXTRA_DRAFT_ID = "draft_id"
     }
 }
 
@@ -212,6 +217,7 @@ internal fun AutoConfirmSheetHost(
     initRemark: String,
     ruleName: String,
     existingDetailId: Long = 0L,
+    draftId: String = "",
     enableCollapseBar: Boolean = false,
     outsideTouchSignal: Int = 0,
     externalCloseSignal: Int = 0,
@@ -400,11 +406,43 @@ internal fun AutoConfirmSheetHost(
                         detailId = res.primaryId,
                     )
                 }
+                if (draftId.isNotBlank()) {
+                    AutoDraftManager.remove(context, draftId)
+                }
                 savedMessage = tr("common.saved")
                 dismissAction = SheetDismissAction.SAVED
                 showSheet = false
             }
         }
+    }
+
+    fun doSaveDraft() {
+        val yuan = amountState.text.toString().replace(",", "").trim().toDoubleOrNull() ?: 0.0
+        val cents = (yuan * 100.0).roundToLong().coerceAtLeast(0L)
+        AutoDraftManager.add(
+            context,
+            AutoDraftEntry(
+                id = draftId.ifBlank { java.util.UUID.randomUUID().toString() },
+                bookId = bookId,
+                detailType = detailType,
+                amountCents = cents,
+                timeMs = timeMs,
+                bigId = if (detailType in 0..1) (currentBig?.id ?: 0L) else 0L,
+                smallId = if (detailType in 0..1) (currentSmall?.id ?: 0L) else 0L,
+                accountId = currentAcc?.id ?: 0L,
+                account2Id = if (detailType in 2..3) (currentAcc2?.id ?: 0L) else 0L,
+                tagId = selectedTagId,
+                shopId = selectedShopId,
+                memberId = selectedMemberId,
+                bx = if (detailType == 0) bx else 0,
+                isNotInclude = isNotInclude,
+                remark = remarkState.text.toString().trim(),
+                ruleName = ruleName,
+            ),
+        )
+        savedMessage = tr("auto.draft_saved")
+        dismissAction = SheetDismissAction.SAVED
+        showSheet = false
     }
 
     if (collapsed) {
@@ -473,11 +511,13 @@ internal fun AutoConfirmSheetHost(
             }
         },
         endAction = {
-            TextButton(
-                text = tr("common.save"),
-                onClick = { doSave() },
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
+            IconButton(onClick = { doSaveDraft() }) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.QuickNotes),
+                    contentDescription = tr("auto.save_draft"),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
         },
         onDismissRequest = {
             if (hasNestedPickerOpen()) {
