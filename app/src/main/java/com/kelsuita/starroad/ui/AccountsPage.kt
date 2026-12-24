@@ -71,6 +71,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassIconDropdownMenu
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
@@ -114,7 +115,11 @@ internal fun AccountsPage(
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
+    // Official Miuix 0.9.5-rc06 MainPage dual-backdrop structure:
+    // - pageBackdrop records the whole Scaffold (top bar + content) for sibling popups (GlassIconDropdownMenu).
+    // - contentBackdrop records the scrollable body for GlassTopAppBar so the bar never samples itself.
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
+    val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
     val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
@@ -155,14 +160,16 @@ internal fun AccountsPage(
 
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
             containerColor = pageBackground,
             topBar = {
                 StarroadTopAppBar(
                     title = tr("accounts.title"),
                     glass = blurActive,
                     pageBackground = pageBackground,
-                    backdrop = pageBackdrop,
+                    backdrop = contentBackdrop,
                     isContentScrolled = isScrolled,
                     scrollBehavior = scrollBehavior,
                     actions = {
@@ -175,9 +182,11 @@ internal fun AccountsPage(
                             contentDescription = tr("accounts.menu.search"),
                         )
                         val isTopBarGlass = LocalTopBarGlass.current
+                        // Follow official Miuix example (MainPageTopBarActions): anchor cornerRadius uses
+                        // GlassTopAppBarDefaults.ButtonSize / 2 and GlassIconButton keeps its default 44dp size.
                         val moreModifier = Modifier.glassPopupAnchor(
                             anchor = moreAnchor,
-                            cornerRadius = AppCardRadius,
+                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
                             floating = isTopBarGlass,
                         )
                         val moreIcon: @Composable () -> Unit = {
@@ -185,14 +194,13 @@ internal fun AccountsPage(
                                 imageVector = iconMore,
                                 contentDescription = tr("common.more"),
                                 tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(22.dp).glassPopupAnchorContent(moreAnchor),
+                                modifier = Modifier.size(28.dp).glassPopupAnchorContent(moreAnchor),
                             )
                         }
                         if (isTopBarGlass) {
                             GlassIconButton(
                                 onClick = { showMoreMenu = true },
                                 modifier = moreModifier,
-                                size = 40.dp,
                                 content = moreIcon,
                             )
                         } else {
@@ -209,7 +217,7 @@ internal fun AccountsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
+                .then(if (blurActive) Modifier.layerBackdrop(contentBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -326,7 +334,7 @@ internal fun AccountsPage(
             onDismissRequest = { showMoreMenu = false },
             anchor = moreAnchor,
             anchorContent = {
-                Icon(iconMore, contentDescription = null, modifier = Modifier.size(22.dp))
+                Icon(iconMore, contentDescription = null, modifier = Modifier.size(28.dp))
             },
             entries = listOf(
                 DropdownEntry(
@@ -338,7 +346,10 @@ internal fun AccountsPage(
                     ),
                 ),
             ),
-            backdrop = if (blurActive) (LocalModalBackdrop.current ?: pageBackdrop) else null,
+            // Must sample the sibling page-level backdrop recorded on Scaffold (not the outer
+            // app-level LocalModalBackdrop, which records this popup's own subtree and would
+            // trigger self-sampling guard and lose blur/fill). Matches official Miuix MainPage.
+            backdrop = if (blurActive) pageBackdrop else null,
             collapseOnSelection = true,
         )
     }
@@ -390,7 +401,7 @@ internal fun AccountsPage(
                         val summary = listOfNotNull(
                             acc.remark?.takeIf { it.isNotBlank() },
                             acc.cardNum?.takeIf { it.isNotBlank() },
-                        ).joinToString(" · ").ifEmpty { null }
+                        ).joinToString(" 路 ").ifEmpty { null }
                         BasicComponent(
                             modifier = Modifier.alpha(if (acc.isRecordNetAssets == 0) 0.5f else 1f),
                             title = acc.name,
@@ -451,7 +462,7 @@ internal fun AccountsPage(
                         val summary = listOfNotNull(
                             acc.remark?.takeIf { it.isNotBlank() },
                             acc.cardNum?.takeIf { it.isNotBlank() },
-                        ).joinToString(" · ").ifEmpty { null }
+                        ).joinToString(" 路 ").ifEmpty { null }
                         BasicComponent(
                             modifier = Modifier.alpha(if (acc.isRecordNetAssets == 0) 0.5f else 1f),
                             title = acc.name,
@@ -554,7 +565,7 @@ private fun AccountExpandableGroupCard(
                     }
                     if (account.isRecordNetAssets == 0) add(tr("accounts.not_in_net_assets"))
                 }
-                val summaryText = summaryParts.joinToString(" · ").ifEmpty { null }
+                val summaryText = summaryParts.joinToString(" 路 ").ifEmpty { null }
                 BasicComponent(
                     modifier = Modifier.alpha(if (account.isRecordNetAssets == 0) 0.5f else 1f),
                     title = account.name,
