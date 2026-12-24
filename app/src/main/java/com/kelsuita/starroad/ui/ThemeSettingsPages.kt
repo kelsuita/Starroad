@@ -676,7 +676,7 @@ internal fun CustomHomeSettingsPage(
 
                     SectionTitle(tr("custom_home.section_module_order"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     val order = remember(home.moduleOrder) {
-                        (home.moduleOrder + HomeModuleIds.defaultOrder).distinct()
+                        (home.moduleOrder.filter { it in HomeModuleIds.activeModules } + HomeModuleIds.activeModules).distinct()
                     }
                     DragReorderCard(
                         items = order,
@@ -793,7 +793,7 @@ internal fun DetailListStylePage(
                                 summary = previewSubParts.joinToString(if (style.remarkSingleLine) "\n" else " · "),
                                 startAction = {
                                     Box {
-                                        ColoredSymbolBadge(iconAccounting, SettingsAccents.Red, 34, 18, 10)
+                                        ColoredSymbolBadge(CategoryIcons.utensils, SettingsAccents.Red, 34, 18, 10)
                                         if (style.showCheckState) {
                                             Box(
                                                 Modifier

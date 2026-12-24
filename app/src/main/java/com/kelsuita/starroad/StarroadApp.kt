@@ -783,6 +783,7 @@ internal fun StarroadApp(
                                         netAssets = netAssets,
                                         amountsHidden = appearance.amountsHidden,
                                         accountSortMode = accountingSettings.accountSortMode,
+                                        creditCardAutoSort = accountingSettings.creditCardAutoSort,
                                         pendingReimburseCents = pendingReimburseTotal,
                                         pendingReimburseCount = pendingReimburseItems.size,
                                         showReimburseEntry = accountingSettings.reimburseShowOnAccount,

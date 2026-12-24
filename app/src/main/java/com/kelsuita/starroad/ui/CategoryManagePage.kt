@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -290,7 +291,7 @@ internal fun CategoryManagePage(
                                             summary = bigMap[sm.bigTypeId]?.name,
                                             startAction = {
                                                 ColoredSymbolBadge(
-                                                    icon = categoryIconFor(sm.icon),
+                                                    icon = CategoryIcons.resolve(sm.icon, sm.name, bigMap[sm.bigTypeId]?.name, sm.detailType),
                                                     color = categoryBadgeColor(sm.tint),
                                                     sizeDp = 30,
                                                     iconSizeDp = 16,
@@ -315,7 +316,7 @@ internal fun CategoryManagePage(
                                                 title = sm.name,
                                                 startAction = {
                                                     ColoredSymbolBadge(
-                                                        icon = categoryIconFor(sm.icon),
+                                                        icon = CategoryIcons.resolve(sm.icon, sm.name, activeBig?.name, sm.detailType),
                                                         color = categoryBadgeColor(sm.tint),
                                                         sizeDp = 30,
                                                         iconSizeDp = 16,
@@ -527,50 +528,48 @@ internal fun CategoryManagePage(
 
 @Composable
 internal fun ColorSwatchRow(selectedTint: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        (0..7).forEach { idx ->
-            val color = categoryBadgeColor(idx)
-            val sel = selectedTint == idx
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(color)
-                    .then(if (sel) Modifier.border(2.5.dp, MiuixTheme.colorScheme.onSurface, CircleShape) else Modifier)
-                    .clickable { onSelect(idx) },
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        (0..13).chunked(7).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                row.forEach { idx ->
+                    val color = categoryBadgeColor(idx)
+                    val sel = selectedTint.mod(14) == idx
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(color)
+                            .then(if (sel) Modifier.border(2.5.dp, MiuixTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                            .clickable { onSelect(idx) },
+                    )
+                }
+            }
         }
     }
 }
 
-private val CategoryIconChoices: List<Pair<String, ImageVector>> = listOf(
-    "accounting" to iconAccounting,
-    "wallet" to iconWallet,
-    "bank_card" to iconBankCard,
-    "store" to iconStore,
-    "tags" to iconTags,
-    "members" to iconMembers,
-    "book" to iconBook,
-    "notes" to iconNotes,
-    "date" to iconDate,
-    "refresh" to iconRefresh,
-    "chart" to iconChart,
-    "settings" to iconSettings,
-)
-
-private fun categoryIconFor(id: String?): ImageVector =
-    CategoryIconChoices.firstOrNull { it.first == id }?.second ?: iconAccounting
-
 @Composable
 internal fun CategoryIconGrid(selectedIcon: String?, onSelect: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CategoryIconChoices.chunked(6).forEach { row ->
+    val resolvedSelected = remember(selectedIcon) {
+        if (selectedIcon.isNullOrBlank()) null else CategoryIcons.resolve(selectedIcon)
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 220.dp)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        CategoryIcons.pickerChoices.chunked(6).forEach { row ->
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 row.forEach { (id, icon) ->
-                    val selected = selectedIcon == id
+                    val selected = selectedIcon == id || (resolvedSelected != null && icon === resolvedSelected)
                     val tint = if (selected) {
                         MiuixTheme.colorScheme.onTertiaryContainer
                     } else {

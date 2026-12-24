@@ -267,6 +267,12 @@ interface CategoryDao {
     @Query("SELECT COUNT(*) FROM category_big WHERE book_id = :bookId")
     suspend fun countBigForBook(bookId: Long): Int
 
+    @Query("DELETE FROM category_small WHERE book_id = :bookId")
+    suspend fun deleteSmallByBook(bookId: Long)
+
+    @Query("DELETE FROM category_big WHERE book_id = :bookId")
+    suspend fun deleteBigByBook(bookId: Long)
+
     @Query("SELECT * FROM category_big ORDER BY sort_order ASC, id ASC")
     suspend fun getAllBig(): List<CategoryBigEntity>
 
@@ -518,6 +524,9 @@ interface DetailDao {
 
     @Query("DELETE FROM detail WHERE id IN (:ids)")
     suspend fun hardDeleteByIds(ids: List<Long>)
+
+    @Query("SELECT COUNT(*) FROM detail")
+    suspend fun countAll(): Int
 
     @Query("SELECT COUNT(*) FROM detail WHERE is_deleted = 0 AND is_pre = 0 AND detail_type != 4 AND time_ms >= :startMs AND time_ms < :endMs")
     suspend fun countActiveInRange(startMs: Long, endMs: Long): Int

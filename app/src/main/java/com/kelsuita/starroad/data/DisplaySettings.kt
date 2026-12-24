@@ -12,16 +12,13 @@ object HomeModuleIds {
     const val REPORT_SUMMARY = "report_summary"
     const val TODAY_CALENDAR = "today_calendar"
 
-    val defaultOrder: List<String> = listOf(
-        DETAIL_LIST,
-        BUDGET,
-        QUICK_ENTRY,
-        EXPENSE_CHART,
-        INCOME_CHART,
-        COMPARE_CHART,
-        REPORT_SUMMARY,
+    val activeModules: List<String> = listOf(
         TODAY_CALENDAR,
+        BUDGET,
+        DETAIL_LIST,
     )
+
+    val defaultOrder: List<String> = activeModules
 }
 
 object HomeQuickEntryIds {

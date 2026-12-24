@@ -2,6 +2,7 @@ package com.kelsuita.starroad.data.repo
 
 import androidx.room.withTransaction
 import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.AppConfigEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CategoryBigEntity
@@ -257,10 +258,16 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         }
     }
 
-    suspend fun reorderAccountGroups(orderedIds: List<Long>) = withContext(Dispatchers.IO) {
+    suspend fun reorderAccountGroups(orderedGroups: List<AccountGroupEntity>) = withContext(Dispatchers.IO) {
         database.withTransaction {
-            orderedIds.forEachIndexed { idx, id ->
-                database.accountDao().updateGroupSortOrder(id, idx.toLong())
+            val existingIds = database.accountDao().getAllGroups().mapTo(HashSet()) { it.id }
+            orderedGroups.forEachIndexed { idx, group ->
+                val order = idx.toLong()
+                if (group.id in existingIds) {
+                    database.accountDao().updateGroupSortOrder(group.id, order)
+                } else {
+                    database.accountDao().insertGroup(group.copy(sortOrder = order))
+                }
             }
         }
     }

@@ -673,7 +673,7 @@ internal fun DetailListRow(
                     )
                 } else {
                     ColoredSymbolBadge(
-                        icon = if (detail.detailType == 2) iconRefresh else iconAccounting,
+                        icon = CategoryIcons.resolve(null, detail.smallTypeName, detail.bigTypeName, detail.detailType),
                         color = badgeColor,
                         sizeDp = 34,
                         iconSizeDp = 18,

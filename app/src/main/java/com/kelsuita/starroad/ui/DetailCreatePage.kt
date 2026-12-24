@@ -42,6 +42,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.AccountingSettings
+import com.kelsuita.starroad.data.DetailActionIds
+import com.kelsuita.starroad.data.DetailActionOption
 import com.kelsuita.starroad.data.RestartResetKeys
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
@@ -177,6 +179,7 @@ internal fun DetailCreatePage(
     var showAccountPicker by remember { mutableStateOf(false) }
     var pickingAccount2 by remember { mutableStateOf(false) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var datePickerInitialTab by remember { mutableIntStateOf(0) }
     var pickingBorrowDate by remember { mutableStateOf(false) }
     var showCurrencyPicker by remember { mutableStateOf(false) }
     var showTagPicker by remember { mutableStateOf(false) }
@@ -311,7 +314,7 @@ internal fun DetailCreatePage(
     }
 
     LaunchedEffect(detailType, typedSmalls, editDetailId) {
-        if (editDetailId == null && (detailType == 0 || detailType == 1)) {
+        if (editDetailId == null && detailType in 0..3) {
             if (typedSmalls.none { it.id == selectedSmallId }) {
                 val first = quickSmalls.firstOrNull()
                 selectedSmallId = first?.id ?: 0L
@@ -329,11 +332,14 @@ internal fun DetailCreatePage(
     }
 
     val selectedSmall = smallCategories.firstOrNull { it.id == selectedSmallId }
+    val selectedBig = bigCategories.firstOrNull { it.id == selectedBigId }
     val selectedAcc1 = accounts.firstOrNull { it.id == selectedAccountId }
     val selectedAcc2 = accounts.firstOrNull { it.id == selectedAccount2Id }
     val selectedCurrency = currencies[currencyId]
     val baseCurrency = currencies[currentBook?.currencyId ?: 0]
     val dateFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    val dateOnlyFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
+    val timeOnlyFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
 
     fun submit(saveAndAgain: Boolean) {
@@ -577,15 +583,28 @@ internal fun DetailCreatePage(
                                 },
                             ) {
                                 ColoredSymbolBadge(
-                                    icon = if (detailType == 2) iconRefresh else iconAccounting,
-                                    color = if (detailType in 0..1) categoryBadgeColor(selectedSmall?.tint ?: 0) else SettingsAccents.Blue,
+                                    icon = CategoryIcons.resolve(
+                                        selectedSmall?.icon,
+                                        selectedSmall?.name,
+                                        selectedBig?.name,
+                                        detailType,
+                                    ),
+                                    color = if (selectedSmall != null) {
+                                        categoryBadgeColor(selectedSmall.tint)
+                                    } else {
+                                        when (detailType) {
+                                            2 -> SettingsAccents.Blue
+                                            3 -> SettingsAccents.Orange
+                                            else -> SettingsAccents.Red
+                                        }
+                                    },
                                     sizeDp = 38,
                                     iconSizeDp = 20,
                                     cornerDp = 11,
                                 )
                                 Text(
-                                    text = if (detailType in 0..1) {
-                                        selectedSmall?.name ?: tr("detail.error.missing_category")
+                                    text = selectedSmall?.name ?: if (detailType in 0..1) {
+                                        tr("detail.error.missing_category")
                                     } else {
                                         typeTabs[detailType]
                                     },
@@ -626,8 +645,8 @@ internal fun DetailCreatePage(
                         }
                     }
 
-                    // Quick category capsules grid (for expense/income, matches Xiaoxing 4-col pill grid)
-                    if (detailType in 0..1 && quickSmalls.isNotEmpty()) {
+                    // Quick category capsules grid (4-col pill grid for expense/income/transfer/borrow)
+                    if (detailType in 0..3 && quickSmalls.isNotEmpty()) {
                         Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val items = quickSmalls.chunked(4)
@@ -723,116 +742,166 @@ internal fun DetailCreatePage(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    // ActionChip horizontal row
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ActionCapsule(
-                            label = dateFmt.format(Date(timeMs)),
-                            icon = iconDate,
-                            selected = true,
-                            onClick = { pickingBorrowDate = false; showDatePicker = true },
-                        )
-                        if (detailType == 3) {
-                            ActionCapsule(
-                                label = "${tr("detail.create.chip_borrow_date")} ${dayFmt.format(Date(borrowDateMs))}",
-                                icon = iconDate,
-                                selected = true,
-                                onClick = { pickingBorrowDate = true; showDatePicker = true },
-                            )
+                    // Configurable ActionChip horizontal rows (Row 1 & Row 2 order + visibility from AccountingSettings)
+                    val row1Options = remember(accountingSettings.actionOptionsRow1) {
+                        accountingSettings.actionOptionsRow1.filter { it.visible }
+                    }
+                    val row2Options = remember(accountingSettings.actionOptionsRow2) {
+                        accountingSettings.actionOptionsRow2.filter { it.visible }
+                    }
+                    val timeChipVisible = remember(row1Options, row2Options) {
+                        row1Options.any { it.id == DetailActionIds.TIME } ||
+                            row2Options.any { it.id == DetailActionIds.TIME }
+                    }
+
+                    @Composable
+                    fun ActionOptionChipsRow(options: List<DetailActionOption>) {
+                        val activeForType = options.filter { opt ->
+                            when (opt.id) {
+                                DetailActionIds.BORROW_DATE -> detailType == 3
+                                DetailActionIds.DISCOUNT, DetailActionIds.REIMBURSE, DetailActionIds.INSTALLMENT -> detailType == 0
+                                DetailActionIds.RECEIVABLE -> detailType in 0..1
+                                DetailActionIds.REFUND -> detailType in 0..1 && !isPre
+                                else -> true
+                            }
                         }
-                        ActionCapsule(
-                            label = selectedCurrency?.code ?: "CNY",
-                            icon = iconCurrency,
-                            selected = currencyId != (currentBook?.currencyId ?: 0),
-                            onClick = { showCurrencyPicker = true },
-                        )
-                        ActionCapsule(
-                            label = tags.firstOrNull { it.id == selectedTagId }?.name ?: tr("detail.create.chip_tag"),
-                            icon = iconTags,
-                            selected = selectedTagId != 0L,
-                            onClick = { showTagPicker = true },
-                        )
-                        ActionCapsule(
-                            label = shops.firstOrNull { it.id == selectedShopId }?.name ?: tr("detail.create.chip_shop"),
-                            icon = iconStore,
-                            selected = selectedShopId != 0L,
-                            onClick = { showShopPicker = true },
-                        )
-                        ActionCapsule(
-                            label = members.firstOrNull { it.id == selectedMemberId }?.name ?: tr("detail.create.chip_member"),
-                            icon = iconMembers,
-                            selected = selectedMemberId != 0L,
-                            onClick = { showMemberPicker = true },
-                        )
-                        if (detailType == 0) {
-                            ActionCapsule(
-                                label = if (preferentialCents > 0L) "${tr("detail.create.chip_discount")} ${Money.format(preferentialCents)}" else tr("detail.create.chip_discount"),
-                                selected = preferentialCents > 0L,
-                                onClick = {
-                                    discountInput.setTextAndPlaceCursorAtEnd(
-                                        if (preferentialCents > 0L) Money.format(preferentialCents, showSymbol = false, grouping = false) else "",
+                        if (activeForType.isEmpty()) return
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            activeForType.forEach { opt ->
+                                when (opt.id) {
+                                    DetailActionIds.DATE -> ActionCapsule(
+                                        label = if (timeChipVisible) dateOnlyFmt.format(Date(timeMs)) else dateFmt.format(Date(timeMs)),
+                                        icon = iconDate,
+                                        selected = true,
+                                        onClick = {
+                                            pickingBorrowDate = false
+                                            datePickerInitialTab = 0
+                                            showDatePicker = true
+                                        },
                                     )
-                                    showDiscountDialog = true
-                                },
-                            )
-                        }
-                        ActionCapsule(
-                            label = tr("detail.create.chip_not_include"),
-                            selected = isNotInclude,
-                            onClick = { isNotInclude = !isNotInclude },
-                        )
-                        if (detailType == 0) {
-                            ActionCapsule(
-                                label = when (bx) {
-                                    1 -> tr("detail.create.chip_bx_pending")
-                                    2 -> tr("detail.create.chip_bx_done")
-                                    else -> tr("detail.create.chip_bx")
-                                },
-                                selected = bx != 0,
-                                onClick = {
-                                    if (bx == 2) {
-                                        onShowNotice(tr("detail.create.bx_done_hint"))
-                                    } else {
-                                        val next = if (bx == 1) 0 else 1
-                                        bx = next
-                                        if (next == 1) isPre = false
+                                    DetailActionIds.TIME -> ActionCapsule(
+                                        label = timeOnlyFmt.format(Date(timeMs)),
+                                        icon = iconDate,
+                                        selected = true,
+                                        onClick = {
+                                            pickingBorrowDate = false
+                                            datePickerInitialTab = 1
+                                            showDatePicker = true
+                                        },
+                                    )
+                                    DetailActionIds.BORROW_DATE -> ActionCapsule(
+                                        label = "${tr("detail.create.chip_borrow_date")} ${dayFmt.format(Date(borrowDateMs))}",
+                                        icon = iconDate,
+                                        selected = true,
+                                        onClick = {
+                                            pickingBorrowDate = true
+                                            datePickerInitialTab = 0
+                                            showDatePicker = true
+                                        },
+                                    )
+                                    DetailActionIds.CURRENCY -> ActionCapsule(
+                                        label = selectedCurrency?.code ?: "CNY",
+                                        icon = iconCurrency,
+                                        selected = currencyId != (currentBook?.currencyId ?: 0),
+                                        onClick = { showCurrencyPicker = true },
+                                    )
+                                    DetailActionIds.TAG -> ActionCapsule(
+                                        label = tags.firstOrNull { it.id == selectedTagId }?.name ?: tr("detail.create.chip_tag"),
+                                        icon = iconTags,
+                                        selected = selectedTagId != 0L,
+                                        onClick = { showTagPicker = true },
+                                    )
+                                    DetailActionIds.SHOP -> ActionCapsule(
+                                        label = shops.firstOrNull { it.id == selectedShopId }?.name ?: tr("detail.create.chip_shop"),
+                                        icon = iconStore,
+                                        selected = selectedShopId != 0L,
+                                        onClick = { showShopPicker = true },
+                                    )
+                                    DetailActionIds.MEMBER -> ActionCapsule(
+                                        label = members.firstOrNull { it.id == selectedMemberId }?.name ?: tr("detail.create.chip_member"),
+                                        icon = iconMembers,
+                                        selected = selectedMemberId != 0L,
+                                        onClick = { showMemberPicker = true },
+                                    )
+                                    DetailActionIds.DISCOUNT -> ActionCapsule(
+                                        label = if (preferentialCents > 0L) "${tr("detail.create.chip_discount")} ${Money.format(preferentialCents)}" else tr("detail.create.chip_discount"),
+                                        selected = preferentialCents > 0L,
+                                        onClick = {
+                                            discountInput.setTextAndPlaceCursorAtEnd(
+                                                if (preferentialCents > 0L) Money.format(preferentialCents, showSymbol = false, grouping = false) else "",
+                                            )
+                                            showDiscountDialog = true
+                                        },
+                                    )
+                                    DetailActionIds.REIMBURSE -> ActionCapsule(
+                                        label = when (bx) {
+                                            1 -> tr("detail.create.chip_bx_pending")
+                                            2 -> tr("detail.create.chip_bx_done")
+                                            else -> tr("detail.create.chip_bx")
+                                        },
+                                        selected = bx != 0,
+                                        onClick = {
+                                            if (bx == 2) {
+                                                onShowNotice(tr("detail.create.bx_done_hint"))
+                                            } else {
+                                                val next = if (bx == 1) 0 else 1
+                                                bx = next
+                                                if (next == 1) isPre = false
+                                            }
+                                        },
+                                    )
+                                    DetailActionIds.RECEIVABLE -> ActionCapsule(
+                                        label = tr(if (detailType == 1) "detail.create.chip_receivable" else "detail.create.chip_payable"),
+                                        selected = isPre,
+                                        onClick = {
+                                            val next = !isPre
+                                            isPre = next
+                                            if (next) {
+                                                bx = 0
+                                                refunds = emptyList()
+                                            }
+                                        },
+                                    )
+                                    DetailActionIds.REFUND -> {
+                                        val rTotal = refunds.sumOf { it.amountCents }
+                                        ActionCapsule(
+                                            label = if (rTotal > 0L) tr("detail.create.refund_total", Money.format(rTotal)) else tr("detail.create.chip_refund"),
+                                            selected = rTotal > 0L,
+                                            onClick = {
+                                                refundInput.setTextAndPlaceCursorAtEnd("")
+                                                showRefundDialog = true
+                                            },
+                                        )
                                     }
-                                },
-                            )
-                        }
-                        if (detailType in 0..1) {
-                            ActionCapsule(
-                                label = tr(if (detailType == 1) "detail.create.chip_receivable" else "detail.create.chip_payable"),
-                                selected = isPre,
-                                onClick = {
-                                    val next = !isPre
-                                    isPre = next
-                                    if (next) {
-                                        bx = 0
-                                        refunds = emptyList()
+                                    DetailActionIds.NOT_INCLUDE -> {
+                                        ActionCapsule(
+                                            label = tr("detail.create.chip_not_include"),
+                                            selected = isNotInclude,
+                                            onClick = { isNotInclude = !isNotInclude },
+                                        )
+                                        if (detailType in 0..1) {
+                                            ActionCapsule(
+                                                label = tr("detail.create.chip_no_budget"),
+                                                selected = isReimbursement,
+                                                onClick = { isReimbursement = !isReimbursement },
+                                            )
+                                        }
                                     }
-                                },
-                            )
-                            ActionCapsule(
-                                label = tr("detail.create.chip_no_budget"),
-                                selected = isReimbursement,
-                                onClick = { isReimbursement = !isReimbursement },
-                            )
-                        }
-                        if (detailType in 0..1 && !isPre) {
-                            val rTotal = refunds.sumOf { it.amountCents }
-                            ActionCapsule(
-                                label = if (rTotal > 0L) tr("detail.create.refund_total", Money.format(rTotal)) else tr("detail.create.chip_refund"),
-                                selected = rTotal > 0L,
-                                onClick = {
-                                    refundInput.setTextAndPlaceCursorAtEnd("")
-                                    showRefundDialog = true
-                                },
-                            )
+                                    DetailActionIds.INSTALLMENT -> ActionCapsule(
+                                        label = tr("acct_action.installment"),
+                                        selected = false,
+                                        onClick = { onShowNotice(tr("acct_action.installment")) },
+                                    )
+                                }
+                            }
                         }
                     }
+
+                    ActionOptionChipsRow(row1Options)
+                    ActionOptionChipsRow(row2Options)
 
                     // Active refunds list (when present)
                     if (refunds.isNotEmpty() && detailType in 0..1) {
@@ -934,6 +1003,7 @@ internal fun DetailCreatePage(
     DateTimePickerSheet(
         show = showDatePicker,
         initialTimeMs = if (pickingBorrowDate) borrowDateMs else timeMs,
+        initialTab = datePickerInitialTab,
         onConfirm = { picked ->
             if (pickingBorrowDate) borrowDateMs = picked else timeMs = picked
         },

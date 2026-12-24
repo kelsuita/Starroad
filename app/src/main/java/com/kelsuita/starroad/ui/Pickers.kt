@@ -554,7 +554,7 @@ private fun CategoryPickerRow(
         summary = bigName,
         startAction = {
             ColoredSymbolBadge(
-                icon = iconAccounting,
+                icon = CategoryIcons.resolve(small.icon, small.name, bigName, small.detailType),
                 color = categoryBadgeColor(small.tint),
                 sizeDp = 32,
                 iconSizeDp = 17,
@@ -1139,6 +1139,7 @@ internal fun SimpleItemPickerSheet(
 internal fun DateTimePickerSheet(
     show: Boolean,
     initialTimeMs: Long,
+    initialTab: Int = 0,
     onConfirm: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1160,7 +1161,7 @@ internal fun DateTimePickerSheet(
             day = ldt.dayOfMonth
             hour = ldt.hour
             minute = ldt.minute
-            tab = 0
+            tab = initialTab.coerceIn(0, 1)
         }
     }
 
@@ -1275,15 +1276,21 @@ internal fun DateTimePickerSheet(
     }
 }
 
-internal fun categoryBadgeColor(tint: Int): Color = when (tint % 8) {
-    1 -> Color(0xFFE53935)
-    2 -> Color(0xFF2F6BFF)
-    3 -> Color(0xFF8E24AA)
-    4 -> Color(0xFF00897B)
-    5 -> Color(0xFF1E9F4E)
-    6 -> Color(0xFFFB8C00)
-    7 -> Color(0xFF5C6BC0)
-    else -> Color(0xFF78909C)
+internal fun categoryBadgeColor(tint: Int): Color = when (tint.mod(14)) {
+    1 -> Color(0xFFE53935) // Red
+    2 -> Color(0xFF2F6BFF) // Blue
+    3 -> Color(0xFF8E24AA) // Purple
+    4 -> Color(0xFF00897B) // Teal
+    5 -> Color(0xFF1E9F4E) // Green
+    6 -> Color(0xFFFB8C00) // Orange
+    7 -> Color(0xFF5C6BC0) // Indigo
+    8 -> Color(0xFFD81B60) // Pink
+    9 -> Color(0xFF039BE5) // Sky
+    10 -> Color(0xFF6D4C41) // Brown
+    11 -> Color(0xFF43A047) // Emerald
+    12 -> Color(0xFFF4511E) // Deep Orange
+    13 -> Color(0xFF3949AB) // Cobalt
+    else -> Color(0xFF78909C) // Neutral Slate (0)
 }
 
 internal fun accountGroupKeyForType(type: Int): Long = if (type in 0..7) (type + 1).toLong() else type.toLong()

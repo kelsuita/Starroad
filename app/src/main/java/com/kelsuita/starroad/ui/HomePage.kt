@@ -54,6 +54,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.kelsuita.starroad.data.HomeCustomConfig
+import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
@@ -179,6 +180,9 @@ internal fun HomePage(
     }
     val homeBudgets = remember(budgets) {
         budgets.filter { it.item.showHome != 0 }.take(2)
+    }
+    val orderedHomeModules = remember(homeConfig.moduleOrder) {
+        (homeConfig.moduleOrder.filter { it in HomeModuleIds.activeModules } + HomeModuleIds.activeModules).distinct()
     }
 
     val m1 = remember(homeConfig.metric1Id) { HomeMetric.fromId(homeConfig.metric1Id) }
@@ -320,319 +324,323 @@ internal fun HomePage(
                         )
                     }
 
-                    item(key = "home_today_calendar") {
-                        val (hasTodayRecords, todayIncome, todayExpense) = todaySummary
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(0.dp),
-                            onClick = onOpenCalendar,
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                ColoredSymbolBadge(
-                                    icon = iconDate,
-                                    color = if (hasTodayRecords) MiuixTheme.colorScheme.tertiaryContainer else MiuixTheme.colorScheme.surfaceContainerHigh,
-                                    tint = if (hasTodayRecords) MiuixTheme.colorScheme.onTertiaryContainer else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    sizeDp = 34,
-                                    iconSizeDp = 18,
-                                    cornerDp = 10,
-                                )
-                                Spacer(Modifier.width(12.dp))
-                                Text(
-                                    text = todayLabel,
-                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = tr("home.today_income_short"),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = Money.format(todayIncome, baseCurrencyCode, hidden = amountsHidden),
-                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                    color = incomeColor(),
-                                    maxLines = 1,
-                                )
-                                Spacer(Modifier.width(10.dp))
-                                Text(
-                                    text = tr("home.today_expense_short"),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                                Spacer(Modifier.width(4.dp))
-                                Text(
-                                    text = Money.format(todayExpense, baseCurrencyCode, hidden = amountsHidden),
-                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                    color = expenseColor(),
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-
-                    if (showBudgetFeature && homeConfig.showBudgetCard && homeBudgets.isNotEmpty()) {
-                        item(key = "home_budget_card") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                                insideMargin = PaddingValues(0.dp),
-                            ) {
-                                homeBudgets.forEachIndexed { idx, bp ->
-                                    BudgetProgressRow(
-                                        progress = bp,
-                                        baseCode = baseCurrencyCode,
-                                        amountsHidden = amountsHidden,
-                                        onClick = onOpenBudgetList,
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (pendingBxItems.isNotEmpty() || preReceivables.isNotEmpty() || prePayables.isNotEmpty() || activeCycleCount > 0) {
-                        item(key = "home_summary_shortcuts") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                                insideMargin = PaddingValues(0.dp),
-                            ) {
-                                val rows = buildList<@Composable () -> Unit> {
-                                    if (pendingBxItems.isNotEmpty()) {
-                                        add {
-                                            BasicComponent(
-                                                title = tr("home.shortcut.reimburse", pendingBxItems.size),
-                                                startAction = {
-                                                    ColoredSymbolBadge(iconAccounting, SettingsAccents.Green, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                                                },
-                                                endActions = {
-                                                    Text(
-                                                        Money.format(pendingBxTotal, baseCurrencyCode, hidden = amountsHidden),
-                                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                                        color = SettingsAccents.Orange,
-                                                    )
-                                                },
-                                                onClick = onOpenReimbursement,
-                                            )
-                                        }
-                                    }
-                                    if (preReceivables.isNotEmpty() || prePayables.isNotEmpty()) {
-                                        val preTotal = preReceivables.sumOf { it.amountCents } - prePayables.sumOf { it.amountCents }
-                                        add {
-                                            BasicComponent(
-                                                title = tr("home.shortcut.pre", preReceivables.size, prePayables.size),
-                                                startAction = {
-                                                    ColoredSymbolBadge(iconDate, SettingsAccents.Orange, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                                                },
-                                                endActions = {
-                                                    Text(
-                                                        Money.format(preTotal, baseCurrencyCode, hidden = amountsHidden),
-                                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                    )
-                                                },
-                                                onClick = onOpenReceivablePayable,
-                                            )
-                                        }
-                                    }
-                                    if (activeCycleCount > 0) {
-                                        add {
-                                            BasicComponent(
-                                                title = tr("home.shortcut.cycle", activeCycleCount),
-                                                startAction = {
-                                                    ColoredSymbolBadge(iconRefresh, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                                                },
-                                                onClick = onOpenCycle,
-                                            )
-                                        }
-                                    }
-                                }
-                                rows.forEachIndexed { idx, row ->
-                                    row()
-                                }
-                            }
-                        }
-                    }
-
-                    if (accounts.isEmpty()) {
-                        item(key = "home_empty_accounts") {
-                            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    orderedHomeModules.forEach { moduleId ->
+                        when (moduleId) {
+                            HomeModuleIds.TODAY_CALENDAR -> item(key = "home_today_calendar") {
+                                val (hasTodayRecords, todayIncome, todayExpense) = todaySummary
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = AppCardRadius,
+                                    insideMargin = PaddingValues(0.dp),
+                                    onClick = onOpenCalendar,
                                 ) {
-                                    ColoredSymbolBadge(
-                                        icon = iconWallet,
-                                        color = MiuixTheme.colorScheme.tertiaryContainer,
-                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
-                                        sizeDp = 44,
-                                        iconSizeDp = 24,
-                                        cornerDp = 12,
-                                    )
-                                    Text(
-                                        text = tr("home.empty_accounts_title"),
-                                        style = MiuixTheme.textStyles.headline2,
-                                        color = MiuixTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = tr("home.empty_accounts_summary"),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                    Spacer(Modifier.height(4.dp))
-                                    Button(
-                                        onClick = onOpenBackup,
-                                        colors = ButtonDefaults.buttonColorsPrimary(),
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(tr("home.go_import"), color = MiuixTheme.colorScheme.onPrimary)
-                                    }
-                                }
-                            }
-                        }
-                    } else if (recentDetails.isEmpty()) {
-                        item(key = "home_empty_details") {
-                            Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(20.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    ColoredSymbolBadge(
-                                        icon = iconAccounting,
-                                        color = MiuixTheme.colorScheme.tertiaryContainer,
-                                        tint = MiuixTheme.colorScheme.onTertiaryContainer,
-                                        sizeDp = 44,
-                                        iconSizeDp = 24,
-                                        cornerDp = 12,
-                                    )
-                                    Text(
-                                        text = tr("home.empty_details_title"),
-                                        style = MiuixTheme.textStyles.headline2,
-                                        color = MiuixTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = tr("home.empty_details_summary"),
-                                        style = MiuixTheme.textStyles.body2,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        item(key = "home_recent_title") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .sectionSpacingReduction(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                SmallTitle(
-                                    text = tr("home.recent_details"),
-                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                )
-                                Text(
-                                    text = tr("home.more_details"),
-                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                    color = MiuixTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .clickable(onClick = onOpenDetailList)
-                                        .padding(horizontal = 6.dp, vertical = 2.dp),
-                                )
-                            }
-                        }
-                        item(key = "home_recent_card") {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                                insideMargin = PaddingValues(0.dp),
-                            ) {
-                                recentDetails.forEachIndexed { index, item ->
-                                    val isExpense = item.detailType == 0
-                                    val isIncome = item.detailType == 1
-                                    val amountColor = when {
-                                        isExpense -> expenseColor()
-                                        isIncome -> incomeColor()
-                                        else -> MiuixTheme.colorScheme.onSurface
-                                    }
-                                    val typeTitle = item.smallTypeName?.takeIf { it.isNotBlank() }
-                                        ?: item.bigTypeName?.takeIf { it.isNotBlank() }
-                                        ?: when (item.detailType) {
-                                            0 -> tr("detail.type.expense")
-                                            1 -> tr("detail.type.income")
-                                            2 -> tr("detail.type.transfer")
-                                            3 -> tr("detail.type.borrow")
-                                            else -> tr("detail.type.system")
-                                        }
-                                    val remarkText = item.remark?.takeIf { it.isNotBlank() }
-                                    val subParts = buildList {
-                                        accountNames[item.accountId]?.let { add(it) }
-                                        if (item.timeMs > 0L) add(timeFmt.format(Date(item.timeMs)))
-                                    }
-                                    val badgeColor = when (item.detailType) {
-                                        0 -> SettingsAccents.Red
-                                        1 -> SettingsAccents.Green
-                                        2 -> SettingsAccents.Blue
-                                        3 -> SettingsAccents.Orange
-                                        else -> SettingsAccents.Gray
-                                    }
-                                    val signPrefix = when {
-                                        isExpense -> "-"
-                                        isIncome -> "+"
-                                        else -> ""
-                                    }
-                                    val amtText = if (amountsHidden) {
-                                        Money.MASKED
-                                    } else {
-                                        signPrefix + Money.format(
-                                            abs(item.amountCents),
-                                            currencyCode = currencies[item.currencyId]?.code ?: baseCurrencyCode,
+                                        ColoredSymbolBadge(
+                                            icon = iconDate,
+                                            color = if (hasTodayRecords) MiuixTheme.colorScheme.tertiaryContainer else MiuixTheme.colorScheme.surfaceContainerHigh,
+                                            tint = if (hasTodayRecords) MiuixTheme.colorScheme.onTertiaryContainer else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            sizeDp = 34,
+                                            iconSizeDp = 18,
+                                            cornerDp = 10,
+                                        )
+                                        Spacer(Modifier.width(12.dp))
+                                        Text(
+                                            text = todayLabel,
+                                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Text(
+                                            text = tr("home.today_income_short"),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = Money.format(todayIncome, baseCurrencyCode, hidden = amountsHidden),
+                                            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                            color = incomeColor(),
+                                            maxLines = 1,
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text(
+                                            text = tr("home.today_expense_short"),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(
+                                            text = Money.format(todayExpense, baseCurrencyCode, hidden = amountsHidden),
+                                            style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                            color = expenseColor(),
+                                            maxLines = 1,
                                         )
                                     }
-                                    BasicComponent(
-                                        title = typeTitle,
-                                        summary = subParts.joinToString(" · "),
-                                        startAction = {
-                                            ColoredSymbolBadge(
-                                                icon = if (item.detailType == 2) iconRefresh else iconAccounting,
-                                                color = badgeColor,
-                                                sizeDp = 34,
-                                                iconSizeDp = 18,
-                                                cornerDp = 10,
+                                }
+                            }
+
+                            HomeModuleIds.BUDGET -> if (showBudgetFeature && homeConfig.showBudgetCard && homeBudgets.isNotEmpty()) {
+                                item(key = "home_budget_card") {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        cornerRadius = AppCardRadius,
+                                        insideMargin = PaddingValues(0.dp),
+                                    ) {
+                                        homeBudgets.forEachIndexed { idx, bp ->
+                                            BudgetProgressRow(
+                                                progress = bp,
+                                                baseCode = baseCurrencyCode,
+                                                amountsHidden = amountsHidden,
+                                                onClick = onOpenBudgetList,
                                             )
-                                        },
-                                        endActions = {
-                                            Text(
-                                                text = amtText,
-                                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                                color = amountColor,
-                                                maxLines = 1,
-                                            )
-                                        },
-                                        bottomAction = remarkText?.let { remark ->
-                                            {
+                                        }
+                                    }
+                                }
+                            }
+
+                            HomeModuleIds.DETAIL_LIST -> {
+                                if (pendingBxItems.isNotEmpty() || preReceivables.isNotEmpty() || prePayables.isNotEmpty() || activeCycleCount > 0) {
+                                    item(key = "home_summary_shortcuts") {
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            cornerRadius = AppCardRadius,
+                                            insideMargin = PaddingValues(0.dp),
+                                        ) {
+                                            val rows = buildList<@Composable () -> Unit> {
+                                                if (pendingBxItems.isNotEmpty()) {
+                                                    add {
+                                                        BasicComponent(
+                                                            title = tr("home.shortcut.reimburse", pendingBxItems.size),
+                                                            startAction = {
+                                                                ColoredSymbolBadge(iconAccounting, SettingsAccents.Green, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                                            },
+                                                            endActions = {
+                                                                Text(
+                                                                    Money.format(pendingBxTotal, baseCurrencyCode, hidden = amountsHidden),
+                                                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                                    color = SettingsAccents.Orange,
+                                                                )
+                                                            },
+                                                            onClick = onOpenReimbursement,
+                                                        )
+                                                    }
+                                                }
+                                                if (preReceivables.isNotEmpty() || prePayables.isNotEmpty()) {
+                                                    val preTotal = preReceivables.sumOf { it.amountCents } - prePayables.sumOf { it.amountCents }
+                                                    add {
+                                                        BasicComponent(
+                                                            title = tr("home.shortcut.pre", preReceivables.size, prePayables.size),
+                                                            startAction = {
+                                                                ColoredSymbolBadge(iconDate, SettingsAccents.Orange, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                                            },
+                                                            endActions = {
+                                                                Text(
+                                                                    Money.format(preTotal, baseCurrencyCode, hidden = amountsHidden),
+                                                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                                )
+                                                            },
+                                                            onClick = onOpenReceivablePayable,
+                                                        )
+                                                    }
+                                                }
+                                                if (activeCycleCount > 0) {
+                                                    add {
+                                                        BasicComponent(
+                                                            title = tr("home.shortcut.cycle", activeCycleCount),
+                                                            startAction = {
+                                                                ColoredSymbolBadge(iconRefresh, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                                            },
+                                                            onClick = onOpenCycle,
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            rows.forEach { row -> row() }
+                                        }
+                                    }
+                                }
+
+                                if (accounts.isEmpty()) {
+                                    item(key = "home_empty_accounts") {
+                                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                ColoredSymbolBadge(
+                                                    icon = iconWallet,
+                                                    color = MiuixTheme.colorScheme.tertiaryContainer,
+                                                    tint = MiuixTheme.colorScheme.onTertiaryContainer,
+                                                    sizeDp = 44,
+                                                    iconSizeDp = 24,
+                                                    cornerDp = 12,
+                                                )
                                                 Text(
-                                                    text = remark,
-                                                    style = MiuixTheme.textStyles.footnote2,
+                                                    text = tr("home.empty_accounts_title"),
+                                                    style = MiuixTheme.textStyles.headline2,
+                                                    color = MiuixTheme.colorScheme.onSurface,
+                                                )
+                                                Text(
+                                                    text = tr("home.empty_accounts_summary"),
+                                                    style = MiuixTheme.textStyles.body2,
                                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                    modifier = Modifier.padding(start = 42.dp),
+                                                )
+                                                Spacer(Modifier.height(4.dp))
+                                                Button(
+                                                    onClick = onOpenBackup,
+                                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                                ) {
+                                                    Text(tr("home.go_import"), color = MiuixTheme.colorScheme.onPrimary)
+                                                }
+                                            }
+                                        }
+                                    }
+                                } else if (recentDetails.isEmpty()) {
+                                    item(key = "home_empty_details") {
+                                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                                            Column(
+                                                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            ) {
+                                                ColoredSymbolBadge(
+                                                    icon = iconAccounting,
+                                                    color = MiuixTheme.colorScheme.tertiaryContainer,
+                                                    tint = MiuixTheme.colorScheme.onTertiaryContainer,
+                                                    sizeDp = 44,
+                                                    iconSizeDp = 24,
+                                                    cornerDp = 12,
+                                                )
+                                                Text(
+                                                    text = tr("home.empty_details_title"),
+                                                    style = MiuixTheme.textStyles.headline2,
+                                                    color = MiuixTheme.colorScheme.onSurface,
+                                                )
+                                                Text(
+                                                    text = tr("home.empty_details_summary"),
+                                                    style = MiuixTheme.textStyles.body2,
+                                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                                 )
                                             }
-                                        },
-                                        onClick = { onEditDetail(item.id) },
-                                    )
+                                        }
+                                    }
+                                } else {
+                                    item(key = "home_recent_title") {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .sectionSpacingReduction(12.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            SmallTitle(
+                                                text = tr("home.recent_details"),
+                                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                            )
+                                            Text(
+                                                text = tr("home.more_details"),
+                                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                color = MiuixTheme.colorScheme.primary,
+                                                modifier = Modifier
+                                                    .clickable(onClick = onOpenDetailList)
+                                                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                                            )
+                                        }
+                                    }
+                                    item(key = "home_recent_card") {
+                                        Card(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            cornerRadius = AppCardRadius,
+                                            insideMargin = PaddingValues(0.dp),
+                                        ) {
+                                            recentDetails.forEach { item ->
+                                                val isExpense = item.detailType == 0
+                                                val isIncome = item.detailType == 1
+                                                val amountColor = when {
+                                                    isExpense -> expenseColor()
+                                                    isIncome -> incomeColor()
+                                                    else -> MiuixTheme.colorScheme.onSurface
+                                                }
+                                                val typeTitle = item.smallTypeName?.takeIf { it.isNotBlank() }
+                                                    ?: item.bigTypeName?.takeIf { it.isNotBlank() }
+                                                    ?: when (item.detailType) {
+                                                        0 -> tr("detail.type.expense")
+                                                        1 -> tr("detail.type.income")
+                                                        2 -> tr("detail.type.transfer")
+                                                        3 -> tr("detail.type.borrow")
+                                                        else -> tr("detail.type.system")
+                                                    }
+                                                val remarkText = item.remark?.takeIf { it.isNotBlank() }
+                                                val subParts = buildList {
+                                                    accountNames[item.accountId]?.let { add(it) }
+                                                    if (item.timeMs > 0L) add(timeFmt.format(Date(item.timeMs)))
+                                                }
+                                                val badgeColor = when (item.detailType) {
+                                                    0 -> SettingsAccents.Red
+                                                    1 -> SettingsAccents.Green
+                                                    2 -> SettingsAccents.Blue
+                                                    3 -> SettingsAccents.Orange
+                                                    else -> SettingsAccents.Gray
+                                                }
+                                                val signPrefix = when {
+                                                    isExpense -> "-"
+                                                    isIncome -> "+"
+                                                    else -> ""
+                                                }
+                                                val amtText = if (amountsHidden) {
+                                                    Money.MASKED
+                                                } else {
+                                                    signPrefix + Money.format(
+                                                        abs(item.amountCents),
+                                                        currencyCode = currencies[item.currencyId]?.code ?: baseCurrencyCode,
+                                                    )
+                                                }
+                                                BasicComponent(
+                                                    title = typeTitle,
+                                                    summary = subParts.joinToString(" · "),
+                                                    startAction = {
+                                                        ColoredSymbolBadge(
+                                                            icon = CategoryIcons.resolve(null, item.smallTypeName, item.bigTypeName, item.detailType),
+                                                            color = badgeColor,
+                                                            sizeDp = 34,
+                                                            iconSizeDp = 18,
+                                                            cornerDp = 10,
+                                                        )
+                                                    },
+                                                    endActions = {
+                                                        Text(
+                                                            text = amtText,
+                                                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                                            color = amountColor,
+                                                            maxLines = 1,
+                                                        )
+                                                    },
+                                                    bottomAction = remarkText?.let { remark ->
+                                                        {
+                                                            Text(
+                                                                text = remark,
+                                                                style = MiuixTheme.textStyles.footnote2,
+                                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.padding(start = 42.dp),
+                                                            )
+                                                        }
+                                                    },
+                                                    onClick = { onEditDetail(item.id) },
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

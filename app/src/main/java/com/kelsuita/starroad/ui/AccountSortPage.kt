@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -44,6 +45,25 @@ internal fun AccountSortPage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
+
+    val activeAccounts = remember(accounts) {
+        accounts.filter { it.isDeleted == 0 }
+    }
+    val effectiveGroups = remember(activeAccounts, groups) {
+        val persistedMap = groups.associateBy { it.id }
+        val activeTypes = activeAccounts.filter { it.isHidden == 0 }.map { it.type }.distinct()
+        val fromActiveTypes = activeTypes.map { type ->
+            val key = accountGroupKeyForType(type)
+            val existing = persistedMap[key]
+            existing ?: AccountGroupEntity(
+                id = key,
+                name = accountTypeLabel(type),
+                sortOrder = type.toLong() + 1000L,
+            )
+        }
+        val extraPersisted = groups.filter { g -> fromActiveTypes.none { it.id == g.id } }
+        (fromActiveTypes + extraPersisted).sortedWith(compareBy<AccountGroupEntity> { it.sortOrder }.thenBy { it.id })
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -104,14 +124,14 @@ internal fun AccountSortPage(
                         }
                     }
 
-                    if (groups.isNotEmpty()) {
+                    if (effectiveGroups.isNotEmpty()) {
                         item {
                             SectionTitle(tr("account.sort.groups_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                             DragReorderCard(
-                                items = groups,
+                                items = effectiveGroups,
                                 itemKey = { it.id },
                                 onReorder = { ordered ->
-                                    scope.launch { masterRepo.reorderAccountGroups(ordered.map { it.id }) }
+                                    scope.launch { masterRepo.reorderAccountGroups(ordered) }
                                 },
                             ) { g, _ ->
                                 BasicComponent(
@@ -124,11 +144,11 @@ internal fun AccountSortPage(
                         }
                     }
 
-                    if (settings.accountSortMode == 0 && accounts.isNotEmpty()) {
+                    if (settings.accountSortMode == 0 && activeAccounts.isNotEmpty()) {
                         item {
                             SectionTitle(tr("account.sort.accounts_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                             DragReorderCard(
-                                items = accounts,
+                                items = activeAccounts,
                                 itemKey = { it.id },
                                 onReorder = { ordered ->
                                     scope.launch { masterRepo.reorderAccounts(ordered.map { it.id }) }

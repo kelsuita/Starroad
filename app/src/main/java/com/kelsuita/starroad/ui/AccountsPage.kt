@@ -81,6 +81,7 @@ internal fun AccountsPage(
     netAssets: NetAssetsSummary,
     amountsHidden: Boolean,
     accountSortMode: Int,
+    creditCardAutoSort: Boolean = false,
     pendingReimburseCents: Long = 0L,
     pendingReimburseCount: Int = 0,
     showReimburseEntry: Boolean = true,
@@ -106,8 +107,8 @@ internal fun AccountsPage(
     // Ephemeral fallback map for synthetic groups (like Hidden) not backed by account_group table.
     val ephemeralExpanded = remember { mutableStateMapOf<Long, Boolean>() }
 
-    val displayGroups = remember(accounts, accountGroups, balances, currencies, accountSortMode) {
-        buildAccountGroups(accounts, accountGroups, balances, currencies, accountSortMode)
+    val displayGroups = remember(accounts, accountGroups, balances, currencies, accountSortMode, creditCardAutoSort) {
+        buildAccountGroups(accounts, accountGroups, balances, currencies, accountSortMode, creditCardAutoSort)
     }
 
     Scaffold(
@@ -504,14 +505,31 @@ private fun buildAccountGroups(
     balances: Map<Long, Long>,
     currencies: Map<Int, CurrencyEntity>,
     sortMode: Int,
+    creditCardAutoSort: Boolean = false,
 ): List<AccountDisplayGroup> {
     val active = accounts.filter { it.isDeleted == 0 }
     if (active.isEmpty()) return emptyList()
 
-    fun sortItems(items: List<AccountEntity>): List<AccountEntity> = when (sortMode) {
-        1 -> items.sortedByDescending { balances[it.id] ?: 0L }
-        2 -> items.sortedBy { balances[it.id] ?: 0L }
-        else -> items.sortedWith(compareBy<AccountEntity> { it.sortOrder }.thenBy { it.id })
+    val todayDay = java.time.LocalDate.now().dayOfMonth
+    fun daysUntilDay(day: Int): Int {
+        if (day !in 1..31) return Int.MAX_VALUE
+        return if (day >= todayDay) day - todayDay else (31 - todayDay) + day
+    }
+
+    fun sortItems(items: List<AccountEntity>, groupType: Int? = null): List<AccountEntity> {
+        if (creditCardAutoSort && groupType == 2) {
+            return items.sortedWith(
+                compareBy<AccountEntity> { daysUntilDay(it.repayDate) }
+                    .thenBy { daysUntilDay(it.billingDate) }
+                    .thenBy { it.sortOrder }
+                    .thenBy { it.id },
+            )
+        }
+        return when (sortMode) {
+            1 -> items.sortedByDescending { balances[it.id] ?: 0L }
+            2 -> items.sortedBy { balances[it.id] ?: 0L }
+            else -> items.sortedWith(compareBy<AccountEntity> { it.sortOrder }.thenBy { it.id })
+        }
     }
 
     val visible = active.filter { it.isHidden == 0 }
@@ -539,7 +557,7 @@ private fun buildAccountGroups(
         result += AccountDisplayGroup(
             key = type.toLong(),
             title = meta?.name?.takeIf { it.isNotBlank() } ?: groupNameForType(type),
-            accounts = sortItems(list),
+            accounts = sortItems(list, groupType = type),
             totalCents = totalInCny(list),
             initialClosed = (meta?.isClosed ?: 0) != 0,
             persistedGroupId = meta?.id,
