@@ -160,6 +160,15 @@ object BudgetEngine {
             val matchNoTag = 0L in filters.tagIds && d.tagId == 0L
             if (!matchNoTag && d.tagId !in filters.tagIds) return false
         }
+        if (filters.memberIds.isNotEmpty()) {
+            val raw = d.memberAmount.orEmpty()
+            val detailMemberIds = Regex("\"memberId\"\\s*:\\s*(\\d+)")
+                .findAll(raw)
+                .mapNotNull { it.groupValues.getOrNull(1)?.toLongOrNull() }
+                .toSet()
+            val matchNoMember = 0L in filters.memberIds && detailMemberIds.isEmpty()
+            if (!matchNoMember && detailMemberIds.none { it in filters.memberIds }) return false
+        }
         return true
     }
 
@@ -222,7 +231,7 @@ object BudgetEngine {
             val boundary = cursor.nextCarryOverTimeMs
             val prevRange = previousRangeBefore(cursor, boundary, monthStart, weekStart, zoneId)
             val prevUsed = usedCents(cursor, filters, details, prevRange)
-            val prevTransfer = if (prevRange.startMs <= cursor.transferValidTimeMs) {
+            val prevTransfer = if (cursor.transferValidTimeMs > 0L && prevRange.contains(cursor.transferValidTimeMs)) {
                 cursor.transferAmountCents
             } else {
                 0L

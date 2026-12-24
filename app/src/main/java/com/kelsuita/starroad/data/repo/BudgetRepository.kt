@@ -94,7 +94,8 @@ class BudgetRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             val items = database.budgetDao().getAllItems()
             val allFilters = database.budgetDao().getAllFilters().groupBy { it.budgetItemId }
-            val allDetails = database.detailDao().getAllDetails()
+            val allDetails = database.detailDao().getAllActive()
+            val bookMonthStarts = database.bookDao().getActive().associate { it.id to it.monthStart }
             var settled = 0
             for (item in items) {
                 if (item.isRepeat == 0 || item.isCarryOver == 0) continue
@@ -105,7 +106,7 @@ class BudgetRepository(private val database: StarroadDatabase) {
                     filters = spec,
                     details = allDetails,
                     nowMs = nowMs,
-                    monthStart = monthStart,
+                    monthStart = bookMonthStarts[item.bookId]?.takeIf { it in 1..28 } ?: monthStart,
                     weekStart = weekStart,
                 )
                 if (updated != item) {
