@@ -8,7 +8,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
-import android.view.MotionEvent
 import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -17,9 +16,14 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -36,9 +40,11 @@ import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
+import top.yukonga.miuix.kmp.utils.WindowNavigationEventScope
 
 internal data class AutoConfirmPayload(
     val bookId: Long,
@@ -83,7 +89,6 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 val prefs = PreferencesStore(serviceContext)
                 val appearance = prefs.appearance()
                 val database = StarroadDatabase.getInstance(serviceContext)
-                val outsideTouchSignal = mutableIntStateOf(0)
                 val backCloseSignal = mutableIntStateOf(0)
 
                 val dialog = object : Dialog(serviceContext, android.R.style.Theme_Translucent_NoTitleBar) {
@@ -98,34 +103,30 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                         }
                         return super.dispatchKeyEvent(event)
                     }
-
-                    override fun onTouchEvent(event: MotionEvent): Boolean {
-                        if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                            outsideTouchSignal.intValue += 1
-                            return true
-                        }
-                        return super.onTouchEvent(event)
-                    }
                 }
                 dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
                 dialog.setCancelable(false)
                 dialog.setCanceledOnTouchOutside(false)
 
-                fun applyWindowFocusMode(collapsed: Boolean) {
+                fun applyWindowMode(collapsed: Boolean) {
                     val w = dialog.window ?: return
                     val lp = w.attributes
                     if (collapsed) {
+                        lp.width = WindowManager.LayoutParams.MATCH_PARENT
+                        lp.height = WindowManager.LayoutParams.WRAP_CONTENT
+                        lp.gravity = Gravity.BOTTOM
                         lp.flags = (lp.flags or
                             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) and
-                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH.inv() and
                             WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
                     } else {
-                        lp.flags = (lp.flags or
-                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH) and
+                        lp.width = WindowManager.LayoutParams.MATCH_PARENT
+                        lp.height = WindowManager.LayoutParams.MATCH_PARENT
+                        lp.gravity = Gravity.BOTTOM
+                        lp.flags = lp.flags and
                             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() and
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv() and
                             WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
                     }
@@ -147,35 +148,46 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                             ThemeController(colorSchemeMode = if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light)
                         }
                         MiuixTheme(controller = controller) {
-                            CompositionLocalProvider(
-                                LocalBlurActive provides false,
-                                LocalModalBackdrop provides null,
-                            ) {
-                                AutoConfirmSheetHost(
-                                    database = database,
-                                    bookId = payload.bookId,
-                                    initType = payload.detailType,
-                                    initAmountCents = payload.amountCents,
-                                    initTimeMs = payload.timeMs,
-                                    initBigId = payload.bigId,
-                                    initSmallId = payload.smallId,
-                                    initAccountId = payload.accountId,
-                                    initAccount2Id = payload.account2Id,
-                                    initRemark = payload.remark,
-                                    ruleName = payload.ruleName,
-                                    existingDetailId = payload.existingDetailId,
-                                    fullScreenScrim = false,
-                                    outsideTouchSignal = outsideTouchSignal.intValue,
-                                    externalCloseSignal = backCloseSignal.intValue,
-                                    onCollapsedChanged = { collapsed ->
-                                        mainHandler.post { applyWindowFocusMode(collapsed) }
-                                    },
-                                    onClose = { dismiss(onDismissed) },
-                                    onSaved = { msg ->
-                                        Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()
-                                        dismiss(onDismissed)
-                                    },
-                                )
+                            WindowNavigationEventScope {
+                                CompositionLocalProvider(
+                                    LocalBlurActive provides false,
+                                    LocalModalBackdrop provides null,
+                                ) {
+                                    Scaffold(
+                                        modifier = Modifier.fillMaxSize(),
+                                        containerColor = ComposeColor.Transparent,
+                                    ) { _ ->
+                                        Box(
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentAlignment = Alignment.BottomCenter,
+                                        ) {
+                                            AutoConfirmSheetHost(
+                                                database = database,
+                                                bookId = payload.bookId,
+                                                initType = payload.detailType,
+                                                initAmountCents = payload.amountCents,
+                                                initTimeMs = payload.timeMs,
+                                                initBigId = payload.bigId,
+                                                initSmallId = payload.smallId,
+                                                initAccountId = payload.accountId,
+                                                initAccount2Id = payload.account2Id,
+                                                initRemark = payload.remark,
+                                                ruleName = payload.ruleName,
+                                                existingDetailId = payload.existingDetailId,
+                                                enableCollapseBar = true,
+                                                externalCloseSignal = backCloseSignal.intValue,
+                                                onCollapsedChanged = { collapsed ->
+                                                    mainHandler.post { applyWindowMode(collapsed) }
+                                                },
+                                                onClose = { dismiss(onDismissed) },
+                                                onSaved = { msg ->
+                                                    Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()
+                                                    dismiss(onDismissed)
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -190,7 +202,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                         composeView,
                         FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.WRAP_CONTENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT,
                         ),
                     )
                 }
@@ -203,22 +215,15 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
                 }
 
-                // Strictly WRAP_CONTENT docked at Gravity.BOTTOM with FLAG_NOT_TOUCH_MODAL +
-                // FLAG_WATCH_OUTSIDE_TOUCH so the overlay NEVER covers the full screen over
-                // payment apps (avoids ColorOS safecenter tapjacking/risk alerts and keeps
-                // status bar / Control Center unobstructed).
                 dialog.window?.apply {
                     setType(windowType)
                     setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                     clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                     clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
                     clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-                    addFlags(
-                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
-                    )
+                    clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
                     setWindowAnimations(0)
-                    setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
+                    setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
                     setGravity(Gravity.BOTTOM)
                     @Suppress("DEPRECATION")
                     setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
