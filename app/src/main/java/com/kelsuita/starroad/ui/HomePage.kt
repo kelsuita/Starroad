@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -765,11 +764,7 @@ private fun HomeCoverCard(
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(0.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(COVER_CROP_WIDTH.toFloat() / COVER_CROP_HEIGHT.toFloat()),
-        ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
             val bmp = coverBitmap
             if (bmp != null) {
                 Image(
@@ -792,66 +787,62 @@ private fun HomeCoverCard(
             }
             Box(
                 modifier = Modifier
-                    .matchParentSize()
+                    .fillMaxWidth()
                     .background(scrim)
                     .clickable(onClick = onCoverClick)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
-                IconButton(
-                    onClick = onToggleHidden,
-                    modifier = Modifier.align(Alignment.TopEnd).size(36.dp),
-                ) {
-                    Icon(
-                        imageVector = if (amountsHidden) iconHide else iconShow,
-                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                        tint = fg.copy(alpha = 0.9f),
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-                Column(
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(),
-                ) {
-                    Text(
-                        text = primaryLabel,
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = fgSub,
-                    )
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = primaryLabel,
+                            style = MiuixTheme.textStyles.body2,
+                            color = fgSub,
+                        )
+                        IconButton(onClick = onToggleHidden, modifier = Modifier.size(40.dp)) {
+                            Icon(
+                                imageVector = if (amountsHidden) iconHide else iconShow,
+                                contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                                tint = fg.copy(alpha = 0.9f),
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = primaryAmount,
-                        fontSize = 28.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
                         color = fg,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(secondLabel, style = MiuixTheme.textStyles.footnote1, color = fgLabel)
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = secondAmount,
-                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
                                 color = fg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(thirdLabel, style = MiuixTheme.textStyles.footnote1, color = fgLabel)
+                            Spacer(Modifier.height(2.dp))
                             Text(
                                 text = thirdAmount,
-                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
                                 color = fg,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
