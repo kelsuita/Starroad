@@ -94,7 +94,9 @@ class StarroadAccessibilityService : AccessibilityService() {
             }
         }
 
-        if (!logEnabled && !A11yRuleRepository.hasEnabledRuleForPackage(this, pkg)) {
+        val isSupportedTarget = A11yRuleRepository.hasEnabledRuleForPackage(this, pkg) ||
+            pkg in SUPPORTED_FALLBACK_PACKAGES
+        if (!logEnabled && !isSupportedTarget) {
             return
         }
 
@@ -128,7 +130,10 @@ class StarroadAccessibilityService : AccessibilityService() {
         val pkg = root.packageName?.toString().orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
 
-        val hasRule = assistantEnabled && A11yRuleRepository.hasEnabledRuleForPackage(this, pkg)
+        val hasRule = assistantEnabled && (
+            A11yRuleRepository.hasEnabledRuleForPackage(this, pkg) ||
+                pkg in SUPPORTED_FALLBACK_PACKAGES
+            )
         if (!logEnabled && !hasRule) return
 
         val appName = runCatching {
@@ -169,6 +174,11 @@ class StarroadAccessibilityService : AccessibilityService() {
         val currentPageKey = "$pkg|$pageFingerprint"
 
         val rules = A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
+        val fallbackMatch = {
+            AlipayFallbackParser.parse(snapshot)
+                ?: WeChatFallbackParser.parse(snapshot)
+                ?: OtherAppsFallbackParser.parse(snapshot)
+        }
         val match = A11yRuleEngine.matchAndExtract(snapshot, rules) { rule, amount ->
             val key = "${rule.id}|${(amount * 100.0).roundToLong()}"
             val last = ruleCooldownMap[key]
@@ -177,7 +187,7 @@ class StarroadAccessibilityService : AccessibilityService() {
                 AutoTrackLogManager.log(this, "Cooldown", "规则冷却跳过「${rule.name}」 ¥${"%.2f".format(amount)}")
             }
             blocked
-        } ?: AlipayFallbackParser.parse(snapshot)?.takeIf { fb ->
+        } ?: fallbackMatch()?.takeIf { fb ->
             val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
             val last = ruleCooldownMap[key]
             val blocked = last != null && (now - last) < (fb.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
@@ -397,5 +407,19 @@ class StarroadAccessibilityService : AccessibilityService() {
         if (::overlayHost.isInitialized) overlayHost.dismiss()
         serviceScope.cancel()
         super.onDestroy()
+    }
+
+    companion object {
+        private val SUPPORTED_FALLBACK_PACKAGES = setOf(
+            "com.tencent.mm",
+            "com.eg.android.AlipayGphone",
+            "com.xunmeng.pinduoduo",
+            "com.jingdong.app.mall",
+            "com.sankuai.meituan",
+            "com.ss.android.ugc.aweme",
+            "com.ss.android.ugc.lifeservices",
+            "com.unionpay",
+            "com.aliyun.tongyi",
+        )
     }
 }
