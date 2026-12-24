@@ -204,6 +204,7 @@ internal fun AutoAccountingPage(
                             SectionTitle(
                                 tr("auto.section_a11y"),
                                 insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                afterSpacing = 0.dp,
                             )
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -335,6 +336,7 @@ internal fun AutoAccountingPage(
                             SectionTitle(
                                 tr("auto.section_vector"),
                                 insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                afterSpacing = 0.dp,
                             )
                             Card(
                                 modifier = Modifier.fillMaxWidth(),

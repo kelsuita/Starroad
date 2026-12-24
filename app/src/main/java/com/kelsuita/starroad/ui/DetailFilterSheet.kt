@@ -92,114 +92,126 @@ internal fun DetailFilterSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                SmallTitle(tr("detail.filter.types"), insideMargin = PaddingValues(bottom = 6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    listOf(
-                        0 to tr("detail.type.expense"),
-                        1 to tr("detail.type.income"),
-                        2 to tr("detail.type.transfer"),
-                        3 to tr("detail.type.borrow"),
-                        4 to tr("detail.type.system"),
-                    ).forEach { (id, label) ->
-                        val sel = id in types
-                        ActionCapsule(
-                            label = label,
-                            selected = sel,
-                            onClick = { types = if (sel) types - id else types + id },
-                        )
-                    }
-                }
-            }
-            item {
-                SmallTitle(tr("detail.filter.amount_range"), insideMargin = PaddingValues(bottom = 6.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SheetTextField(
-                        state = minState,
-                        label = tr("detail.filter.amount_min"),
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        modifier = Modifier.weight(1f),
-                    )
-                    SheetTextField(
-                        state = maxState,
-                        label = tr("detail.filter.amount_max"),
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-            if (accounts.isNotEmpty()) {
-                item {
-                    SmallTitle(tr("detail.filter.accounts"), insideMargin = PaddingValues(bottom = 6.dp))
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SmallTitle(tr("detail.filter.types"), insideMargin = PaddingValues(bottom = 6.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        accounts.take(20).forEach { acc ->
-                            val sel = acc.id in accountIds
+                        listOf(
+                            0 to tr("detail.type.expense"),
+                            1 to tr("detail.type.income"),
+                            2 to tr("detail.type.transfer"),
+                            3 to tr("detail.type.borrow"),
+                            4 to tr("detail.type.system"),
+                        ).forEach { (id, label) ->
+                            val sel = id in types
                             ActionCapsule(
-                                label = acc.name,
+                                label = label,
                                 selected = sel,
-                                onClick = { accountIds = if (sel) accountIds - acc.id else accountIds + acc.id },
+                                onClick = { types = if (sel) types - id else types + id },
                             )
+                        }
+                    }
+                }
+            }
+            item {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    SmallTitle(tr("detail.filter.amount_range"), insideMargin = PaddingValues(bottom = 6.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SheetTextField(
+                            state = minState,
+                            label = tr("detail.filter.amount_min"),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SheetTextField(
+                            state = maxState,
+                            label = tr("detail.filter.amount_max"),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+            if (accounts.isNotEmpty()) {
+                item {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SmallTitle(tr("detail.filter.accounts"), insideMargin = PaddingValues(bottom = 6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            accounts.take(20).forEach { acc ->
+                                val sel = acc.id in accountIds
+                                ActionCapsule(
+                                    label = acc.name,
+                                    selected = sel,
+                                    onClick = { accountIds = if (sel) accountIds - acc.id else accountIds + acc.id },
+                                )
+                            }
                         }
                     }
                 }
             }
             if (smallCategories.isNotEmpty()) {
                 item {
-                    SmallTitle(tr("detail.filter.categories"), insideMargin = PaddingValues(bottom = 6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        smallCategories.take(30).forEach { cat ->
-                            val sel = cat.id in smallIds
-                            ActionCapsule(
-                                label = cat.name,
-                                selected = sel,
-                                onClick = { smallIds = if (sel) smallIds - cat.id else smallIds + cat.id },
-                            )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SmallTitle(tr("detail.filter.categories"), insideMargin = PaddingValues(bottom = 6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            smallCategories.take(30).forEach { cat ->
+                                val sel = cat.id in smallIds
+                                ActionCapsule(
+                                    label = cat.name,
+                                    selected = sel,
+                                    onClick = { smallIds = if (sel) smallIds - cat.id else smallIds + cat.id },
+                                )
+                            }
                         }
                     }
                 }
             }
             if (tags.isNotEmpty()) {
                 item {
-                    SmallTitle(tr("detail.filter.tags"), insideMargin = PaddingValues(bottom = 6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        tags.forEach { t ->
-                            val sel = t.id in tagIds
-                            ActionCapsule(
-                                label = t.name,
-                                selected = sel,
-                                onClick = { tagIds = if (sel) tagIds - t.id else tagIds + t.id },
-                            )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SmallTitle(tr("detail.filter.tags"), insideMargin = PaddingValues(bottom = 6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            tags.forEach { t ->
+                                val sel = t.id in tagIds
+                                ActionCapsule(
+                                    label = t.name,
+                                    selected = sel,
+                                    onClick = { tagIds = if (sel) tagIds - t.id else tagIds + t.id },
+                                )
+                            }
                         }
                     }
                 }
             }
             if (shops.isNotEmpty()) {
                 item {
-                    SmallTitle(tr("detail.filter.shops"), insideMargin = PaddingValues(bottom = 6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        shops.forEach { s ->
-                            val sel = s.id in shopIds
-                            ActionCapsule(
-                                label = s.name,
-                                selected = sel,
-                                onClick = { shopIds = if (sel) shopIds - s.id else shopIds + s.id },
-                            )
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        SmallTitle(tr("detail.filter.shops"), insideMargin = PaddingValues(bottom = 6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            shops.forEach { s ->
+                                val sel = s.id in shopIds
+                                ActionCapsule(
+                                    label = s.name,
+                                    selected = sel,
+                                    onClick = { shopIds = if (sel) shopIds - s.id else shopIds + s.id },
+                                )
+                            }
                         }
                     }
                 }

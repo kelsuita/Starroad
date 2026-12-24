@@ -130,6 +130,7 @@ internal fun AccountSortPage(
                                 SectionTitle(
                                     tr("account.sort.groups_section"),
                                     insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    afterSpacing = 0.dp,
                                 )
                                 DragReorderCard(
                                     items = effectiveGroups,
@@ -155,6 +156,7 @@ internal fun AccountSortPage(
                                 SectionTitle(
                                     tr("account.sort.accounts_section"),
                                     insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    afterSpacing = 0.dp,
                                 )
                                 DragReorderCard(
                                     items = activeAccounts,

@@ -209,13 +209,15 @@ internal fun DetailSearchPage(
                     ) {
                         if (query.isBlank() && searchHistory.isNotEmpty()) {
                             item(key = "history") {
-                                SmallTitle(tr("detail.search.history"), insideMargin = PaddingValues(bottom = 6.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    searchHistory.forEach { term ->
-                                        ActionCapsule(label = term, onClick = { query = term })
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    SmallTitle(tr("detail.search.history"), insideMargin = PaddingValues(bottom = 6.dp))
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        searchHistory.forEach { term ->
+                                            ActionCapsule(label = term, onClick = { query = term })
+                                        }
                                     }
                                 }
                             }
