@@ -82,7 +82,6 @@ internal fun ThemeSettingsPage(
     onUpdateAppearance: (Appearance) -> Unit,
     onUpdateDisplay: (DisplaySettings) -> Unit,
     onBack: () -> Unit,
-    onOpenCustomFont: () -> Unit,
     onOpenNavBar: () -> Unit,
     onOpenCustomHome: () -> Unit,
     onOpenDetailStyle: () -> Unit,
@@ -226,11 +225,14 @@ internal fun ThemeSettingsPage(
                             checked = blurCapable && appearance.blurEnabled,
                             onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
                         )
-                        ArrowPreference(
-                            title = tr("theme.font"),
-                            modifier = Modifier.preferenceFlashTarget("theme.font"),
-                            summary = customFontDisplayLabel(appearance),
-                            onClick = onOpenCustomFont,
+                        AppDropdownPreference(
+                            title = tr("theme.expense_income_color"),
+                            modifier = Modifier.preferenceFlashTarget("theme.expense_income_color"),
+                            items = listOf(tr("theme.color_red_green"), tr("theme.color_green_red")),
+                            selectedIndex = if (appearance.expenseRedIncomeGreen) 0 else 1,
+                            onSelectedIndexChange = { idx ->
+                                onUpdateAppearance(appearance.copy(expenseRedIncomeGreen = idx == 0))
+                            },
                         )
                     }
 
@@ -324,15 +326,6 @@ internal fun ThemeSettingsPage(
                             title = tr("detail_style.title"),
                             modifier = Modifier.preferenceFlashTarget("detail_style.entry"),
                             onClick = onOpenDetailStyle,
-                        )
-                        AppDropdownPreference(
-                            title = tr("theme.expense_income_color"),
-                            modifier = Modifier.preferenceFlashTarget("theme.expense_income_color"),
-                            items = listOf(tr("theme.color_red_green"), tr("theme.color_green_red")),
-                            selectedIndex = if (appearance.expenseRedIncomeGreen) 0 else 1,
-                            onSelectedIndexChange = { idx ->
-                                onUpdateAppearance(appearance.copy(expenseRedIncomeGreen = idx == 0))
-                            },
                         )
                         SwitchPreference(
                             title = tr("theme.hide_system_details"),

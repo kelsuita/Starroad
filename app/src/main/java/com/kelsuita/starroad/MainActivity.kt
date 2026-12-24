@@ -40,7 +40,6 @@ import com.kelsuita.starroad.data.AppLock
 import com.kelsuita.starroad.data.AppLockSettings
 import com.kelsuita.starroad.data.AppUpdates
 import com.kelsuita.starroad.data.Biometrics
-import com.kelsuita.starroad.data.CustomFontManager
 import com.kelsuita.starroad.data.ImageStorageCleaner
 import com.kelsuita.starroad.data.KEY_COLOR_VALUES
 import com.kelsuita.starroad.data.UpdateNotifications
@@ -240,25 +239,13 @@ class MainActivity : ComponentActivity() {
 
             val biometricAvailable = remember(resumeTick) { Biometrics.isAvailable(this@MainActivity) }
 
-            val customFontFamily = remember(appearance.fontMode, appearance.fontWeight, appearance.fontRevision) {
-                CustomFontManager.loadFontFamily(this@MainActivity, appearance)
-            }
-            val baseTextStyles = MiuixTheme.textStyles
-            val textStyles = remember(baseTextStyles, customFontFamily) {
-                if (customFontFamily != null) {
-                    CustomFontManager.applyFontFamily(baseTextStyles, customFontFamily)
-                } else {
-                    baseTextStyles
-                }
-            }
-
             CompositionLocalProvider(
                 LocalDensity provides scaledDensity,
                 LocalBlurActive provides blurActive,
                 LocalStockPalette provides stockPalette,
                 LocalExpenseRedIncomeGreen provides appearance.expenseRedIncomeGreen,
             ) {
-                MiuixTheme(controller = controller, textStyles = textStyles) {
+                MiuixTheme(controller = controller) {
                     Box(Modifier.fillMaxSize()) {
                             StarroadApp(
                                 activity = this@MainActivity,
