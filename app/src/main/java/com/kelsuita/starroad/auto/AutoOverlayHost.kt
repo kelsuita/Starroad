@@ -12,11 +12,8 @@ import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -33,7 +30,6 @@ import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
-import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -97,31 +93,26 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                 LocalBlurActive provides false,
                                 LocalModalBackdrop provides null,
                             ) {
-                                // Scaffold provides Miuix's OverlayHost so OverlayBottomSheet and
-                                // Category/Account picker sheets actually render inside this window.
-                                Scaffold(
-                                    modifier = Modifier.fillMaxSize(),
-                                    containerColor = Color.Transparent,
-                                ) {
-                                    AutoConfirmSheetHost(
-                                        database = database,
-                                        bookId = payload.bookId,
-                                        initType = payload.detailType,
-                                        initAmountCents = payload.amountCents,
-                                        initTimeMs = payload.timeMs,
-                                        initBigId = payload.bigId,
-                                        initSmallId = payload.smallId,
-                                        initAccountId = payload.accountId,
-                                        initAccount2Id = payload.account2Id,
-                                        initRemark = payload.remark,
-                                        ruleName = payload.ruleName,
-                                        onClose = { dismiss(onDismissed) },
-                                        onSaved = { msg ->
-                                            Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()
-                                            dismiss(onDismissed)
-                                        },
-                                    )
-                                }
+                                // Direct self-contained bottom card (like Tally) — zero dependency
+                                // on Miuix OverlayHost/OverlayBottomSheet so it is always visible.
+                                AutoConfirmSheetHost(
+                                    database = database,
+                                    bookId = payload.bookId,
+                                    initType = payload.detailType,
+                                    initAmountCents = payload.amountCents,
+                                    initTimeMs = payload.timeMs,
+                                    initBigId = payload.bigId,
+                                    initSmallId = payload.smallId,
+                                    initAccountId = payload.accountId,
+                                    initAccount2Id = payload.account2Id,
+                                    initRemark = payload.remark,
+                                    ruleName = payload.ruleName,
+                                    onClose = { dismiss(onDismissed) },
+                                    onSaved = { msg ->
+                                        Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()
+                                        dismiss(onDismissed)
+                                    },
+                                )
                             }
                         }
                     }
@@ -166,9 +157,11 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     WindowManager.LayoutParams.MATCH_PARENT,
                     windowType,
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                        WindowManager.LayoutParams.FLAG_DIM_BEHIND,
                     PixelFormat.TRANSLUCENT,
                 ).apply {
+                    dimAmount = 0.45f
+                    @Suppress("DEPRECATION")
                     softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 }
 

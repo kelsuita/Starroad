@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.auto
 
 import android.content.Context
+import android.util.Log
 import androidx.core.content.edit
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import java.text.SimpleDateFormat
@@ -28,6 +29,11 @@ object AutoTrackLogManager {
     var lastSnapshot: A11yNodeSnapshot? = null
 
     fun log(ctx: Context, module: String, message: String, level: String = "INFO") {
+        when (level) {
+            "ERROR" -> Log.e("StarroadAuto", "[$module] $message")
+            "WARN" -> Log.w("StarroadAuto", "[$module] $message")
+            else -> Log.d("StarroadAuto", "[$module] $message")
+        }
         if (!AutoTrackConfig.isLogEnabled(ctx)) return
         synchronized(lock) {
             val prefs = ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
