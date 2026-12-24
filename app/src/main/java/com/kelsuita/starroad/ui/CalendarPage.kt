@@ -79,6 +79,7 @@ internal fun CalendarPage(
     var currentMonth by remember { mutableStateOf(YearMonth.from(today)) }
     var selectedDate by remember { mutableStateOf(today) }
     var heatMode by remember { mutableIntStateOf(1) } // 0 none, 1 expense, 2 income, 3 balance
+    var showDateWheelPicker by remember { mutableStateOf(false) }
 
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
@@ -127,10 +128,24 @@ internal fun CalendarPage(
                 IconButton(onClick = { currentMonth = currentMonth.minusMonths(1) }) {
                     Icon(iconBack, null, tint = MiuixTheme.colorScheme.onSurface)
                 }
-                Text(
-                    text = tr("detail.list.month_title", currentMonth.year, currentMonth.monthValue),
-                    style = MiuixTheme.textStyles.headline2,
-                )
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { showDateWheelPicker = true }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = tr("detail.list.month_title", currentMonth.year, currentMonth.monthValue),
+                        style = MiuixTheme.textStyles.headline2,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    MiuixExpandArrow(
+                        expanded = showDateWheelPicker,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                }
                 IconButton(onClick = { currentMonth = currentMonth.plusMonths(1) }) {
                     Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurface)
                 }
@@ -335,4 +350,18 @@ internal fun CalendarPage(
             }
         }
     }
+
+    DateWheelPickerSheet(
+        show = showDateWheelPicker,
+        initialDate = if (YearMonth.from(selectedDate) == currentMonth) {
+            selectedDate
+        } else {
+            currentMonth.atDay(selectedDate.dayOfMonth.coerceAtMost(currentMonth.lengthOfMonth()))
+        },
+        onConfirm = { picked ->
+            currentMonth = YearMonth.from(picked)
+            selectedDate = picked
+        },
+        onDismiss = { showDateWheelPicker = false },
+    )
 }

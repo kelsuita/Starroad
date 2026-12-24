@@ -64,9 +64,6 @@ import com.kelsuita.starroad.domain.Money
 import io.github.suqi8.coui.kmp.basic.CalendarPicker
 import io.github.suqi8.coui.kmp.basic.CalendarPickerColors
 import io.github.suqi8.coui.kmp.basic.DateValue
-import io.github.suqi8.coui.kmp.basic.NumberPickerColors
-import io.github.suqi8.coui.kmp.basic.TimePicker
-import io.github.suqi8.coui.kmp.basic.TimeValue
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
 import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
@@ -82,6 +79,7 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -1194,24 +1192,6 @@ internal fun DateTimePickerSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             val today = LocalDate.now(zone)
-            // Quick date capsules
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ActionCapsule(label = tr("common.today"), onClick = { year = today.year; month = today.monthValue; day = today.dayOfMonth })
-                val yest = today.minusDays(1)
-                ActionCapsule(label = tr("common.yesterday"), onClick = { year = yest.year; month = yest.monthValue; day = yest.dayOfMonth })
-                val prev = today.minusDays(2)
-                ActionCapsule(label = tr("common.day_before_yesterday"), onClick = { year = prev.year; month = prev.monthValue; day = prev.dayOfMonth })
-                ActionCapsule(
-                    label = tr("common.now"),
-                    onClick = {
-                        val now = LocalDateTime.now(zone)
-                        year = now.year; month = now.monthValue; day = now.dayOfMonth; hour = now.hour; minute = now.minute
-                    },
-                )
-            }
 
             SegmentedTypeRow(
                 tabs = listOf(tr("picker.datetime.tab_date"), tr("picker.datetime.tab_time")),
@@ -1220,16 +1200,16 @@ internal fun DateTimePickerSheet(
                 insideCard = true,
             )
 
-            val miuixColors = MiuixTheme.colorScheme
-            val isDark = miuixColors.surface.luminance() < 0.5f
-            val couiController = remember(isDark, miuixColors.primary) {
-                CouiThemeController(
-                    colorSchemeMode = if (isDark) CouiColorSchemeMode.Dark else CouiColorSchemeMode.Light,
-                    keyColor = miuixColors.primary,
-                )
-            }
-            COUITheme(controller = couiController) {
-                if (tab == 0) {
+            if (tab == 0) {
+                val miuixColors = MiuixTheme.colorScheme
+                val isDark = miuixColors.surface.luminance() < 0.5f
+                val couiController = remember(isDark, miuixColors.primary) {
+                    CouiThemeController(
+                        colorSchemeMode = if (isDark) CouiColorSchemeMode.Dark else CouiColorSchemeMode.Light,
+                        keyColor = miuixColors.primary,
+                    )
+                }
+                COUITheme(controller = couiController) {
                     val calendarColors = CalendarPickerColors(
                         headerColor = miuixColors.onSurface,
                         expandedHeaderColor = miuixColors.primary,
@@ -1260,27 +1240,28 @@ internal fun DateTimePickerSheet(
                         colors = calendarColors,
                         insideMargin = PaddingValues(0.dp),
                     )
-                } else {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TimePicker(
-                            value = TimeValue(hour.coerceIn(0, 23), minute.coerceIn(0, 59)),
-                            onValueChange = { picked ->
-                                hour = picked.hour
-                                minute = picked.minute
-                            },
-                            is24Hour = true,
-                            visibleItemCount = 5,
-                            colors = NumberPickerColors(
-                                selectedTextColor = miuixColors.onSurface,
-                                unselectedTextColor = miuixColors.onSurfaceVariantSummary,
-                            ),
-                            dividerColor = miuixColors.dividerLine,
-                            insideMargin = PaddingValues(vertical = 8.dp),
-                        )
-                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    NumberPicker(
+                        value = hour.coerceIn(0, 23),
+                        onValueChange = { hour = it },
+                        range = 0..23,
+                        visibleItemCount = 5,
+                        wrapAround = true,
+                        label = { tr("picker.datetime.unit_hour", it) },
+                    )
+                    NumberPicker(
+                        value = minute.coerceIn(0, 59),
+                        onValueChange = { minute = it },
+                        range = 0..59,
+                        visibleItemCount = 5,
+                        wrapAround = true,
+                        label = { tr("picker.datetime.unit_minute", it) },
+                    )
                 }
             }
 
@@ -1289,6 +1270,88 @@ internal fun DateTimePickerSheet(
                     val date = LocalDate.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12), day.coerceIn(1, maxDay))
                     val time = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
                     onConfirm(LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli())
+                    onDismiss()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DateWheelPickerSheet(
+    show: Boolean,
+    initialDate: LocalDate,
+    onConfirm: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var year by remember { mutableIntStateOf(initialDate.year.coerceIn(2000, 2040)) }
+    var month by remember { mutableIntStateOf(initialDate.monthValue.coerceIn(1, 12)) }
+    var day by remember { mutableIntStateOf(initialDate.dayOfMonth) }
+
+    LaunchedEffect(show, initialDate) {
+        if (show) {
+            year = initialDate.year.coerceIn(2000, 2040)
+            month = initialDate.monthValue.coerceIn(1, 12)
+            day = initialDate.dayOfMonth
+        }
+    }
+
+    val maxDay = remember(year, month) {
+        YearMonth.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12)).lengthOfMonth()
+    }
+    if (day > maxDay) day = maxDay
+
+    AppBottomSheet(
+        show = show,
+        title = tr("picker.datetime.tab_date"),
+        onDismissRequest = onDismiss,
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 20.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                NumberPicker(
+                    value = year.coerceIn(2000, 2040),
+                    onValueChange = { year = it },
+                    range = 2000..2040,
+                    visibleItemCount = 5,
+                    label = { tr("picker.datetime.unit_year", it) },
+                )
+                NumberPicker(
+                    value = month.coerceIn(1, 12),
+                    onValueChange = { month = it },
+                    range = 1..12,
+                    visibleItemCount = 5,
+                    wrapAround = true,
+                    label = { tr("picker.datetime.unit_month", it) },
+                )
+                NumberPicker(
+                    value = day.coerceIn(1, maxDay),
+                    onValueChange = { day = it },
+                    range = 1..maxDay,
+                    visibleItemCount = 5,
+                    wrapAround = true,
+                    label = { tr("picker.datetime.unit_day", it) },
+                )
+            }
+            Button(
+                onClick = {
+                    onConfirm(LocalDate.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12), day.coerceIn(1, maxDay)))
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth(),
