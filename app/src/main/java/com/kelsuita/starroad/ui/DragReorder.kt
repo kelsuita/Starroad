@@ -209,11 +209,15 @@ internal fun <T : Any> DragReorderCard(
                             if (curIdx < 0) continue
 
                             // Support fast drags that cross multiple rows in one frame.
+                            // When clamped at the top/bottom boundary, allow taking the first/last slot
+                            // even if the dragged row is taller than its neighbor (center may never cross).
+                            val atTopEdge = currentTop <= 0.5f
+                            val atBottomEdge = currentTop >= maxTop - 0.5f
                             while (curIdx < order.lastIndex) {
                                 val nextKey = order[curIdx + 1]
                                 val nextTop = slotTopFor(nextKey, order)
                                 val nextH = (rowHeights[nextKey] ?: 0).toFloat()
-                                if (centerY > nextTop + nextH * 0.5f) {
+                                if (atBottomEdge || centerY > nextTop + nextH * 0.5f) {
                                     val mutable = order.toMutableList()
                                     mutable.removeAt(curIdx)
                                     mutable.add(curIdx + 1, pickedKey)
@@ -229,7 +233,7 @@ internal fun <T : Any> DragReorderCard(
                                 val prevKey = order[curIdx - 1]
                                 val prevTop = slotTopFor(prevKey, order)
                                 val prevH = (rowHeights[prevKey] ?: 0).toFloat()
-                                if (centerY < prevTop + prevH * 0.5f) {
+                                if (atTopEdge || centerY < prevTop + prevH * 0.5f) {
                                     val mutable = order.toMutableList()
                                     mutable.removeAt(curIdx)
                                     mutable.add(curIdx - 1, pickedKey)
