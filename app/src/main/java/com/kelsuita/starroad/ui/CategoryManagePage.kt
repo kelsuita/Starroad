@@ -62,6 +62,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -212,8 +213,7 @@ internal fun CategoryManagePage(
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
-                                    .clip(continuousCardShape(14.dp))
-                                    .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp),
                             ) {
                                 items(filteredBigs, key = { it.id }) { big ->
                                     val active = big.id == activeBigId

@@ -66,6 +66,7 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -434,8 +435,7 @@ internal fun NavigationBarSettingsPage(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(148.dp)
-                                .clip(continuousCardShape(16.dp))
-                                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                                .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 16.dp),
                         ) {
                             Box(
                                 modifier = Modifier
@@ -660,12 +660,6 @@ internal fun CustomHomeSettingsPage(
                             items = pullOptions,
                             selectedIndex = home.pullRefreshAction.coerceIn(0, pullOptions.lastIndex),
                             onSelectedIndexChange = { idx -> updateHome { copy(pullRefreshAction = idx) } },
-                        )
-                        SwitchPreference(
-                            title = tr("custom_home.show_quick_entry"),
-                            modifier = Modifier.preferenceFlashTarget("custom_home.quick_entry"),
-                            checked = home.showQuickEntry,
-                            onCheckedChange = { updateHome { copy(showQuickEntry = it) } },
                         )
                         SwitchPreference(
                             title = tr("custom_home.show_budget_card"),

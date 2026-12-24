@@ -405,16 +405,6 @@ internal fun buildSettingsSearchIndex(
             flashKey = "custom_home.cover",
         ),
     )
-    add(
-        SettingsSearchEntry(
-            key = "custom_home.quick_entry",
-            title = tr("custom_home.show_quick_entry"),
-            subtitle = customHomeTitle,
-            keywords = listOf("快捷入口", "胶囊", "模板", "周期", "报销"),
-            route = StarroadRoute.CustomHome,
-            flashKey = "custom_home.quick_entry",
-        ),
-    )
     if (features.budget) {
         add(
             SettingsSearchEntry(

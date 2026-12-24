@@ -9,7 +9,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,9 +23,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -47,7 +46,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -56,7 +54,6 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.kelsuita.starroad.data.HomeCustomConfig
-import com.kelsuita.starroad.data.HomeQuickEntryIds
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
@@ -73,13 +70,13 @@ import com.kelsuita.starroad.domain.NetAssetsSummary
 import com.kelsuita.starroad.domain.ReceivablePayableEngine
 import com.kelsuita.starroad.domain.ReimbursementEngine
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.FabPosition
 import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
@@ -148,7 +145,33 @@ internal fun HomePage(
     val nowMs = remember(details.size) { System.currentTimeMillis() }
     var showTemplatePicker by remember { mutableStateOf(false) }
     var showFabLongPressChooser by remember { mutableStateOf(false) }
-    var showQuickEntryConfig by remember { mutableStateOf(false) }
+
+    val todaySummary = remember(details, nowMs) {
+        val cal = Calendar.getInstance().apply {
+            timeInMillis = nowMs
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val dayStart = cal.timeInMillis
+        cal.add(Calendar.DAY_OF_MONTH, 1)
+        val dayEnd = cal.timeInMillis
+        var inc = 0L
+        var exp = 0L
+        var hasAny = false
+        for (d in details) {
+            if (d.isDeleted != 0 || d.timeMs < dayStart || d.timeMs >= dayEnd) continue
+            hasAny = true
+            if (d.isPre != 0 || d.isNotInclude != 0 || d.bx != 0) continue
+            val net = (d.amountCents - d.refundAmountCents).coerceAtLeast(0L)
+            if (d.detailType == 1) inc += net else if (d.detailType == 0) exp += net
+        }
+        Triple(hasAny, inc, exp)
+    }
+    val todayLabel = remember(nowMs) {
+        SimpleDateFormat("M月d日 E", Locale.CHINA).format(Date(nowMs))
+    }
 
     val defaultBudget = remember(budgets) {
         budgets.firstOrNull { it.item.detailType == 0 && it.item.isDefault != 0 }
@@ -252,11 +275,6 @@ internal fun HomePage(
                         contentDescription = tr("common.search"),
                     )
                     TopBarIconButton(
-                        onClick = onOpenCalendar,
-                        icon = iconDate,
-                        contentDescription = tr("detail.calendar.title"),
-                    )
-                    TopBarIconButton(
                         onClick = onOpenBackup,
                         icon = iconBackupData,
                         contentDescription = tr("more.backup"),
@@ -302,35 +320,61 @@ internal fun HomePage(
                         )
                     }
 
-                    if (homeConfig.showQuickEntry && homeConfig.quickEntries.isNotEmpty()) {
-                        item(key = "home_quick_entries") {
+                    item(key = "home_today_calendar") {
+                        val (hasTodayRecords, todayIncome, todayExpense) = todaySummary
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                            onClick = onOpenCalendar,
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                homeConfig.quickEntries.forEach { entryId ->
-                                    if (entryId == HomeQuickEntryIds.BUDGET && !showBudgetFeature) return@forEach
-                                    ActionCapsule(
-                                        label = quickEntryLabel(entryId),
-                                        icon = quickEntryIcon(entryId),
-                                        onClick = {
-                                            when (entryId) {
-                                                HomeQuickEntryIds.BUDGET -> onOpenBudgetList()
-                                                HomeQuickEntryIds.TEMPLATE -> showTemplatePicker = true
-                                                HomeQuickEntryIds.CYCLE -> onOpenCycle()
-                                                HomeQuickEntryIds.REIMBURSE -> onOpenReimbursement()
-                                                HomeQuickEntryIds.PRE -> onOpenReceivablePayable()
-                                                HomeQuickEntryIds.SEARCH -> onOpenSearch()
-                                                HomeQuickEntryIds.CALENDAR -> onOpenCalendar()
-                                            }
-                                        },
-                                    )
-                                }
-                                ActionCapsule(
-                                    label = tr("home.quick.customize"),
-                                    icon = iconSettings,
-                                    onClick = { showQuickEntryConfig = true },
+                                ColoredSymbolBadge(
+                                    icon = iconDate,
+                                    color = if (hasTodayRecords) MiuixTheme.colorScheme.tertiaryContainer else MiuixTheme.colorScheme.surfaceContainerHigh,
+                                    tint = if (hasTodayRecords) MiuixTheme.colorScheme.onTertiaryContainer else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    sizeDp = 34,
+                                    iconSizeDp = 18,
+                                    cornerDp = 10,
+                                )
+                                Spacer(Modifier.width(12.dp))
+                                Text(
+                                    text = todayLabel,
+                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = tr("home.today_income_short"),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = Money.format(todayIncome, baseCurrencyCode, hidden = amountsHidden),
+                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                    color = incomeColor(),
+                                    maxLines = 1,
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text(
+                                    text = tr("home.today_expense_short"),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = Money.format(todayExpense, baseCurrencyCode, hidden = amountsHidden),
+                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                    color = expenseColor(),
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -638,54 +682,6 @@ internal fun HomePage(
             )
         }
     }
-
-    AppBottomSheet(
-        show = showQuickEntryConfig,
-        title = tr("home.quick.customize"),
-        onDismissRequest = { showQuickEntryConfig = false },
-    ) { sheetPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
-        ) {
-            HomeQuickEntryIds.all.forEachIndexed { idx, entryId ->
-                val checked = entryId in homeConfig.quickEntries
-                val toggle = {
-                    val next = if (checked) homeConfig.quickEntries - entryId else homeConfig.quickEntries + entryId
-                    onUpdateQuickEntries(next)
-                }
-                BasicComponent(
-                    title = quickEntryLabel(entryId),
-                    endActions = {
-                        Checkbox(state = ToggleableState(checked), onClick = toggle)
-                    },
-                    onClick = toggle,
-                )
-            }
-        }
-    }
-}
-
-private fun quickEntryLabel(id: String): String = when (id) {
-    HomeQuickEntryIds.BUDGET -> tr("home.quick.budget")
-    HomeQuickEntryIds.TEMPLATE -> tr("home.quick.template")
-    HomeQuickEntryIds.CYCLE -> tr("more.cycle")
-    HomeQuickEntryIds.REIMBURSE -> tr("more.reimburse")
-    HomeQuickEntryIds.PRE -> tr("more.receivable_payable")
-    HomeQuickEntryIds.SEARCH -> tr("common.search")
-    HomeQuickEntryIds.CALENDAR -> tr("detail.calendar.title")
-    else -> id
-}
-
-private fun quickEntryIcon(id: String) = when (id) {
-    HomeQuickEntryIds.BUDGET -> iconChart
-    HomeQuickEntryIds.TEMPLATE -> iconNotes
-    HomeQuickEntryIds.CYCLE -> iconRefresh
-    HomeQuickEntryIds.REIMBURSE -> iconAccounting
-    HomeQuickEntryIds.PRE -> iconDate
-    HomeQuickEntryIds.SEARCH -> iconSearch
-    else -> iconDate
 }
 
 @Composable

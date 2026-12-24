@@ -72,6 +72,7 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -409,8 +410,7 @@ private fun AboutUpdateIcon() {
     Box(
         modifier = Modifier
             .size(44.dp)
-            .clip(continuousCardShape(15.dp))
-            .background(MiuixTheme.colorScheme.tertiaryContainer),
+            .squircleSurface(MiuixTheme.colorScheme.tertiaryContainer, 15.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

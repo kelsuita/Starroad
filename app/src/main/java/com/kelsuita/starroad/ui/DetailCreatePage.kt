@@ -273,8 +273,22 @@ internal fun DetailCreatePage(
         smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
     }
     val quickSmalls = remember(typedSmalls, accountingSettings.commonCategoryCount) {
-        val cap = (accountingSettings.commonCategoryCount - 1).coerceIn(7, 15)
-        typedSmalls.sortedWith(compareByDescending<CategorySmallEntity> { it.commonlyOrder }.thenByDescending { it.useCount }.thenBy { it.sortOrder }).take(cap)
+        val cap = accountingSettings.commonCategoryCount.coerceIn(4, 16)
+        val pinned = typedSmalls
+            .filter { it.commonlyOrder > 0 }
+            .sortedBy { it.commonlyOrder }
+            .take(cap)
+        val remain = cap - pinned.size
+        if (remain <= 0) {
+            pinned
+        } else {
+            val pinnedIds = pinned.mapTo(HashSet()) { it.id }
+            val fallback = typedSmalls
+                .filter { it.id !in pinnedIds }
+                .sortedWith(compareByDescending<CategorySmallEntity> { it.useCount }.thenBy { it.sortOrder })
+                .take(remain)
+            pinned + fallback
+        }
     }
 
     val categoryDefaults = remember(categoryDefaultsJson) {
@@ -580,6 +594,14 @@ internal fun DetailCreatePage(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
+                                if (detailType in 0..1) {
+                                    Icon(
+                                        imageVector = iconChevronForward,
+                                        contentDescription = tr("detail.create.more_category"),
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
                             }
                             Column(horizontalAlignment = Alignment.End) {
                                 val sym = Money.currencySymbol(selectedCurrency?.code ?: "CNY")
@@ -604,12 +626,12 @@ internal fun DetailCreatePage(
                         }
                     }
 
-                    // Quick category capsules grid (for expense/income)
+                    // Quick category capsules grid (for expense/income, matches Xiaoxing 4-col pill grid)
                     if (detailType in 0..1 && quickSmalls.isNotEmpty()) {
                         Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 val items = quickSmalls.chunked(4)
-                                items.forEachIndexed { rowIdx, row ->
+                                items.forEach { row ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -619,7 +641,7 @@ internal fun DetailCreatePage(
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .clip(RoundedCornerShape(999.dp))
                                                     .background(
                                                         if (sel) MiuixTheme.colorScheme.tertiaryContainer
                                                         else MiuixTheme.colorScheme.surfaceContainerHigh,
@@ -643,32 +665,10 @@ internal fun DetailCreatePage(
                                                 )
                                             }
                                         }
-                                        if (rowIdx == items.lastIndex && row.size < 4) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(MiuixTheme.colorScheme.secondaryContainer)
-                                                    .clickable { showCategoryPicker = true }
-                                                    .padding(vertical = 8.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(
-                                                    text = tr("detail.create.more_category"),
-                                                    style = MiuixTheme.textStyles.footnote1,
-                                                    color = MiuixTheme.colorScheme.onSurface,
-                                                )
-                                            }
-                                            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                                        if (row.size < 4) {
+                                            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                                         }
                                     }
-                                }
-                                if (items.lastOrNull()?.size == 4) {
-                                    ActionCapsule(
-                                        label = tr("detail.create.more_category"),
-                                        icon = iconGridView,
-                                        onClick = { showCategoryPicker = true },
-                                    )
                                 }
                             }
                         }

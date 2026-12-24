@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -151,10 +152,19 @@ internal fun ReimbursementPage(
                             contentDescription = tr("reimburse.select_all"),
                         )
                     }
-                    TopBarIconButton(onClick = onCreateReimburseExpense, icon = iconAdd, contentDescription = tr("reimburse.add"), tint = MiuixTheme.colorScheme.onSurface)
                     TopBarIconButton(onClick = onOpenSettings, icon = iconSettings, contentDescription = tr("settings.reimburse"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
+        },
+        floatingActionButton = {
+            if (!(selectedTab == 0 && selectedList.isNotEmpty())) {
+                FloatingActionButton(
+                    onClick = onCreateReimburseExpense,
+                    modifier = Modifier.padding(bottom = 8.dp),
+                ) {
+                    Icon(iconAdd, tr("reimburse.add"), tint = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
         },
         bottomBar = {
             if (selectedTab == 0 && selectedList.isNotEmpty()) {
@@ -206,7 +216,7 @@ internal fun ReimbursementPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 96.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

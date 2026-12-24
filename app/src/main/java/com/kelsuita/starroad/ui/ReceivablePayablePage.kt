@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Checkbox
+import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -147,9 +148,18 @@ internal fun ReceivablePayablePage(
                             contentDescription = tr("reimburse.select_all"),
                         )
                     }
-                    TopBarIconButton(onClick = { onCreatePreDetail(if (selectedTab == 0) 1 else 0) }, icon = iconAdd, contentDescription = tr("common.add"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
+        },
+        floatingActionButton = {
+            if (selectedList.isEmpty()) {
+                FloatingActionButton(
+                    onClick = { onCreatePreDetail(if (selectedTab == 0) 1 else 0) },
+                    modifier = Modifier.padding(bottom = 8.dp),
+                ) {
+                    Icon(iconAdd, tr("common.add"), tint = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
         },
         bottomBar = {
             if (selectedList.isNotEmpty()) {
@@ -208,7 +218,7 @@ internal fun ReceivablePayablePage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                        bottom = innerPadding.calculateBottomPadding() + 96.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

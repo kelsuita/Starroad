@@ -94,9 +94,6 @@ internal fun TemplateListPage(
                 navigationIcon = {
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
-                actions = {
-                    TopBarIconButton(onClick = onCreateTemplate, icon = iconAdd, contentDescription = tr("template.create"))
-                },
             )
         },
         floatingActionButton = {

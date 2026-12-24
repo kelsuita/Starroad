@@ -45,7 +45,7 @@ data class HomeCustomConfig(
     val metric3Id: Int = 3, // MONTH_EXPENSE
     val recentCount: Int = 4, // 4, 5, 6
     val pullRefreshAction: Int = 0, // 0 refresh, 1 backup, 2 auto backup, 3 create, 4 detail list
-    val showQuickEntry: Boolean = true,
+    val showQuickEntry: Boolean = false,
     val showBudgetCard: Boolean = true,
     val hideBudgetMore: Boolean = false,
     val coverClickToBook: Boolean = false,

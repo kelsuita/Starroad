@@ -148,11 +148,6 @@ internal fun BudgetListPage(
                             contentDescription = tr("budget.transfer"),
                         )
                     }
-                    TopBarIconButton(
-                        onClick = { onCreateBudget(selectedTab) },
-                        icon = iconAdd,
-                        contentDescription = tr("budget.create"),
-                    )
                 },
             )
         },

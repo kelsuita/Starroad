@@ -1,11 +1,6 @@
 package com.kelsuita.starroad.ui
 
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,48 +13,32 @@ import androidx.compose.foundation.text.input.OutputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.semantics.isTraversalGroup
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.kyant.shapes.RoundedCornerStyle
-import com.kyant.shapes.RoundedRectangle
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassCard as MiuixGlassCard
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
-import top.yukonga.miuix.kmp.utils.SinkFeedback
-import top.yukonga.miuix.kmp.utils.TiltFeedback
-import top.yukonga.miuix.kmp.utils.pressable
 
-/** Starroad unified card corner radius (matches Xingyuan / GlassCardDefaults 20dp G2 curve). */
+/** Starroad unified card corner radius (matches Starswish / GlassCardDefaults 20dp G2 squircle). */
 internal val AppCardRadius = 20.dp
-
-/** G2 continuous-curvature rounded rectangle used for every Starroad card. */
-@Composable
-internal fun continuousCardShape(cornerRadius: Dp): RoundedRectangle =
-    remember(cornerRadius) { RoundedRectangle(cornerRadius, RoundedCornerStyle.Continuous) }
 
 /**
  * Shrinks the measured height of a section header by [afterSpacing] so the parent
@@ -93,8 +72,8 @@ internal fun SectionTitle(
 }
 
 /**
- * Miuix-styled card whose corners use kyant0 shapes' G2 continuous curvature
- * ([RoundedCornerStyle.Continuous]) instead of Miuix's default squircle extension.
+ * Starroad card delegating directly to Miuix's official [MiuixCard], which renders
+ * Miuix's native G2 continuous squircle (`squircleSurface`, extension = 1.1f) identically to Starswish.
  */
 @Composable
 @NonRestartableComposable
@@ -105,27 +84,18 @@ internal fun Card(
     colors: CardColors = CardDefaults.defaultColors(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = continuousCardShape(cornerRadius)
-    CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
-        Box(
-            modifier = modifier
-                .semantics(mergeDescendants = false) {
-                    isTraversalGroup = true
-                }
-                .clip(shape)
-                .background(colors.color),
-            propagateMinConstraints = true,
-        ) {
-            Column(
-                modifier = Modifier.padding(insideMargin),
-                content = content,
-            )
-        }
-    }
+    MiuixCard(
+        modifier = modifier,
+        cornerRadius = cornerRadius,
+        insideMargin = insideMargin,
+        colors = colors,
+        content = content,
+    )
 }
 
-/** Clickable counterpart of [Card], mirroring Miuix's press feedback with G2 continuous corners. */
+/** Clickable counterpart of [Card] delegating directly to Miuix's official [MiuixCard]. */
 @Composable
+@NonRestartableComposable
 internal fun Card(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = AppCardRadius,
@@ -138,69 +108,21 @@ internal fun Card(
     onLongPress: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val hasOnClick = onClick != null
-    val hasLongPress = onLongPress != null
-    val isClickable = hasOnClick || hasLongPress
-    val needsInteractionSource = isClickable || pressFeedbackType != PressFeedbackType.None || holdDownState
-    val interactionSource = if (needsInteractionSource) remember { MutableInteractionSource() } else null
-    val currentOnClick by rememberUpdatedState(onClick)
-    val currentOnLongPress by rememberUpdatedState(onLongPress)
-
-    val pressFeedback = remember(pressFeedbackType) {
-        when (pressFeedbackType) {
-            PressFeedbackType.None -> null
-            PressFeedbackType.Sink -> SinkFeedback()
-            PressFeedbackType.Tilt -> TiltFeedback()
-        }
-    }
-
-    val usedInteractionSource = if (pressFeedback != null) interactionSource else null
-    val indicationToUse = if (showIndication) LocalIndication.current else null
-
-    val clickableModifier = remember(isClickable, hasLongPress, interactionSource, indicationToUse) {
-        if (isClickable && interactionSource != null) {
-            Modifier.combinedClickable(
-                interactionSource = interactionSource,
-                indication = indicationToUse,
-                onClick = { currentOnClick?.invoke() },
-                onLongClick = if (hasLongPress) {
-                    { currentOnLongPress?.invoke() }
-                } else {
-                    null
-                },
-            )
-        } else {
-            Modifier
-        }
-    }
-
-    val shape = continuousCardShape(cornerRadius)
-    CompositionLocalProvider(LocalContentColor provides colors.contentColor) {
-        Box(
-            modifier = modifier
-                .semantics(mergeDescendants = false) {
-                    isTraversalGroup = true
-                }
-                .clip(shape)
-                .background(colors.color)
-                .pressable(
-                    interactionSource = usedInteractionSource,
-                    indication = pressFeedback,
-                    delay = null,
-                ),
-            propagateMinConstraints = true,
-        ) {
-            Column(
-                modifier = Modifier
-                    .then(clickableModifier)
-                    .padding(insideMargin),
-                content = content,
-            )
-        }
-    }
+    MiuixCard(
+        modifier = modifier,
+        cornerRadius = cornerRadius,
+        insideMargin = insideMargin,
+        colors = colors,
+        pressFeedbackType = pressFeedbackType,
+        showIndication = showIndication,
+        holdDownState = holdDownState,
+        onClick = onClick,
+        onLongPress = onLongPress,
+        content = content,
+    )
 }
 
-/** G2-continuous counterpart of Miuix's [GlassCard], sharing its translucent glass fill colors. */
+/** Glass card delegating directly to Miuix's official [MiuixGlassCard] (native G2 squircle). */
 @Composable
 @NonRestartableComposable
 internal fun GlassCard(
@@ -210,7 +132,7 @@ internal fun GlassCard(
     colors: CardColors = GlassCardDefaults.colors(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
+    MiuixGlassCard(
         modifier = modifier,
         cornerRadius = cornerRadius,
         insideMargin = insideMargin,
@@ -219,7 +141,7 @@ internal fun GlassCard(
     )
 }
 
-/** Clickable counterpart of [GlassCard] with G2 continuous corners. */
+/** Clickable counterpart of [GlassCard] delegating directly to Miuix's official [MiuixGlassCard]. */
 @Composable
 @NonRestartableComposable
 internal fun GlassCard(
@@ -234,7 +156,7 @@ internal fun GlassCard(
     onLongPress: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
+    MiuixGlassCard(
         modifier = modifier,
         cornerRadius = cornerRadius,
         insideMargin = insideMargin,

@@ -9,6 +9,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,7 +51,7 @@ internal fun <T : Any> DragReorderCard(
     var draggingIndex by remember { mutableIntStateOf(-1) }
     val heights = remember { mutableStateMapOf<Any, Int>() }
     val prevIndices = remember { mutableMapOf<Any, Int>() }
-    val dragShape = continuousCardShape(12.dp)
+    val dragShape = RoundedCornerShape(12.dp)
 
     Card(
         modifier = modifier.fillMaxWidth(),

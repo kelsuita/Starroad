@@ -84,6 +84,7 @@ import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -322,8 +323,7 @@ internal fun CategoryPickerSheet(
                     LazyColumn(
                         modifier = Modifier
                             .width(108.dp)
-                            .clip(continuousCardShape(14.dp))
-                            .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                            .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp),
                     ) {
                         items(bigCategories, key = { it.id }) { big ->
                             val active = big.id == activeBigId
@@ -852,8 +852,7 @@ internal fun AccountPickerSheet(
                     LazyColumn(
                         modifier = Modifier
                             .width(108.dp)
-                            .clip(continuousCardShape(14.dp))
-                            .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                            .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp),
                     ) {
                         items(grouped, key = { it.key }) { g ->
                             val active = g.key == currentGroup.key

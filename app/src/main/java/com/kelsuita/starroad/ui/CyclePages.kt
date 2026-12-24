@@ -134,10 +134,15 @@ internal fun CycleListPage(
                 navigationIcon = {
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
-                actions = {
-                    TopBarIconButton(onClick = { showCreateSheet = true }, icon = iconAdd, contentDescription = tr("cycle.create"), tint = MiuixTheme.colorScheme.onSurface)
-                },
             )
+        },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showCreateSheet = true },
+                modifier = Modifier.padding(bottom = 8.dp),
+            ) {
+                Icon(iconAdd, tr("cycle.create"), tint = MiuixTheme.colorScheme.onPrimary)
+            }
         },
     ) { innerPadding ->
         Box(
@@ -275,15 +280,6 @@ internal fun CycleListPage(
                         }
                     }
                 }
-            }
-
-            FloatingActionButton(
-                onClick = { showCreateSheet = true },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = innerPadding.calculateBottomPadding() + 16.dp),
-            ) {
-                Icon(iconAdd, tr("cycle.create"), tint = MiuixTheme.colorScheme.onPrimary)
             }
         }
     }
