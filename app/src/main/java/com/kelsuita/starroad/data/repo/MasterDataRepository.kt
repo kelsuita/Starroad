@@ -461,12 +461,15 @@ class MasterDataRepository(private val database: StarroadDatabase) {
 
     // ---------------------------------------------------------------- Recycle Bin
     suspend fun restoreDetail(id: Long, nowMs: Long = System.currentTimeMillis()) = withContext(Dispatchers.IO) {
-        database.detailDao().restoreById(id, nowMs)
+        database.withTransaction {
+            database.detailDao().restoreById(id, nowMs)
+            database.detailDao().restoreRefundChildrenForParent(id, nowMs)
+        }
     }
 
     suspend fun hardDeleteDetail(id: Long) = withContext(Dispatchers.IO) {
         database.withTransaction {
-            database.detailDao().deleteActiveRefundChildren(id)
+            database.detailDao().deleteAllRefundChildren(id)
             database.detailDao().hardDeleteById(id)
         }
     }

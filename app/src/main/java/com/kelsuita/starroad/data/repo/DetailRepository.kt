@@ -98,8 +98,13 @@ class DetailRepository(private val database: StarroadDatabase) {
             val shop = if (form.shopId > 0L) database.shopDao().getById(form.shopId) else null
 
             val bookAmount = Money.convert(form.amountCents, inputRate, baseRate)
-            val refundCurrencyTotal = form.refunds.sumOf { it.amountCents }
-            val refundBookTotal = Money.convert(refundCurrencyTotal, inputRate, baseRate)
+            var refundCurrencyTotal = 0L
+            var refundBookTotal = 0L
+            for (r in form.refunds) {
+                val rRate = database.currencyDao().getById(r.currencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: inputRate
+                refundCurrencyTotal += Money.convert(r.amountCents, rRate, inputRate)
+                refundBookTotal += Money.convert(r.amountCents, rRate, baseRate)
+            }
 
             val existing = form.editId?.let { database.detailDao().getById(it) }
             val existingSiblings = existing?.let { activeMultiSiblings(it) }.orEmpty()
@@ -356,8 +361,11 @@ class DetailRepository(private val database: StarroadDatabase) {
             val targetRate = database.currencyDao().getById(targetAcc.currencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
 
             val existingLinkId = first.linkId
-            val linkId = if (existingLinkId > 0L) {
-                database.detailDao().insertLink(DetailLinkEntity(id = existingLinkId, name = "报销关联"))
+            val existingLink = if (existingLinkId > 0L) {
+                database.detailDao().getAllLinks().firstOrNull { it.id == existingLinkId }
+            } else null
+            val linkId = if (existingLink != null && existingLink.name == "报销关联") {
+                existingLink.id
             } else {
                 database.detailDao().insertLink(DetailLinkEntity(name = "报销关联"))
             }
@@ -543,21 +551,28 @@ class DetailRepository(private val database: StarroadDatabase) {
             if (rows.size < 2) return@withTransaction false
             val first = rows.first()
             val compatible = rows.all {
-                it.bookId == first.bookId && it.detailType == first.detailType && it.currencyId == first.currencyId
+                it.bookId == first.bookId &&
+                    it.detailType == first.detailType &&
+                    it.currencyId == first.currencyId &&
+                    it.accountId == first.accountId &&
+                    it.account2Id == first.account2Id
             }
             if (!compatible) return@withTransaction false
             val remarks = rows.mapNotNull { it.remark?.takeIf(String::isNotBlank) }.distinct()
+            val mergedIds = rows.drop(1).map { it.id }
             database.detailDao().updateDetail(
                 first.copy(
                     amountCents = rows.sumOf { it.amountCents },
                     currencyAmountCents = rows.sumOf { it.currencyAmountCents },
                     baseCurrencyAmountCents = rows.sumOf { it.baseCurrencyAmountCents },
                     accountAmountCents = rows.sumOf { it.accountAmountCents },
+                    accountAmount2Cents = rows.sumOf { it.accountAmount2Cents },
                     remark = remarks.joinToString(" / ").takeIf { it.isNotBlank() } ?: first.remark,
                     lastUpdateTimeMs = nowMs,
                 ),
             )
-            database.detailDao().softDeleteByIds(rows.drop(1).map { it.id }, nowMs)
+            database.detailDao().softDeleteByIds(mergedIds, nowMs)
+            database.detailDao().softDeleteRefundChildrenForParents(mergedIds, nowMs)
             true
         }
     }

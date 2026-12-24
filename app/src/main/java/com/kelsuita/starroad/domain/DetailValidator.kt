@@ -92,7 +92,10 @@ object DetailValidator {
         // Rule 4: Multi-account split validation (when active)
         if (form.multiAccounts.isNotEmpty()) {
             if (form.multiAccounts.size < 2) return DetailValidationError.MULTI_ACCOUNT_TOO_FEW
-            if (form.multiAccounts.any { it.amountCents <= 0L || (form.activeAccountIds.isNotEmpty() && it.accountId !in form.activeAccountIds) }) {
+            if (form.multiAccounts.any { it.accountId <= 0L || it.amountCents <= 0L || (form.activeAccountIds.isNotEmpty() && it.accountId !in form.activeAccountIds) }) {
+                return DetailValidationError.MULTI_ACCOUNT_INVALID
+            }
+            if (form.multiAccounts.map { it.accountId }.distinct().size != form.multiAccounts.size) {
                 return DetailValidationError.MULTI_ACCOUNT_INVALID
             }
             if (form.multiAccounts.sumOf { it.amountCents } != form.amountCents) {
