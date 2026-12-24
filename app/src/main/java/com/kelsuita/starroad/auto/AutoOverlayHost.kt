@@ -4,11 +4,19 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.OnBackPressedDispatcherOwner
+import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
@@ -25,6 +33,7 @@ import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
+import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -49,7 +58,7 @@ internal data class AutoConfirmPayload(
  */
 internal class AutoOverlayHost(private val serviceContext: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var activeView: ComposeView? = null
+    private var activeRoot: FrameLayout? = null
     private var activeOwner: OverlayLifecycleOwner? = null
 
     @Volatile
@@ -61,7 +70,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
             if (isShowing) return@post
             try {
                 val wm = serviceContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                val owner = OverlayLifecycleOwner()
+                val owner = OverlayLifecycleOwner { dismiss(onDismissed) }
                 owner.onCreate()
                 owner.onResume()
 
@@ -73,6 +82,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     setViewTreeLifecycleOwner(owner)
                     setViewTreeSavedStateRegistryOwner(owner)
                     setViewTreeViewModelStoreOwner(owner)
+                    setViewTreeOnBackPressedDispatcherOwner(owner)
                     setContent {
                         val dark = when (appearance.themeMode) {
                             1 -> true
@@ -87,27 +97,62 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                 LocalBlurActive provides false,
                                 LocalModalBackdrop provides null,
                             ) {
-                                AutoConfirmSheetHost(
-                                    database = database,
-                                    bookId = payload.bookId,
-                                    initType = payload.detailType,
-                                    initAmountCents = payload.amountCents,
-                                    initTimeMs = payload.timeMs,
-                                    initBigId = payload.bigId,
-                                    initSmallId = payload.smallId,
-                                    initAccountId = payload.accountId,
-                                    initAccount2Id = payload.account2Id,
-                                    initRemark = payload.remark,
-                                    ruleName = payload.ruleName,
-                                    onClose = { dismiss(onDismissed) },
-                                    onSaved = { msg ->
-                                        Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()
-                                        dismiss(onDismissed)
-                                    },
-                                )
+                                // Scaffold provides Miuix's OverlayHost so OverlayBottomSheet and
+                                // Category/Account picker sheets actually render inside this window.
+                                Scaffold(
+                                    modifier = Modifier.fillMaxSize(),
+                                    containerColor = Color.Transparent,
+                                ) {
+                                    AutoConfirmSheetHost(
+                                        database = database,
+                                        bookId = payload.bookId,
+                                        initType = payload.detailType,
+                                        initAmountCents = payload.amountCents,
+                                        initTimeMs = payload.timeMs,
+                                        initBigId = payload.bigId,
+                                        initSmallId = payload.smallId,
+                                        initAccountId = payload.accountId,
+                                        initAccount2Id = payload.account2Id,
+                                        initRemark = payload.remark,
+                                        ruleName = payload.ruleName,
+                                        onClose = { dismiss(onDismissed) },
+                                        onSaved = { msg ->
+                                            Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()
+                                            dismiss(onDismissed)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
+                }
+
+                // Native key-event safety net: pressing Back dispatches to Compose first (closing
+                // any nested picker), and falls back to dismissing the overlay so it can never stuck.
+                val root = object : FrameLayout(serviceContext) {
+                    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                            if (owner.onBackPressedDispatcher.hasEnabledCallbacks()) {
+                                owner.onBackPressedDispatcher.onBackPressed()
+                            } else {
+                                dismiss(onDismissed)
+                            }
+                            return true
+                        }
+                        return super.dispatchKeyEvent(event)
+                    }
+                }.apply {
+                    setViewTreeLifecycleOwner(owner)
+                    setViewTreeSavedStateRegistryOwner(owner)
+                    setViewTreeViewModelStoreOwner(owner)
+                    setViewTreeOnBackPressedDispatcherOwner(owner)
+                    addView(
+                        composeView,
+                        FrameLayout.LayoutParams(
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.MATCH_PARENT,
+                        ),
+                    )
                 }
 
                 val windowType = if (AutoTrackConfig.isOverlayPermissionGranted(serviceContext)) {
@@ -127,8 +172,8 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
                 }
 
-                wm.addView(composeView, params)
-                activeView = composeView
+                wm.addView(root, params)
+                activeRoot = root
                 activeOwner = owner
                 isShowing = true
                 AutoTrackLogManager.log(
@@ -146,9 +191,9 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
 
     fun dismiss(onDismissed: (() -> Unit)? = null) {
         mainHandler.post {
-            val view = activeView
+            val view = activeRoot
             val owner = activeOwner
-            activeView = null
+            activeRoot = null
             activeOwner = null
             isShowing = false
             if (view != null) {
@@ -162,10 +207,13 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
         }
     }
 
-    private class OverlayLifecycleOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
+    private class OverlayLifecycleOwner(
+        fallbackOnBack: () -> Unit,
+    ) : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner, OnBackPressedDispatcherOwner {
         private val lifecycleRegistry = LifecycleRegistry(this)
         private val savedStateController = SavedStateRegistryController.create(this)
         private val store = ViewModelStore()
+        override val onBackPressedDispatcher = OnBackPressedDispatcher(fallbackOnBack)
 
         override val lifecycle: Lifecycle get() = lifecycleRegistry
         override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry

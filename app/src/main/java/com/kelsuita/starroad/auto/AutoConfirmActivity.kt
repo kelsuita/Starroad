@@ -5,7 +5,11 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Color
+import top.yukonga.miuix.kmp.basic.Scaffold
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,24 +98,29 @@ class AutoConfirmActivity : ComponentActivity() {
                     LocalBlurActive provides false,
                     LocalModalBackdrop provides null,
                 ) {
-                    AutoConfirmSheetHost(
-                        database = database,
-                        bookId = bookId,
-                        initType = initType,
-                        initAmountCents = initAmountCents,
-                        initTimeMs = initTimeMs,
-                        initBigId = initBigId,
-                        initSmallId = initSmallId,
-                        initAccountId = initAccountId,
-                        initAccount2Id = initAccount2Id,
-                        initRemark = initRemark,
-                        ruleName = ruleName,
-                        onClose = { finish() },
-                        onSaved = { msg ->
-                            Toast.makeText(this@AutoConfirmActivity, msg, Toast.LENGTH_SHORT).show()
-                            finish()
-                        },
-                    )
+                    Scaffold(
+                        modifier = Modifier.fillMaxSize(),
+                        containerColor = Color.Transparent,
+                    ) {
+                        AutoConfirmSheetHost(
+                            database = database,
+                            bookId = bookId,
+                            initType = initType,
+                            initAmountCents = initAmountCents,
+                            initTimeMs = initTimeMs,
+                            initBigId = initBigId,
+                            initSmallId = initSmallId,
+                            initAccountId = initAccountId,
+                            initAccount2Id = initAccount2Id,
+                            initRemark = initRemark,
+                            ruleName = ruleName,
+                            onClose = { finish() },
+                            onSaved = { msg ->
+                                Toast.makeText(this@AutoConfirmActivity, msg, Toast.LENGTH_SHORT).show()
+                                finish()
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -185,7 +194,15 @@ internal fun AutoConfirmSheetHost(
     val currentAcc = accounts.firstOrNull { it.id == selectedAccountId } ?: accounts.firstOrNull()
     val currentAcc2 = accounts.firstOrNull { it.id == selectedAccount2Id }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { sheetVisible = false },
+            ),
+    ) {
         AppBottomSheet(
             show = sheetVisible,
             title = if (ruleName.isNotBlank()) "自动记账 · $ruleName" else tr("more.auto_accounting"),
