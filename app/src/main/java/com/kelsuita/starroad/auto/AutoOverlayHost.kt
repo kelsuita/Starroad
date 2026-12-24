@@ -83,7 +83,8 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 val prefs = PreferencesStore(serviceContext)
                 val appearance = prefs.appearance()
                 val database = StarroadDatabase.getInstance(serviceContext)
-                val externalCloseSignal = mutableIntStateOf(0)
+                val outsideTouchSignal = mutableIntStateOf(0)
+                val backCloseSignal = mutableIntStateOf(0)
 
                 val dialog = object : Dialog(serviceContext, android.R.style.Theme_Translucent_NoTitleBar) {
                     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -91,7 +92,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                             if (owner.onBackPressedDispatcher.hasEnabledCallbacks()) {
                                 owner.onBackPressedDispatcher.onBackPressed()
                             } else {
-                                externalCloseSignal.intValue += 1
+                                backCloseSignal.intValue += 1
                             }
                             return true
                         }
@@ -100,7 +101,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
 
                     override fun onTouchEvent(event: MotionEvent): Boolean {
                         if (event.action == MotionEvent.ACTION_OUTSIDE) {
-                            externalCloseSignal.intValue += 1
+                            outsideTouchSignal.intValue += 1
                             return true
                         }
                         return super.onTouchEvent(event)
@@ -109,6 +110,27 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
                 dialog.setCancelable(false)
                 dialog.setCanceledOnTouchOutside(false)
+
+                fun applyWindowFocusMode(collapsed: Boolean) {
+                    val w = dialog.window ?: return
+                    val lp = w.attributes
+                    if (collapsed) {
+                        lp.flags = (lp.flags or
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) and
+                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH.inv() and
+                            WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
+                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
+                    } else {
+                        lp.flags = (lp.flags or
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH) and
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() and
+                            WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
+                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
+                    }
+                    w.attributes = lp
+                }
 
                 val composeView = ComposeView(serviceContext).apply {
                     setViewTreeLifecycleOwner(owner)
@@ -143,7 +165,11 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                     ruleName = payload.ruleName,
                                     existingDetailId = payload.existingDetailId,
                                     fullScreenScrim = false,
-                                    externalCloseSignal = externalCloseSignal.intValue,
+                                    outsideTouchSignal = outsideTouchSignal.intValue,
+                                    externalCloseSignal = backCloseSignal.intValue,
+                                    onCollapsedChanged = { collapsed ->
+                                        mainHandler.post { applyWindowFocusMode(collapsed) }
+                                    },
                                     onClose = { dismiss(onDismissed) },
                                     onSaved = { msg ->
                                         Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()

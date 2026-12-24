@@ -218,7 +218,9 @@ internal fun AutoConfirmSheetHost(
     ruleName: String,
     existingDetailId: Long = 0L,
     fullScreenScrim: Boolean = false,
+    outsideTouchSignal: Int = 0,
     externalCloseSignal: Int = 0,
+    onCollapsedChanged: (Boolean) -> Unit = {},
     onClose: () -> Unit,
     onSaved: (String) -> Unit,
 ) {
@@ -258,12 +260,18 @@ internal fun AutoConfirmSheetHost(
     var subView by remember { mutableStateOf(OverlaySubView.FORM) }
     var pickingAccount2 by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
+    var collapsed by remember { mutableStateOf(false) }
+    var collapsing by remember { mutableStateOf(false) }
     var entered by remember { mutableStateOf(false) }
+    var pendingExpandFromCollapsed by remember { mutableStateOf(false) }
     var sheetHeightPx by remember { mutableFloatStateOf(0f) }
     val sheetOffsetY = remember { Animatable(0f) }
-    val dismissThresholdPx = with(density) { 108.dp.toPx() }
+    val dismissThresholdPx = with(density) { 96.dp.toPx() }
+    val peekHeightPx = with(density) { 52.dp.toPx() }
 
-    fun requestClose() {
+    LaunchedEffect(collapsed) { onCollapsedChanged(collapsed) }
+
+    fun animateExitAndFinish(onFinished: () -> Unit) {
         if (closing) return
         closing = true
         scope.launch {
@@ -272,19 +280,48 @@ internal fun AutoConfirmSheetHost(
                 targetValue = target,
                 animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
             )
-            onClose()
+            onFinished()
         }
     }
 
+    fun requestClose() {
+        animateExitAndFinish(onClose)
+    }
+
+    fun requestCollapse() {
+        if (closing || collapsed || collapsing) return
+        collapsing = true
+        scope.launch {
+            val target = (sheetHeightPx - peekHeightPx).coerceAtLeast(with(density) { 200.dp.toPx() })
+            sheetOffsetY.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            )
+            collapsed = true
+            collapsing = false
+        }
+    }
+
+    fun requestExpand() {
+        if (closing || !collapsed) return
+        pendingExpandFromCollapsed = true
+        collapsed = false
+    }
+
     fun settleAfterDrag(velocityY: Float) {
-        if (closing) return
+        if (closing || collapsing) return
         val threshold = if (sheetHeightPx > 0f) {
-            minOf(sheetHeightPx * 0.25f, dismissThresholdPx)
+            minOf(sheetHeightPx * 0.22f, dismissThresholdPx)
         } else {
             dismissThresholdPx
         }
         if (sheetOffsetY.value > threshold || velocityY > 650f) {
-            requestClose()
+            if (fullScreenScrim) {
+                requestClose()
+            } else {
+                // Match Xiaoxing AutoWidget: swipe down collapses to 48dp bottom bar instead of destroying overlay
+                requestCollapse()
+            }
         } else {
             scope.launch {
                 sheetOffsetY.animateTo(
@@ -298,24 +335,47 @@ internal fun AutoConfirmSheetHost(
         }
     }
 
-    LaunchedEffect(sheetHeightPx) {
-        if (!entered && sheetHeightPx > 0f) {
-            sheetOffsetY.snapTo(sheetHeightPx)
-            withFrameNanos { }
-            entered = true
-            sheetOffsetY.animateTo(
-                targetValue = 0f,
-                animationSpec = spring(
-                    dampingRatio = 0.86f,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            )
+    LaunchedEffect(sheetHeightPx, collapsed, pendingExpandFromCollapsed) {
+        if (!collapsed && sheetHeightPx > 0f) {
+            if (!entered) {
+                sheetOffsetY.snapTo(sheetHeightPx)
+                withFrameNanos { }
+                entered = true
+                sheetOffsetY.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.86f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            } else if (pendingExpandFromCollapsed) {
+                pendingExpandFromCollapsed = false
+                val startY = (sheetHeightPx - peekHeightPx).coerceAtLeast(0f)
+                sheetOffsetY.snapTo(startY)
+                withFrameNanos { }
+                sheetOffsetY.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.86f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            }
+        }
+    }
+
+    // Match Xiaoxing AutoWidget: tapping outside when expanded collapses to bottom bar (never closes)
+    LaunchedEffect(outsideTouchSignal) {
+        if (outsideTouchSignal > 0 && !collapsed && !closing) {
+            requestCollapse()
         }
     }
 
     LaunchedEffect(externalCloseSignal) {
         if (externalCloseSignal > 0) {
-            if (subView != OverlaySubView.FORM) {
+            if (collapsed) {
+                requestClose()
+            } else if (subView != OverlaySubView.FORM) {
                 subView = OverlaySubView.FORM
             } else {
                 requestClose()
@@ -324,7 +384,9 @@ internal fun AutoConfirmSheetHost(
     }
 
     BackHandler(enabled = true) {
-        if (subView != OverlaySubView.FORM) {
+        if (collapsed) {
+            requestClose()
+        } else if (subView != OverlaySubView.FORM) {
             subView = OverlaySubView.FORM
         } else {
             requestClose()
@@ -449,9 +511,64 @@ internal fun AutoConfirmSheetHost(
                         detailId = res.primaryId,
                     )
                 }
-                onSaved(tr("common.saved"))
+                val savedMsg = tr("common.saved")
+                animateExitAndFinish { onSaved(savedMsg) }
             }
         }
+    }
+
+    if (collapsed) {
+        var dragUpAccum by remember { mutableFloatStateOf(0f) }
+        val collapsedDragState = rememberDraggableState { delta ->
+            dragUpAccum += delta
+            if (dragUpAccum < -36f) {
+                dragUpAccum = 0f
+                requestExpand()
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .absoluteSquircleSurface(
+                    color = MiuixTheme.colorScheme.surface,
+                    topLeft = 20.dp,
+                    topRight = 20.dp,
+                    bottomRight = 0.dp,
+                    bottomLeft = 0.dp,
+                )
+                .draggable(
+                    state = collapsedDragState,
+                    orientation = Orientation.Vertical,
+                    onDragStarted = { dragUpAccum = 0f },
+                    onDragStopped = { velocity ->
+                        if (velocity < -300f) requestExpand()
+                        dragUpAccum = 0f
+                    },
+                )
+                .clickable { requestExpand() }
+                .navigationBarsPadding()
+                .padding(vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(40.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.35f)),
+                )
+                Text(
+                    text = "轻触或上滑重新展开记账面板",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        return
     }
 
     val scrimAlpha by animateFloatAsState(
