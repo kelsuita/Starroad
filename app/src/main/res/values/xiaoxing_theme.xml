@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="xx_line_height">0.5dp</dimen>
+    <dimen name="xx_icon_size">34dp</dimen>
+    <dimen name="xx_detail_item_icon">20dp</dimen>
+    <dimen name="xx_content_margin">16dp</dimen>
+
+    <style name="Theme.Starroad.Xiaoxing" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#3482FF</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D8E7FF</item>
+        <item name="colorOnPrimaryContainer">#001B3E</item>
+        <item name="colorSecondary">#535F70</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSecondaryContainer">#D7E3F7</item>
+        <item name="colorOnSecondaryContainer">#101C2B</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Theme.Starroad.Xiaoxing.Light" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#3482FF</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D8E7FF</item>
+        <item name="colorOnPrimaryContainer">#001B3E</item>
+        <item name="colorSecondaryContainer">#D7E3F7</item>
+        <item name="colorOnSecondaryContainer">#101C2B</item>
+    </style>
+
+    <style name="Theme.Starroad.Xiaoxing.Dark" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#7AB0FF</item>
+        <item name="colorOnPrimary">#002F65</item>
+        <item name="colorPrimaryContainer">#00468C</item>
+        <item name="colorOnPrimaryContainer">#D8E7FF</item>
+        <item name="colorSecondaryContainer">#3C4858</item>
+        <item name="colorOnSecondaryContainer">#D7E3F7</item>
+    </style>
+
+    <style name="Theme.Starroad.Xiaoxing.Translucent" parent="Theme.Starroad.Xiaoxing">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+
+    <style name="XxTextLarge" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textColor">?colorOnSurface</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="XxTextNormal" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textColor">?colorOnSurface</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="XxTextSmall" parent="TextAppearance.Material3.BodySmall">
+        <item name="android:textColor">?colorOnSurfaceVariant</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+</resources>
