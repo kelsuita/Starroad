@@ -42,6 +42,7 @@ import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
+import com.kelsuita.starroad.ui.LocalOverlaySheetNoDim
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -170,6 +171,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                 LocalNavigationEventDispatcherOwner provides dialog,
                                 LocalBlurActive provides false,
                                 LocalModalBackdrop provides null,
+                                LocalOverlaySheetNoDim provides true,
                             ) {
                                 WindowNavigationEventScope {
                                     Scaffold(

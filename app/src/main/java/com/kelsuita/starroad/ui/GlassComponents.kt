@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -142,6 +143,13 @@ internal fun Modifier.sheetMaxHeight(
 }
 
 /**
+ * When true (inside non-fullscreen system overlay dialogs), [AppBottomSheet] renders
+ * [OverlayBottomSheet] with `dimColor = Color.Transparent` so no cropped dark scrim strip
+ * appears above the sheet.
+ */
+internal val LocalOverlaySheetNoDim = staticCompositionLocalOf { false }
+
+/**
  * Always kept composed in the tree (controlled via [show]). Routes to [GlassBottomSheet] with
  * progressive blur when blur is active and falls back cleanly to [OverlayBottomSheet].
  *
@@ -193,17 +201,34 @@ internal fun AppBottomSheet(
             )
         }
     } else {
+        val noDim = LocalOverlaySheetNoDim.current
         CompositionLocalProvider(LocalSheetGlass provides false) {
-            OverlayBottomSheet(
-                show = show,
-                title = title,
-                onDismissRequest = onDismissRequest,
-                onDismissFinished = onDismissFinished,
-                startAction = startAction,
-                endAction = endAction,
-            ) {
-                Box(sheetAnimModifier) {
-                    content(PaddingValues(bottom = navBottom))
+            if (noDim) {
+                OverlayBottomSheet(
+                    show = show,
+                    title = title,
+                    dimColor = Color.Transparent,
+                    onDismissRequest = onDismissRequest,
+                    onDismissFinished = onDismissFinished,
+                    startAction = startAction,
+                    endAction = endAction,
+                ) {
+                    Box(sheetAnimModifier) {
+                        content(PaddingValues(bottom = navBottom))
+                    }
+                }
+            } else {
+                OverlayBottomSheet(
+                    show = show,
+                    title = title,
+                    onDismissRequest = onDismissRequest,
+                    onDismissFinished = onDismissFinished,
+                    startAction = startAction,
+                    endAction = endAction,
+                ) {
+                    Box(sheetAnimModifier) {
+                        content(PaddingValues(bottom = navBottom))
+                    }
                 }
             }
         }
