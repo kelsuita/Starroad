@@ -212,6 +212,9 @@ dependencies {
     implementation("top.yukonga.miuix.kmp:miuix-icons-symbol:0.9.5-rc06")
     implementation("top.yukonga.miuix.kmp:miuix-glass:0.9.5-rc06")
 
+    // COUI 2.3.0 (used for CalendarPicker & TimePicker in DateTimePickerSheet)
+    implementation("io.github.suqi8.coui.kmp:coui-ui:2.3.0")
+
     // Liquid glass & smooth squircle shapes
     implementation("io.github.kyant0:backdrop:2.0.2")
     implementation("io.github.kyant0:shapes:1.2.1")

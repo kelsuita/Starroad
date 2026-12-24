@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -60,6 +61,15 @@ import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountAllocation
 import com.kelsuita.starroad.domain.Money
+import io.github.suqi8.coui.kmp.basic.CalendarPicker
+import io.github.suqi8.coui.kmp.basic.CalendarPickerColors
+import io.github.suqi8.coui.kmp.basic.DateValue
+import io.github.suqi8.coui.kmp.basic.NumberPickerColors
+import io.github.suqi8.coui.kmp.basic.TimePicker
+import io.github.suqi8.coui.kmp.basic.TimeValue
+import io.github.suqi8.coui.kmp.theme.COUITheme
+import io.github.suqi8.coui.kmp.theme.ColorSchemeMode as CouiColorSchemeMode
+import io.github.suqi8.coui.kmp.theme.ThemeController as CouiThemeController
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -72,7 +82,6 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -1184,12 +1193,12 @@ internal fun DateTimePickerSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            val today = LocalDate.now(zone)
             // Quick date capsules
             Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                val today = LocalDate.now(zone)
                 ActionCapsule(label = tr("common.today"), onClick = { year = today.year; month = today.monthValue; day = today.dayOfMonth })
                 val yest = today.minusDays(1)
                 ActionCapsule(label = tr("common.yesterday"), onClick = { year = yest.year; month = yest.monthValue; day = yest.dayOfMonth })
@@ -1211,52 +1220,67 @@ internal fun DateTimePickerSheet(
                 insideCard = true,
             )
 
-            if (tab == 0) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    NumberPicker(
-                        value = year.coerceIn(2000, 2040),
-                        onValueChange = { year = it },
-                        range = 2000..2040,
-                        visibleItemCount = 5,
-                        label = { tr("picker.datetime.unit_year", it) },
+            val miuixColors = MiuixTheme.colorScheme
+            val isDark = miuixColors.surface.luminance() < 0.5f
+            val couiController = remember(isDark, miuixColors.primary) {
+                CouiThemeController(
+                    colorSchemeMode = if (isDark) CouiColorSchemeMode.Dark else CouiColorSchemeMode.Light,
+                    keyColor = miuixColors.primary,
+                )
+            }
+            COUITheme(controller = couiController) {
+                if (tab == 0) {
+                    val calendarColors = CalendarPickerColors(
+                        headerColor = miuixColors.onSurface,
+                        expandedHeaderColor = miuixColors.primary,
+                        arrowColor = miuixColors.onSurfaceVariantActions,
+                        expandedArrowColor = miuixColors.primary,
+                        weekdayColor = miuixColors.onSurfaceVariantSummary,
+                        dayColor = miuixColors.onSurface,
+                        disabledDayColor = miuixColors.disabledOnSecondaryVariant,
+                        selectedColor = miuixColors.primary,
+                        onSelectedColor = miuixColors.onPrimary,
+                        todayColor = miuixColors.primary,
+                        pressedColor = miuixColors.primary.copy(alpha = 0.12f),
                     )
-                    NumberPicker(
-                        value = month.coerceIn(1, 12),
-                        onValueChange = { month = it },
-                        range = 1..12,
-                        visibleItemCount = 5,
-                        label = { tr("picker.datetime.unit_month", it) },
+                    val weekdayLabels = remember { listOf("日", "一", "二", "三", "四", "五", "六") }
+                    CalendarPicker(
+                        value = DateValue(year.coerceIn(2000, 2040), month.coerceIn(1, 12), day.coerceIn(1, maxDay)),
+                        onValueChange = { picked ->
+                            year = picked.year
+                            month = picked.month
+                            day = picked.day
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        minDate = DateValue(2000, 1, 1),
+                        maxDate = DateValue(2040, 12, 31),
+                        today = DateValue(today.year, today.monthValue, today.dayOfMonth),
+                        monthYearLabel = { y, m -> tr("detail.list.month_title", y, m) },
+                        weekdayLabel = { dow -> weekdayLabels[(dow - 1).coerceIn(0, 6)] },
+                        colors = calendarColors,
+                        insideMargin = PaddingValues(0.dp),
                     )
-                    NumberPicker(
-                        value = day.coerceIn(1, maxDay),
-                        onValueChange = { day = it },
-                        range = 1..maxDay,
-                        visibleItemCount = 5,
-                        label = { tr("picker.datetime.unit_day", it) },
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    NumberPicker(
-                        value = hour.coerceIn(0, 23),
-                        onValueChange = { hour = it },
-                        range = 0..23,
-                        visibleItemCount = 5,
-                        label = { tr("picker.datetime.unit_hour", it) },
-                    )
-                    NumberPicker(
-                        value = minute.coerceIn(0, 59),
-                        onValueChange = { minute = it },
-                        range = 0..59,
-                        visibleItemCount = 5,
-                        label = { tr("picker.datetime.unit_minute", it) },
-                    )
+                } else {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        TimePicker(
+                            value = TimeValue(hour.coerceIn(0, 23), minute.coerceIn(0, 59)),
+                            onValueChange = { picked ->
+                                hour = picked.hour
+                                minute = picked.minute
+                            },
+                            is24Hour = true,
+                            visibleItemCount = 5,
+                            colors = NumberPickerColors(
+                                selectedTextColor = miuixColors.onSurface,
+                                unselectedTextColor = miuixColors.onSurfaceVariantSummary,
+                            ),
+                            dividerColor = miuixColors.dividerLine,
+                            insideMargin = PaddingValues(vertical = 8.dp),
+                        )
+                    }
                 }
             }
 
