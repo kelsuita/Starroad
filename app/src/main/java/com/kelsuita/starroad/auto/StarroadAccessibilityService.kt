@@ -230,21 +230,40 @@ class StarroadAccessibilityService : AccessibilityService() {
             lastResultSignature = ""
         }
 
-        val rules = A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
-        val fallbackMatch = {
-            AlipayFallbackParser.parse(snapshot)
-                ?: WeChatFallbackParser.parse(snapshot)
-                ?: OtherAppsFallbackParser.parse(snapshot)
+        if (ruleCooldownMap.size > 64) {
+            ruleCooldownMap.entries.removeIf { now - it.value > 120_000L }
         }
-        val match = A11yRuleEngine.matchAndExtract(snapshot, rules) { rule, amount ->
-            val key = "${rule.id}|${(amount * 100.0).roundToLong()}"
-            val last = ruleCooldownMap[key]
-            val blocked = last != null && (now - last) < (rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
-            if (blocked) {
-                AutoTrackLogManager.log(this, "Cooldown", "规则冷却跳过「${rule.name}」 ¥${"%.2f".format(amount)}")
+        if (windowLogCooldownMap.size > 64) {
+            windowLogCooldownMap.entries.removeIf { now - it.value > 30_000L }
+        }
+
+        val ruleEngineOn = A11yRuleRepository.isRuleEngineEnabled(this)
+        val fallbackOn = A11yRuleRepository.isLegacyFallbackEnabled(this)
+        val rules = if (ruleEngineOn) {
+            A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
+        } else {
+            emptyList()
+        }
+        val fallbackMatch = {
+            if (fallbackOn) {
+                AlipayFallbackParser.parse(snapshot)
+                    ?: WeChatFallbackParser.parse(snapshot)
+                    ?: OtherAppsFallbackParser.parse(snapshot)
+            } else {
+                null
             }
-            blocked
-        } ?: fallbackMatch()?.takeIf { fb ->
+        }
+        val match = (if (rules.isNotEmpty()) {
+            A11yRuleEngine.matchAndExtract(snapshot, rules) { rule, amount ->
+                val key = "${rule.id}|${(amount * 100.0).roundToLong()}"
+                val last = ruleCooldownMap[key]
+                val blocked = last != null && (now - last) < (rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
+                if (blocked) {
+                    AutoTrackLogManager.log(this, "Cooldown", "规则冷却跳过「${rule.name}」 ¥${"%.2f".format(amount)}")
+                }
+                blocked
+            }
+        } else null) ?: fallbackMatch()?.takeIf { fb ->
             val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
             val last = ruleCooldownMap[key]
             val blocked = last != null && (now - last) < (fb.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
@@ -268,7 +287,7 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         val detailType = when (match.txType) {
             A11yRule.TX_TYPE_INCOME -> 1
-            A11yRule.TX_TYPE_TRANSFER -> 2
+            2, A11yRule.TX_TYPE_TRANSFER -> 2
             else -> 0
         }
 
@@ -293,7 +312,7 @@ class StarroadAccessibilityService : AccessibilityService() {
         lastResultSignature = resultSig
         ruleCooldownMap["${match.rule.id}|$amountCents"] = now
 
-        val hasParsedTime = match.timeMillis > 0L
+        val hasParsedTime = match.timeRaw.isNotBlank() && match.timeMillis > 0L
         val txTime = if (hasParsedTime) match.timeMillis else now
 
         AutoTrackLogManager.log(
@@ -345,6 +364,9 @@ class StarroadAccessibilityService : AccessibilityService() {
                     return
                 }
                 val existing = db.detailDao().getById(dedup.existingId)
+                val existingMemberId = existing?.memberAmount?.let { raw ->
+                    Regex("\"memberId\"\\s*:\\s*(\\d+)").find(raw)?.groupValues?.getOrNull(1)?.toLongOrNull()
+                } ?: 0L
                 if (!::overlayHost.isInitialized) {
                     overlayHost = AutoOverlayHost(this)
                 }
@@ -358,6 +380,11 @@ class StarroadAccessibilityService : AccessibilityService() {
                         smallId = existing?.smallTypeId ?: 0L,
                         accountId = existing?.accountId ?: 0L,
                         account2Id = existing?.account2Id ?: 0L,
+                        tagId = existing?.tagId ?: 0L,
+                        shopId = existing?.shopId ?: 0L,
+                        memberId = existingMemberId,
+                        bx = existing?.bx ?: 0,
+                        isNotInclude = (existing?.isNotInclude ?: 0) != 0,
                         remark = existing?.remark ?: match.remark,
                         ruleName = match.rule.name,
                         existingDetailId = dedup.existingId,
@@ -470,20 +497,24 @@ class StarroadAccessibilityService : AccessibilityService() {
                 memberId = defaultMemberId,
                 remark = match.remark,
             )
-            val res = DetailRepository(db).saveDetail(form)
-            if (res is SaveDetailResult.Success) {
-                AutoTrackLogManager.log(applicationContext, "Save", "静默入库成功 #${res.primaryId}")
-                if (VectorConfig.learnBackgroundSave(applicationContext) && detailType in 0..1) {
-                    CategoryVectorEngine.learnSample(
-                        context = applicationContext,
-                        database = db,
-                        rawText = match.remark,
-                        detailType = detailType,
-                        bigName = bigName,
-                        smallName = smallName,
-                        source = CategoryVectorEntity.SOURCE_BACKGROUND,
-                        detailId = res.primaryId,
-                    )
+            when (val res = DetailRepository(db).saveDetail(form)) {
+                is SaveDetailResult.Success -> {
+                    AutoTrackLogManager.log(applicationContext, "Save", "静默入库成功 #${res.primaryId}")
+                    if (VectorConfig.learnBackgroundSave(applicationContext) && detailType in 0..1) {
+                        CategoryVectorEngine.learnSample(
+                            context = applicationContext,
+                            database = db,
+                            rawText = match.remark,
+                            detailType = detailType,
+                            bigName = bigName,
+                            smallName = smallName,
+                            source = CategoryVectorEntity.SOURCE_BACKGROUND,
+                            detailId = res.primaryId,
+                        )
+                    }
+                }
+                is SaveDetailResult.ValidationFailed -> {
+                    AutoTrackLogManager.log(applicationContext, "Save", "静默入库校验失败: ${res.error}", "WARN")
                 }
             }
         } else {

@@ -69,13 +69,16 @@ object CategoryVectorEngine {
                         } else {
                             ""
                         }
-                        database.categoryVectorDao().recordHit(top.sample.id, System.currentTimeMillis())
-                        return@withContext resolveIds(
+                        val resolved = resolveIds(
                             CategoryPrediction(bestCat, bestSub, top.sim, fromPresetHead = false),
                             detailType,
                             bigCategories,
                             smallCategories,
                         )
+                        if (resolved.matchedBigId > 0L) {
+                            database.categoryVectorDao().recordHit(top.sample.id, System.currentTimeMillis())
+                            return@withContext resolved
+                        }
                     }
                 }
             }

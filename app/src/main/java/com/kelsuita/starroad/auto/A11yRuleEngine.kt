@@ -319,13 +319,16 @@ object A11yRuleEngine {
         val curYear = Calendar.getInstance().get(Calendar.YEAR)
         for (p in patterns) {
             try {
-                val sdf = SimpleDateFormat(p, Locale.CHINA).apply { isLenient = false }
-                val d = sdf.parse(clean) ?: continue
-                val cal = Calendar.getInstance().apply { time = d }
-                if (!p.contains("yyyy")) {
-                    cal.set(Calendar.YEAR, curYear)
+                val (fmtPattern, candidate) = if (p.contains("yyyy")) {
+                    p to clean
+                } else if (p.startsWith("M月")) {
+                    "yyyy年$p" to "${curYear}年$clean"
+                } else {
+                    "yyyy-$p" to "$curYear-$clean"
                 }
-                return cal.timeInMillis
+                val sdf = SimpleDateFormat(fmtPattern, Locale.CHINA).apply { isLenient = false }
+                val d = sdf.parse(candidate) ?: continue
+                return d.time
             } catch (_: Throwable) {
             }
         }
