@@ -177,6 +177,14 @@ class StarroadAccessibilityService : AccessibilityService() {
                 AutoTrackLogManager.log(this, "Cooldown", "规则冷却跳过「${rule.name}」 ¥${"%.2f".format(amount)}")
             }
             blocked
+        } ?: AlipayFallbackParser.parse(snapshot)?.takeIf { fb ->
+            val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
+            val last = ruleCooldownMap[key]
+            val blocked = last != null && (now - last) < (fb.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
+            if (blocked) {
+                AutoTrackLogManager.log(this, "Cooldown", "兜底冷却跳过「${fb.rule.name}」 ¥${"%.2f".format(fb.amount)}")
+            }
+            !blocked
         }
         if (match == null) {
             // User navigated to a non-matching page inside the same app -> unlock previous page.
