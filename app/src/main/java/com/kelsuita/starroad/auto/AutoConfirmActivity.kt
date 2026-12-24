@@ -29,8 +29,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -68,21 +66,25 @@ import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.repo.DetailRepository
+import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailForm
+import com.kelsuita.starroad.ui.AccountPickerSheet
 import com.kelsuita.starroad.ui.ActionCapsule
 import com.kelsuita.starroad.ui.AppCardRadius
 import com.kelsuita.starroad.ui.Card
 import com.kelsuita.starroad.ui.CategoryIcons
+import com.kelsuita.starroad.ui.CategoryPickerSheet
 import com.kelsuita.starroad.ui.ColoredSymbolBadge
+import com.kelsuita.starroad.ui.DateTimePickerSheet
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.SegmentedTypeRow
 import com.kelsuita.starroad.ui.SettingsAccents
 import com.kelsuita.starroad.ui.SheetTextField
+import com.kelsuita.starroad.ui.SimpleItemPickerSheet
 import com.kelsuita.starroad.ui.expenseColor
-import com.kelsuita.starroad.ui.iconBack
 import com.kelsuita.starroad.ui.iconBankCard
 import com.kelsuita.starroad.ui.iconChevronForward
 import com.kelsuita.starroad.ui.iconClose
@@ -189,8 +191,6 @@ class AutoConfirmActivity : ComponentActivity() {
     }
 }
 
-private enum class OverlaySubView { FORM, CATEGORY, ACCOUNT, MEMBER, TAG, SHOP, DATE }
-
 private enum class SheetDismissAction { CLOSE, COLLAPSE, SAVED }
 
 /**
@@ -221,7 +221,11 @@ internal fun AutoConfirmSheetHost(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val masterRepo = remember(database) { MasterDataRepository(database) }
     val accounts by remember { database.accountDao().observeActiveAccounts() }.collectAsState(initial = emptyList())
+    val accountGroups by remember { database.accountDao().observeActiveGroups() }.collectAsState(initial = emptyList())
+    val currencyList by remember { database.currencyDao().observeActive() }.collectAsState(initial = emptyList())
+    val currencies = remember(currencyList) { currencyList.associateBy { it.id.toInt() } }
     val bigCategories by remember(bookId) { database.categoryDao().observeBig(bookId) }.collectAsState(initial = emptyList())
     val smallCategories by remember(bookId) { database.categoryDao().observeSmall(bookId) }.collectAsState(initial = emptyList())
     val members by remember(bookId) { database.memberDao().observeActive(bookId) }.collectAsState(initial = emptyList())
@@ -251,12 +255,31 @@ internal fun AutoConfirmSheetHost(
         }
     }
 
-    var subView by remember { mutableStateOf(OverlaySubView.FORM) }
+    var showCategoryPicker by remember { mutableStateOf(false) }
+    var showAccountPicker by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showMemberPicker by remember { mutableStateOf(false) }
+    var showTagPicker by remember { mutableStateOf(false) }
+    var showShopPicker by remember { mutableStateOf(false) }
     var pickingAccount2 by remember { mutableStateOf(false) }
+    var amountsHidden by remember { mutableStateOf(false) }
     var showSheet by remember { mutableStateOf(false) }
     var collapsed by remember { mutableStateOf(false) }
     var dismissAction by remember { mutableStateOf(SheetDismissAction.CLOSE) }
     var savedMessage by remember { mutableStateOf("") }
+
+    fun hasNestedPickerOpen(): Boolean =
+        showCategoryPicker || showAccountPicker || showDatePicker ||
+            showMemberPicker || showTagPicker || showShopPicker
+
+    fun dismissNestedPickers() {
+        showCategoryPicker = false
+        showAccountPicker = false
+        showDatePicker = false
+        showMemberPicker = false
+        showTagPicker = false
+        showShopPicker = false
+    }
 
     LaunchedEffect(collapsed) { onCollapsedChanged(collapsed) }
 
@@ -286,23 +309,27 @@ internal fun AutoConfirmSheetHost(
 
     LaunchedEffect(outsideTouchSignal) {
         if (outsideTouchSignal > 0 && enableCollapseBar && !collapsed && showSheet) {
-            dismissAction = SheetDismissAction.COLLAPSE
-            showSheet = false
+            if (hasNestedPickerOpen()) {
+                dismissNestedPickers()
+            } else {
+                dismissAction = SheetDismissAction.COLLAPSE
+                showSheet = false
+            }
         }
     }
 
     LaunchedEffect(externalCloseSignal) {
         if (externalCloseSignal > 0) {
-            if (subView != OverlaySubView.FORM) {
-                subView = OverlaySubView.FORM
+            if (hasNestedPickerOpen()) {
+                dismissNestedPickers()
             } else {
                 requestClose()
             }
         }
     }
 
-    BackHandler(enabled = subView != OverlaySubView.FORM) {
-        subView = OverlaySubView.FORM
+    BackHandler(enabled = hasNestedPickerOpen()) {
+        dismissNestedPickers()
     }
 
     val typedBigs = remember(bigCategories, detailType) { bigCategories.filter { it.detailType == detailType } }
@@ -433,15 +460,7 @@ internal fun AutoConfirmSheetHost(
         }
     }
 
-    val sheetTitle = when (subView) {
-        OverlaySubView.FORM -> if (ruleName.isNotBlank()) ruleName else tr("more.auto_accounting")
-        OverlaySubView.CATEGORY -> tr("detail.create.category")
-        OverlaySubView.ACCOUNT -> if (pickingAccount2) tr("detail.create.account_to") else tr("detail.create.account")
-        OverlaySubView.MEMBER -> tr("detail.create.chip_member")
-        OverlaySubView.TAG -> tr("detail.create.chip_tag")
-        OverlaySubView.SHOP -> tr("detail.create.chip_shop")
-        OverlaySubView.DATE -> tr("detail.create.chip_date")
-    }
+    val sheetTitle = if (ruleName.isNotBlank()) ruleName else tr("more.auto_accounting")
 
     // Official Miuix OverlayBottomSheet — always kept composed so enter/exit animations & onDismissFinished complete!
     OverlayBottomSheet(
@@ -449,28 +468,20 @@ internal fun AutoConfirmSheetHost(
         title = sheetTitle,
         dimColor = if (enableCollapseBar) Color.Transparent else Color.Black.copy(alpha = 0.35f),
         startAction = {
-            if (subView != OverlaySubView.FORM) {
-                IconButton(onClick = { subView = OverlaySubView.FORM }) {
-                    Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                }
-            } else {
-                IconButton(onClick = { requestClose() }) {
-                    Icon(iconClose, tr("common.close"), tint = MiuixTheme.colorScheme.onSurface)
-                }
+            IconButton(onClick = { requestClose() }) {
+                Icon(iconClose, tr("common.close"), tint = MiuixTheme.colorScheme.onSurface)
             }
         },
         endAction = {
-            if (subView == OverlaySubView.FORM) {
-                TextButton(
-                    text = tr("common.save"),
-                    onClick = { doSave() },
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
+            TextButton(
+                text = tr("common.save"),
+                onClick = { doSave() },
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+            )
         },
         onDismissRequest = {
-            if (subView != OverlaySubView.FORM) {
-                subView = OverlaySubView.FORM
+            if (hasNestedPickerOpen()) {
+                dismissNestedPickers()
             } else if (enableCollapseBar) {
                 dismissAction = SheetDismissAction.COLLAPSE
                 showSheet = false
@@ -495,16 +506,13 @@ internal fun AutoConfirmSheetHost(
                 .padding(bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-
-                when (subView) {
-                    OverlaySubView.FORM -> {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .sheetMaxHeight(0.68f)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sheetMaxHeight(0.62f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                             // 0. Duplicate record banner (Layer 5 auto_repeat edit mode)
                             if (existingDetailId > 0L) {
                                 Card(
@@ -544,7 +552,7 @@ internal fun AutoConfirmSheetHost(
                                             .weight(1f)
                                             .clip(CircleShape)
                                             .clickable(enabled = detailType in 0..1) {
-                                                subView = OverlaySubView.CATEGORY
+                                                showCategoryPicker = true
                                             }
                                             .padding(end = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -694,7 +702,7 @@ internal fun AutoConfirmSheetHost(
                                     },
                                     onClick = {
                                         pickingAccount2 = false
-                                        subView = OverlaySubView.ACCOUNT
+                                        showAccountPicker = true
                                     },
                                 )
                                 if (detailType in 2..3) {
@@ -712,7 +720,7 @@ internal fun AutoConfirmSheetHost(
                                         },
                                         onClick = {
                                             pickingAccount2 = true
-                                            subView = OverlaySubView.ACCOUNT
+                                            showAccountPicker = true
                                         },
                                     )
                                 }
@@ -738,27 +746,27 @@ internal fun AutoConfirmSheetHost(
                                 ActionCapsule(
                                     label = dateFmt.format(Date(timeMs)),
                                     selected = true,
-                                    onClick = { subView = OverlaySubView.DATE },
+                                    onClick = { showDatePicker = true },
                                 )
                                 if (members.isNotEmpty()) {
                                     ActionCapsule(
                                         label = currentMember?.name ?: tr("detail.create.chip_member"),
                                         selected = selectedMemberId > 0L,
-                                        onClick = { subView = OverlaySubView.MEMBER },
+                                        onClick = { showMemberPicker = true },
                                     )
                                 }
                                 if (tags.isNotEmpty()) {
                                     ActionCapsule(
                                         label = currentTag?.name ?: tr("detail.create.chip_tag"),
                                         selected = selectedTagId > 0L,
-                                        onClick = { subView = OverlaySubView.TAG },
+                                        onClick = { showTagPicker = true },
                                     )
                                 }
                                 if (shops.isNotEmpty()) {
                                     ActionCapsule(
                                         label = currentShop?.name ?: tr("detail.create.chip_shop"),
                                         selected = selectedShopId > 0L,
-                                        onClick = { subView = OverlaySubView.SHOP },
+                                        onClick = { showShopPicker = true },
                                     )
                                 }
                                 if (detailType == 0) {
@@ -784,196 +792,71 @@ internal fun AutoConfirmSheetHost(
                         ) {
                             Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
                         }
-                    }
-
-                    OverlaySubView.CATEGORY -> {
-                        val bigMap = remember(typedBigs) { typedBigs.associateBy { it.id } }
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.55f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            items(typedSmalls, key = { it.id }) { small ->
-                                val big = bigMap[small.bigTypeId]
-                                val isSel = small.id == currentSmall?.id
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    cornerRadius = AppCardRadius,
-                                    insideMargin = PaddingValues(0.dp),
-                                ) {
-                                    BasicComponent(
-                                        title = small.name,
-                                        summary = big?.name,
-                                        endActions = {
-                                            if (isSel) {
-                                                Text(
-                                                    text = "✓",
-                                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Bold),
-                                                    color = MiuixTheme.colorScheme.primary,
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            selectedBigId = small.bigTypeId
-                                            selectedSmallId = small.id
-                                            userChangedCategory = true
-                                            subView = OverlaySubView.FORM
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    OverlaySubView.ACCOUNT -> {
-                        val activeId = if (pickingAccount2) selectedAccount2Id else selectedAccountId
-                        LazyColumn(
-                            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.55f),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            items(accounts, key = { it.id }) { acc ->
-                                val isSel = acc.id == activeId
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    cornerRadius = AppCardRadius,
-                                    insideMargin = PaddingValues(0.dp),
-                                ) {
-                                    BasicComponent(
-                                        title = acc.name,
-                                        summary = acc.remark?.takeIf { it.isNotBlank() },
-                                        endActions = {
-                                            if (isSel) {
-                                                Text(
-                                                    text = "✓",
-                                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Bold),
-                                                    color = MiuixTheme.colorScheme.primary,
-                                                )
-                                            }
-                                        },
-                                        onClick = {
-                                            if (pickingAccount2) selectedAccount2Id = acc.id else selectedAccountId = acc.id
-                                            subView = OverlaySubView.FORM
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    OverlaySubView.MEMBER -> {
-                        SimpleIdPickerList(
-                            items = members.map { it.id to it.name },
-                            selectedId = selectedMemberId,
-                            allowClear = true,
-                            onSelect = { selectedMemberId = it; subView = OverlaySubView.FORM },
-                        )
-                    }
-
-                    OverlaySubView.TAG -> {
-                        SimpleIdPickerList(
-                            items = tags.map { it.id to it.name },
-                            selectedId = selectedTagId,
-                            allowClear = true,
-                            onSelect = { selectedTagId = it; subView = OverlaySubView.FORM },
-                        )
-                    }
-
-                    OverlaySubView.SHOP -> {
-                        SimpleIdPickerList(
-                            items = shops.map { it.id to it.name },
-                            selectedId = selectedShopId,
-                            allowClear = true,
-                            onSelect = { selectedShopId = it; subView = OverlaySubView.FORM },
-                        )
-                    }
-
-                    OverlaySubView.DATE -> {
-                        val nowMs = System.currentTimeMillis()
-                        val yesterdayMs = nowMs - 86_400_000L
-                        val options = listOf(
-                            initTimeMs to "账单识别时间 (${dateFmt.format(Date(initTimeMs))})",
-                            nowMs to "${tr("common.now")} (${dateFmt.format(Date(nowMs))})",
-                            yesterdayMs to "${tr("common.yesterday")} (${dateFmt.format(Date(yesterdayMs))})",
-                        )
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                cornerRadius = AppCardRadius,
-                                insideMargin = PaddingValues(0.dp),
-                            ) {
-                                options.forEach { (ts, label) ->
-                                    BasicComponent(
-                                        title = label,
-                                        onClick = {
-                                            timeMs = ts
-                                            subView = OverlaySubView.FORM
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
 
-@Composable
-private fun SimpleIdPickerList(
-    items: List<Pair<Long, String>>,
-    selectedId: Long,
-    allowClear: Boolean,
-    onSelect: (Long) -> Unit,
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.50f),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        if (allowClear) {
-            item(key = "clear") {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = AppCardRadius,
-                    insideMargin = PaddingValues(0.dp),
-                ) {
-                    BasicComponent(
-                        title = tr("common.none"),
-                        endActions = {
-                            if (selectedId == 0L) {
-                                Text(
-                                    text = "✓",
-                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Bold),
-                                    color = MiuixTheme.colorScheme.primary,
-                                )
-                            }
-                        },
-                        onClick = { onSelect(0L) },
-                    )
-                }
-            }
-        }
-        items(items, key = { it.first }) { (id, name) ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                cornerRadius = AppCardRadius,
-                insideMargin = PaddingValues(0.dp),
-            ) {
-                BasicComponent(
-                    title = name,
-                    endActions = {
-                        if (id == selectedId) {
-                            Text(
-                                text = "✓",
-                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Bold),
-                                color = MiuixTheme.colorScheme.primary,
-                            )
-                        }
-                    },
-                    onClick = { onSelect(id) },
-                )
-            }
-        }
-    }
+    // Stacked normal picker sheets (matching DetailCreatePage & Xiaoxing AutoWidget secondary popups)
+    CategoryPickerSheet(
+        show = showCategoryPicker,
+        bigCategories = typedBigs,
+        smallCategories = typedSmalls,
+        selectedSmallId = currentSmall?.id ?: selectedSmallId,
+        detailType = detailType,
+        bookId = bookId,
+        masterRepo = masterRepo,
+        onSelect = { big, small ->
+            selectedBigId = big.id
+            selectedSmallId = small.id
+            userChangedCategory = true
+        },
+        onShowNotice = { msg ->
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+        },
+        onDismiss = { showCategoryPicker = false },
+    )
+    AccountPickerSheet(
+        show = showAccountPicker,
+        accounts = accounts,
+        accountGroups = accountGroups,
+        balances = emptyMap(),
+        currencies = currencies,
+        selectedAccountId = if (pickingAccount2) selectedAccount2Id else (currentAcc?.id ?: selectedAccountId),
+        amountsHidden = amountsHidden,
+        onToggleAmountsHidden = { amountsHidden = !amountsHidden },
+        canMulti = false,
+        onSelectSingle = { acc ->
+            if (pickingAccount2) selectedAccount2Id = acc.id else selectedAccountId = acc.id
+        },
+        onDismiss = { showAccountPicker = false },
+    )
+    DateTimePickerSheet(
+        show = showDatePicker,
+        initialTimeMs = timeMs,
+        onConfirm = { picked -> timeMs = picked },
+        onDismiss = { showDatePicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showTagPicker,
+        title = tr("picker.tag.title"),
+        items = tags.map { Triple(it.id, it.name, null) },
+        selectedId = selectedTagId,
+        onSelect = { selectedTagId = it },
+        onDismiss = { showTagPicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showShopPicker,
+        title = tr("picker.shop.title"),
+        items = shops.map { Triple(it.id, it.name, null) },
+        selectedId = selectedShopId,
+        onSelect = { selectedShopId = it },
+        onDismiss = { showShopPicker = false },
+    )
+    SimpleItemPickerSheet(
+        show = showMemberPicker,
+        title = tr("picker.member.title"),
+        items = members.map { Triple(it.id, it.name, null) },
+        selectedId = selectedMemberId,
+        onSelect = { selectedMemberId = it },
+        onDismiss = { showMemberPicker = false },
+    )
 }
