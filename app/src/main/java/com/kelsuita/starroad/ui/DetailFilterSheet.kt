@@ -82,7 +82,7 @@ internal fun DetailFilterSheet(
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.68f),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,

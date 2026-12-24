@@ -110,7 +110,7 @@ internal fun BookPickerSheet(
         onDismissRequest = onDismiss,
     ) { innerPadding ->
         LazyColumn(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.55f),
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp,
@@ -740,7 +740,7 @@ internal fun AccountPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp)
+                .sheetMaxHeight(0.68f)
                 .padding(
                     top = innerPadding.calculateTopPadding() + 4.dp,
                     bottom = innerPadding.calculateBottomPadding() + 16.dp,
@@ -750,23 +750,13 @@ internal fun AccountPickerSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (canMulti) {
-                if (blurActive) {
-                    SegmentedTypeRow(
-                        tabs = listOf(tr("picker.account.mode_single"), tr("picker.account.mode_multi")),
-                        selectedIndex = multiModeIndex,
-                        onSelect = { multiModeIndex = it; multiError = "" },
-                        insideCard = true,
-                    )
-                } else {
-                    GlassTabRow(
-                        tabs = listOf(tr("picker.account.mode_single"), tr("picker.account.mode_multi")),
-                        selectedIndex = multiModeIndex,
-                        onSelect = { multiModeIndex = it; multiError = "" },
-                        backdrop = null,
-                        colors = GlassTabRowDefaults.primaryColors(),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
+                SegmentedTypeRow(
+                    tabs = listOf(tr("picker.account.mode_single"), tr("picker.account.mode_multi")),
+                    selectedIndex = multiModeIndex,
+                    onSelect = { multiModeIndex = it; multiError = "" },
+                    insideCard = true,
+                    primaryFallback = true,
+                )
             }
             if (canMulti && multiModeIndex == 1) {
                 Row(
@@ -948,102 +938,47 @@ internal fun AccountPickerSheet(
 
     // Allocation amount dialog for multi-account mode
     val targetAcc = allocationTarget
-    if (blurActive && modalBackdrop != null) {
-        AppGlassDialog(
-            show = targetAcc != null,
-            title = tr("picker.account.multi_amount_title"),
-            summary = if (targetAcc != null) {
-                val remaining = (totalAmountCents - multiSelected.filter { it.accountId != targetAcc.id }.sumOf { it.amountCents })
-                    .coerceAtLeast(0L)
-                tr("picker.account.multi_amount_hint", targetAcc.name, Money.format(remaining))
-            } else {
-                ""
-            },
-            backdrop = modalBackdrop,
-            onDismissRequest = { allocationTarget = null },
-        ) {
-            SheetCard {
-                SheetTextField(
-                    state = allocInput,
-                    label = "0.00",
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (allocError.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(allocError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassDialogButton(
-                    onClick = { allocationTarget = null },
-                    modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Normal,
-                ) { Text(tr("common.cancel"), style = MiuixTheme.textStyles.button) }
-                GlassDialogButton(
-                    onClick = {
-                        val cents = Money.yuanStringToCents(allocInput.text.toString())
-                        if (targetAcc != null && cents != null && cents > 0L) {
-                            multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
-                                AccountAllocation(targetAcc.id, cents)
-                            allocError = ""
-                            multiError = ""
-                            allocationTarget = null
-                        } else {
-                            allocError = tr("detail.error.invalid_amount")
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Primary,
-                ) { Text(tr("common.confirm"), style = MiuixTheme.textStyles.button) }
-            }
-        }
-    } else {
-        OverlayDialog(
-            show = targetAcc != null,
-            title = tr("picker.account.multi_amount_title"),
-            onDismissRequest = { allocationTarget = null },
-        ) {
-            TextField(
+    AppDialog(
+        show = targetAcc != null,
+        title = tr("picker.account.multi_amount_title"),
+        summary = if (targetAcc != null) {
+            val remaining = (totalAmountCents - multiSelected.filter { it.accountId != targetAcc.id }.sumOf { it.amountCents })
+                .coerceAtLeast(0L)
+            tr("picker.account.multi_amount_hint", targetAcc.name, Money.format(remaining))
+        } else {
+            null
+        },
+        onDismissRequest = { allocationTarget = null },
+    ) {
+        SheetCard {
+            SheetTextField(
                 state = allocInput,
                 label = "0.00",
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            if (allocError.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(allocError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                TextButton(
-                    text = tr("common.cancel"),
-                    onClick = { allocationTarget = null },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColors(),
-                )
-                TextButton(
-                    text = tr("common.confirm"),
-                    onClick = {
-                        val cents = Money.yuanStringToCents(allocInput.text.toString())
-                        if (targetAcc != null && cents != null && cents > 0L) {
-                            multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
-                                AccountAllocation(targetAcc.id, cents)
-                            allocError = ""
-                            multiError = ""
-                            allocationTarget = null
-                        } else {
-                            allocError = tr("detail.error.invalid_amount")
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
         }
+        if (allocError.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(allocError, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
+        }
+        Spacer(Modifier.height(12.dp))
+        DialogActionRow(
+            onDismiss = { allocationTarget = null },
+            onConfirm = {
+                val cents = Money.yuanStringToCents(allocInput.text.toString())
+                if (targetAcc != null && cents != null && cents > 0L) {
+                    multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
+                        AccountAllocation(targetAcc.id, cents)
+                    allocError = ""
+                    multiError = ""
+                    allocationTarget = null
+                } else {
+                    allocError = tr("detail.error.invalid_amount")
+                }
+            },
+        )
     }
 }
 
@@ -1107,7 +1042,7 @@ internal fun SimpleItemPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 460.dp)
+                .sheetMaxHeight(0.58f)
                 .padding(
                     top = innerPadding.calculateTopPadding() + 4.dp,
                     bottom = innerPadding.calculateBottomPadding() + 16.dp,

@@ -24,29 +24,51 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** [GlassDialog] wrapper that also marks its content as a glass surface for [SheetCard]/[SheetTextField]. */
+/**
+ * Always kept composed in the tree (controlled via [show]), routing to [GlassDialog] when blur
+ * is active with a non-null backdrop and falling back cleanly to [OverlayDialog] otherwise.
+ *
+ * Also provides [LocalSheetGlass] so dialog content can use [SheetCard], [SheetTextField],
+ * [DialogTextButton], and [DialogActionRow] without duplicating blur / non-blur branches.
+ */
 @Composable
-internal fun AppGlassDialog(
+internal fun AppDialog(
     show: Boolean,
     title: String,
-    backdrop: Backdrop,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
     summary: String? = null,
     onDismissFinished: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    GlassDialog(
-        show = show,
-        title = title,
-        summary = summary,
-        backdrop = backdrop,
-        modifier = modifier,
-        onDismissRequest = onDismissRequest,
-        onDismissFinished = onDismissFinished,
-    ) {
-        CompositionLocalProvider(LocalSheetGlass provides true) {
-            content()
+    val blurActive = LocalBlurActive.current
+    val modalBackdrop = LocalModalBackdrop.current
+    if (blurActive && modalBackdrop != null) {
+        GlassDialog(
+            show = show,
+            title = title,
+            summary = summary,
+            backdrop = modalBackdrop,
+            modifier = modifier,
+            onDismissRequest = onDismissRequest,
+            onDismissFinished = onDismissFinished,
+        ) {
+            CompositionLocalProvider(LocalSheetGlass provides true) {
+                content()
+            }
+        }
+    } else {
+        OverlayDialog(
+            show = show,
+            title = title,
+            summary = summary,
+            modifier = modifier,
+            onDismissRequest = onDismissRequest,
+            onDismissFinished = onDismissFinished,
+        ) {
+            CompositionLocalProvider(LocalSheetGlass provides false) {
+                content()
+            }
         }
     }
 }
@@ -56,8 +78,9 @@ internal fun AppGlassDialog(
 internal fun DialogTextButton(
     text: String,
     onClick: () -> Unit,
-    glass: Boolean,
     modifier: Modifier = Modifier,
+    glass: Boolean = LocalSheetGlass.current,
+    enabled: Boolean = true,
     role: GlassDialogButtonRole = GlassDialogButtonRole.Normal,
     destructive: Boolean = false,
 ) {
@@ -65,6 +88,7 @@ internal fun DialogTextButton(
         GlassDialogButton(
             onClick = onClick,
             modifier = modifier,
+            enabled = enabled,
             role = if (destructive) GlassDialogButtonRole.Destructive else role,
         ) {
             Text(text, style = MiuixTheme.textStyles.button)
@@ -74,11 +98,47 @@ internal fun DialogTextButton(
             text = text,
             onClick = onClick,
             modifier = modifier,
+            enabled = enabled,
             colors = when {
                 destructive -> ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error)
                 role == GlassDialogButtonRole.Primary -> ButtonDefaults.textButtonColorsPrimary()
                 else -> ButtonDefaults.textButtonColors()
             },
+        )
+    }
+}
+
+/** Standard cancel/confirm action row inside [AppDialog] (12dp spacing in glass, 20dp in overlay). */
+@Composable
+internal fun DialogActionRow(
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissText: String = tr("common.cancel"),
+    confirmText: String = tr("common.confirm"),
+    confirmEnabled: Boolean = true,
+    destructive: Boolean = false,
+) {
+    val glass = LocalSheetGlass.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(if (glass) 12.dp else 20.dp),
+    ) {
+        DialogTextButton(
+            text = dismissText,
+            onClick = onDismiss,
+            modifier = Modifier.weight(1f),
+            glass = glass,
+            role = GlassDialogButtonRole.Normal,
+        )
+        DialogTextButton(
+            text = confirmText,
+            onClick = onConfirm,
+            modifier = Modifier.weight(1f),
+            glass = glass,
+            enabled = confirmEnabled,
+            role = GlassDialogButtonRole.Primary,
+            destructive = destructive,
         )
     }
 }
@@ -102,69 +162,20 @@ internal fun AppConfirmDialog(
     onDismissRequest: () -> Unit,
     onDismissFinished: () -> Unit = {},
 ) {
-    val blurActive = LocalBlurActive.current
-    val modalBackdrop = LocalModalBackdrop.current
-    if (blurActive && modalBackdrop != null) {
-        GlassDialog(
-            show = show,
-            title = title,
-            summary = summary,
-            backdrop = modalBackdrop,
-            onDismissRequest = onDismissRequest,
-            onDismissFinished = onDismissFinished,
-        ) {
-            CompositionLocalProvider(LocalSheetGlass provides true) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                GlassDialogButton(
-                    onClick = onDismissRequest,
-                    modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Normal,
-                ) {
-                    Text(dismissText, style = MiuixTheme.textStyles.button)
-                }
-                GlassDialogButton(
-                    onClick = onConfirm,
-                    modifier = Modifier.weight(1f),
-                    role = if (destructive) GlassDialogButtonRole.Destructive else GlassDialogButtonRole.Primary,
-                ) {
-                    Text(confirmText, style = MiuixTheme.textStyles.button)
-                }
-            }
-            }
-        }
-    } else {
-        OverlayDialog(
-            show = show,
-            title = title,
-            summary = summary,
-            onDismissRequest = onDismissRequest,
-            onDismissFinished = onDismissFinished,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(20.dp),
-            ) {
-                TextButton(
-                    text = dismissText,
-                    onClick = onDismissRequest,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColors(),
-                )
-                TextButton(
-                    text = confirmText,
-                    onClick = onConfirm,
-                    modifier = Modifier.weight(1f),
-                    colors = if (destructive) {
-                        ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error)
-                    } else {
-                        ButtonDefaults.textButtonColorsPrimary()
-                    },
-                )
-            }
-        }
+    AppDialog(
+        show = show,
+        title = title,
+        summary = summary,
+        onDismissRequest = onDismissRequest,
+        onDismissFinished = onDismissFinished,
+    ) {
+        DialogActionRow(
+            onDismiss = onDismissRequest,
+            onConfirm = onConfirm,
+            dismissText = dismissText,
+            confirmText = confirmText,
+            destructive = destructive,
+        )
     }
 }
 
@@ -177,44 +188,19 @@ internal fun AppMessageDialog(
     onDismiss: () -> Unit,
     onDismissFinished: () -> Unit = {},
 ) {
-    val blurActive = LocalBlurActive.current
-    val modalBackdrop = LocalModalBackdrop.current
-    if (blurActive && modalBackdrop != null) {
-        GlassDialog(
-            show = show,
-            title = title,
-            summary = summary,
-            backdrop = modalBackdrop,
-            onDismissRequest = onDismiss,
-            onDismissFinished = onDismissFinished,
-        ) {
-            CompositionLocalProvider(LocalSheetGlass provides true) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                GlassDialogButton(
-                    onClick = onDismiss,
-                    modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Primary,
-                ) {
-                    Text(buttonText, style = MiuixTheme.textStyles.button)
-                }
-            }
-            }
-        }
-    } else {
-        OverlayDialog(
-            show = show,
-            title = title,
-            summary = summary,
-            onDismissRequest = onDismiss,
-            onDismissFinished = onDismissFinished,
-        ) {
-            TextButton(
-                text = buttonText,
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.textButtonColorsPrimary(),
-            )
-        }
+    AppDialog(
+        show = show,
+        title = title,
+        summary = summary,
+        onDismissRequest = onDismiss,
+        onDismissFinished = onDismissFinished,
+    ) {
+        DialogTextButton(
+            text = buttonText,
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth(),
+            role = GlassDialogButtonRole.Primary,
+        )
     }
 }
 
@@ -224,48 +210,22 @@ internal fun AppLoadingDialog(
     title: String,
     message: String,
 ) {
-    val blurActive = LocalBlurActive.current
-    val modalBackdrop = LocalModalBackdrop.current
-    if (blurActive && modalBackdrop != null) {
-        GlassDialog(
-            show = show,
-            title = title,
-            backdrop = modalBackdrop,
-            onDismissRequest = {},
+    AppDialog(
+        show = show,
+        title = title,
+        onDismissRequest = {},
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            CompositionLocalProvider(LocalSheetGlass provides true) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                InfiniteProgressIndicator()
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    text = message,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-            }
-        }
-    } else {
-        OverlayDialog(
-            show = show,
-            title = title,
-            onDismissRequest = {},
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                InfiniteProgressIndicator()
-                Spacer(Modifier.width(16.dp))
-                Text(
-                    text = message,
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
+            InfiniteProgressIndicator()
+            Spacer(Modifier.width(16.dp))
+            Text(
+                text = message,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
         }
     }
 }

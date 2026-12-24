@@ -360,7 +360,7 @@ internal fun AccountsPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 520.dp)
+                .sheetMaxHeight(0.64f)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -431,7 +431,7 @@ internal fun AccountsPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 480.dp)
+                .sheetMaxHeight(0.60f)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,

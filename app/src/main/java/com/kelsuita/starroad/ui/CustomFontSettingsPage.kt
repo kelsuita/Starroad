@@ -306,74 +306,27 @@ internal fun CustomFontSettingsPage(
     val digitsOnly = InputTransformation {
         if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
     }
-    if (blurActive && modalBackdrop != null) {
-        AppGlassDialog(
-            backdrop = modalBackdrop,
-            show = weightAdjustable && showWeightDialog,
-            title = tr("theme.font_weight"),
-            summary = dialogSummary,
-            onDismissRequest = { showWeightDialog = false },
-            onDismissFinished = { holdDownWeight = false },
-        ) {
-            SheetTextField(
-                state = weightInput,
-                inputTransformation = digitsOnly,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                label = tr("theme.font_weight"),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
-                    text = tr("common.cancel"),
-                    onClick = { showWeightDialog = false },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = tr("common.confirm"),
-                    onClick = {
-                        commitWeight(weightInput.text.toString().toIntOrNull() ?: 400)
-                        showWeightDialog = false
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
-        }
-    } else {
-        OverlayDialog(
-            show = weightAdjustable && showWeightDialog,
-            title = tr("theme.font_weight"),
-            summary = dialogSummary,
-            onDismissRequest = { showWeightDialog = false },
-            onDismissFinished = { holdDownWeight = false },
-        ) {
-            TextField(
-                state = weightInput,
-                inputTransformation = digitsOnly,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                label = tr("theme.font_weight"),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            Row(horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(
-                    text = tr("common.cancel"),
-                    onClick = { showWeightDialog = false },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(20.dp))
-                TextButton(
-                    text = tr("common.confirm"),
-                    onClick = {
-                        commitWeight(weightInput.text.toString().toIntOrNull() ?: 400)
-                        showWeightDialog = false
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
-        }
+    AppDialog(
+        show = weightAdjustable && showWeightDialog,
+        title = tr("theme.font_weight"),
+        summary = dialogSummary,
+        onDismissRequest = { showWeightDialog = false },
+        onDismissFinished = { holdDownWeight = false },
+    ) {
+        SheetTextField(
+            state = weightInput,
+            inputTransformation = digitsOnly,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            label = tr("theme.font_weight"),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        DialogActionRow(
+            onDismiss = { showWeightDialog = false },
+            onConfirm = {
+                commitWeight(weightInput.text.toString().toIntOrNull() ?: 400)
+                showWeightDialog = false
+            },
+        )
     }
 }

@@ -109,59 +109,30 @@ internal fun PageScalePreference(
         (UI_SCALE_MIN * 100f).roundToInt(),
         (UI_SCALE_MAX * 100f).roundToInt(),
     )
-    if (blurActive && modalBackdrop != null) {
-        AppGlassDialog(
-            backdrop = modalBackdrop,
-            show = showDialog,
-            title = tr("settings.page_scale"),
-            summary = dialogSummary,
-            onDismissRequest = { showDialog = false },
-            onDismissFinished = { holdDown = false },
-        ) {
-            SheetTextField(
-                state = input,
-                inputTransformation = InputTransformation {
-                    if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
-                },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                label = tr("settings.page_scale_percent"),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            DialogCancelConfirmRow(
-                onCancel = { showDialog = false },
-                onConfirm = {
-                    commit(input.text.toString().toFloatOrNull() ?: (UI_SCALE_DEFAULT * 100f))
-                    showDialog = false
-                },
-            )
-        }
-    } else {
-        OverlayDialog(
-            show = showDialog,
-            title = tr("settings.page_scale"),
-            summary = dialogSummary,
-            onDismissRequest = { showDialog = false },
-            onDismissFinished = { holdDown = false },
-        ) {
-            TextField(
-                state = input,
-                inputTransformation = InputTransformation {
-                    if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
-                },
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                label = tr("settings.page_scale_percent"),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            DialogCancelConfirmRow(
-                onCancel = { showDialog = false },
-                onConfirm = {
-                    commit(input.text.toString().toFloatOrNull() ?: (UI_SCALE_DEFAULT * 100f))
-                    showDialog = false
-                },
-            )
-        }
+    AppDialog(
+        show = showDialog,
+        title = tr("settings.page_scale"),
+        summary = dialogSummary,
+        onDismissRequest = { showDialog = false },
+        onDismissFinished = { holdDown = false },
+    ) {
+        SheetTextField(
+            state = input,
+            inputTransformation = InputTransformation {
+                if (!asCharSequence().all { it.isDigit() }) revertAllChanges()
+            },
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            label = tr("settings.page_scale_percent"),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+        DialogActionRow(
+            onDismiss = { showDialog = false },
+            onConfirm = {
+                commit(input.text.toString().toFloatOrNull() ?: (UI_SCALE_DEFAULT * 100f))
+                showDialog = false
+            },
+        )
     }
 }
 
@@ -224,75 +195,27 @@ internal fun LiquidBarBlurPreference(
         if (normalized != asCharSequence().toString()) replace(0, length, normalized)
     }
 
-    if (blurActive && modalBackdrop != null) {
-        AppGlassDialog(
-            backdrop = modalBackdrop,
-            show = enabled && showDialog,
-            title = tr("settings.liquid_bar_blur_adjust"),
-            summary = tr("settings.liquid_bar_blur_input_hint"),
-            onDismissRequest = { showDialog = false },
-            onDismissFinished = { holdDown = false },
-        ) {
-            SheetTextField(
-                state = input,
-                inputTransformation = digitTransform,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            DialogCancelConfirmRow(
-                onCancel = { showDialog = false },
-                onConfirm = {
-                    onRadiusChange(input.text.toString().toIntOrNull() ?: LIQUID_BAR_BLUR_DEFAULT_PX)
-                    onRadiusChangeFinished()
-                    showDialog = false
-                },
-            )
-        }
-    } else {
-        OverlayDialog(
-            show = enabled && showDialog,
-            title = tr("settings.liquid_bar_blur_adjust"),
-            summary = tr("settings.liquid_bar_blur_input_hint"),
-            onDismissRequest = { showDialog = false },
-            onDismissFinished = { holdDown = false },
-        ) {
-            TextField(
-                state = input,
-                inputTransformation = digitTransform,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            )
-            DialogCancelConfirmRow(
-                onCancel = { showDialog = false },
-                onConfirm = {
-                    onRadiusChange(input.text.toString().toIntOrNull() ?: LIQUID_BAR_BLUR_DEFAULT_PX)
-                    onRadiusChangeFinished()
-                    showDialog = false
-                },
-            )
-        }
-    }
-}
-
-@Composable
-private fun DialogCancelConfirmRow(
-    onCancel: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.SpaceBetween) {
-        TextButton(
-            text = tr("common.cancel"),
-            onClick = onCancel,
-            modifier = Modifier.weight(1f),
+    AppDialog(
+        show = enabled && showDialog,
+        title = tr("settings.liquid_bar_blur_adjust"),
+        summary = tr("settings.liquid_bar_blur_input_hint"),
+        onDismissRequest = { showDialog = false },
+        onDismissFinished = { holdDown = false },
+    ) {
+        SheetTextField(
+            state = input,
+            inputTransformation = digitTransform,
+            modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
-        Spacer(Modifier.width(20.dp))
-        TextButton(
-            text = tr("common.confirm"),
-            onClick = onConfirm,
-            modifier = Modifier.weight(1f),
-            colors = ButtonDefaults.textButtonColorsPrimary(),
+        DialogActionRow(
+            onDismiss = { showDialog = false },
+            onConfirm = {
+                onRadiusChange(input.text.toString().toIntOrNull() ?: LIQUID_BAR_BLUR_DEFAULT_PX)
+                onRadiusChangeFinished()
+                showDialog = false
+            },
         )
     }
 }

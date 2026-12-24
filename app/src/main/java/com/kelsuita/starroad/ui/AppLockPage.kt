@@ -505,10 +505,8 @@ private fun PasswordSetupDialog(
         }
     }
 
-    if (blurActive && modalBackdrop != null) {
-        GlassDialog(show = show, backdrop = modalBackdrop, title = title, onDismissRequest = onDismiss) { body(true) }
-    } else {
-        OverlayDialog(show = show, title = title, onDismissRequest = onDismiss) { body(false) }
+    AppDialog(show = show, title = title, onDismissRequest = onDismiss) {
+        body(LocalSheetGlass.current)
     }
 }
 
@@ -564,10 +562,8 @@ private fun PasswordVerifyDisableDialog(
 
     val title = tr("app_lock.disable_title")
     val summary = tr("app_lock.disable_summary")
-    if (blurActive && modalBackdrop != null) {
-        GlassDialog(show = show, backdrop = modalBackdrop, title = title, summary = summary, onDismissRequest = onDismiss) { body(true) }
-    } else {
-        OverlayDialog(show = show, title = title, summary = summary, onDismissRequest = onDismiss) { body(false) }
+    AppDialog(show = show, title = title, summary = summary, onDismissRequest = onDismiss) {
+        body(LocalSheetGlass.current)
     }
 }
 
@@ -705,7 +701,7 @@ internal fun AppLockGate(
         }
     }
 
-    BackHandler(enabled = interactive) { onExit() }
+    AppBackHandler(enabled = interactive) { onExit() }
 
     LaunchedEffect(shakeTick) {
         if (shakeTick == 0) return@LaunchedEffect

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,6 +33,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -47,6 +51,8 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.glass.GlassTabRow
+import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -65,6 +71,7 @@ internal fun SegmentedTypeRow(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     insideCard: Boolean = false,
+    primaryFallback: Boolean = false,
 ) {
     val blurActive = LocalBlurActive.current
     if (blurActive) {
@@ -92,6 +99,15 @@ internal fun SegmentedTypeRow(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    } else if (primaryFallback) {
+        GlassTabRow(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            backdrop = null,
+            colors = GlassTabRowDefaults.primaryColors(),
+            modifier = modifier.fillMaxWidth(),
+        )
     } else {
         TabRowWithContour(
             tabs = tabs,
@@ -106,6 +122,23 @@ internal fun SegmentedTypeRow(
             maxWidth = Dp.Infinity,
         )
     }
+}
+
+/**
+ * Caps a bottom-sheet body height to a fraction of the current window height (subtracting IME
+ * when visible) so sheets never overflow landscape screens or get clipped behind the keyboard.
+ */
+@Composable
+internal fun Modifier.sheetMaxHeight(
+    fraction: Float = 0.66f,
+    minHeight: Dp = 180.dp,
+): Modifier {
+    val density = LocalDensity.current
+    val containerHeightDp = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+    val available = (containerHeightDp - imeBottomDp).coerceAtLeast(minHeight)
+    val maxCap = (available * fraction).coerceAtLeast(minHeight)
+    return this.heightIn(max = maxCap)
 }
 
 /**

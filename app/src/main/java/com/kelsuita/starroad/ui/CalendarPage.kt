@@ -52,6 +52,9 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 
@@ -130,7 +133,7 @@ internal fun CalendarPage(
                 }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
+                        .squircleClip(10.dp)
                         .clickable { showDateWheelPicker = true }
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -207,15 +210,13 @@ internal fun CalendarPage(
                                         heatValue < 0L -> expC.copy(alpha = 0.08f + 0.30f * ratio)
                                         else -> incC.copy(alpha = 0.08f + 0.30f * ratio)
                                     }
-                                    val shape = RoundedCornerShape(10.dp)
                                     Box(
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(50.dp)
-                                            .clip(shape)
-                                            .background(cellBg)
+                                            .squircleSurface(cellBg, 10.dp)
                                             .then(
-                                                if (selected) Modifier.border(1.5.dp, MiuixTheme.colorScheme.primary, shape)
+                                                if (selected) Modifier.squircleBorder(1.5.dp, MiuixTheme.colorScheme.primary, 10.dp)
                                                 else Modifier,
                                             )
                                             .clickable { selectedDate = date },
@@ -302,7 +303,7 @@ internal fun CalendarPage(
                 onClick = {
                     onCreateForDate(selectedDate.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
                 },
-                modifier = Modifier.horizontalCutoutPadding(),
+                modifier = Modifier.fabSafePadding(),
             ) {
                 Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
             }

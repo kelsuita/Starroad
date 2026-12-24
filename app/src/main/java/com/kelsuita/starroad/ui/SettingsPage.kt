@@ -165,7 +165,7 @@ internal fun SettingsSearchOverlay(
     val resultListState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    BackHandler(enabled = expanded) {
+    AppBackHandler(enabled = expanded) {
         focusManager.clearFocus()
         keyboard?.hide()
         onDismiss()

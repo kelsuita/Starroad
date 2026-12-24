@@ -76,6 +76,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -154,7 +155,7 @@ internal fun BudgetListPage(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onCreateBudget(selectedTab) },
-                modifier = Modifier.horizontalCutoutPadding().padding(bottom = 8.dp),
+                modifier = Modifier.fabSafePadding(),
             ) {
                 Icon(iconAdd, tr("budget.create"), tint = MiuixTheme.colorScheme.onPrimary)
             }
@@ -177,7 +178,7 @@ internal fun BudgetListPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                        bottom = pageBottomPadding(innerPadding, 96.dp),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -395,7 +396,7 @@ private fun BudgetTagChip(label: String, bg: Color, fg: Color) {
         style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
         color = fg,
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .squircleClip(6.dp)
             .background(bg)
             .padding(horizontal = 5.dp, vertical = 1.dp),
     )
@@ -614,7 +615,7 @@ internal fun BudgetEditPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = innerPadding.calculateBottomPadding() + 32.dp,
+                            bottom = pageBottomPadding(innerPadding, 32.dp),
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

@@ -83,6 +83,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Surface
@@ -139,14 +140,8 @@ private fun chartLineColor(isExpense: Boolean, isBalance: Boolean = false): Colo
 }
 
 @Composable
-private fun ChartDivider() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .height(0.5.dp)
-            .background(MiuixTheme.colorScheme.surfaceContainerHighest),
-    )
+private fun ChartSectionSpacer() {
+    Spacer(Modifier.height(8.dp))
 }
 
 /**
@@ -927,7 +922,7 @@ private fun ReportBreakdownCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(6.dp))
+                                    .squircleClip(6.dp)
                                     .clickable {
                                         if (slice.key == "other") onDrillAll() else onSliceClick(slice)
                                     }
@@ -968,7 +963,7 @@ private fun ReportBreakdownCard(
                 }
             }
 
-            ChartDivider()
+            ChartSectionSpacer()
 
             // Monthly trend section
             Column(
@@ -1014,7 +1009,7 @@ private fun ReportBreakdownCard(
                 )
             }
 
-            ChartDivider()
+            ChartSectionSpacer()
 
             // Summary text row
             Row(
@@ -1152,7 +1147,7 @@ private fun BalanceReportCard(
                 }
             }
 
-            ChartDivider()
+            ChartSectionSpacer()
 
             Column(
                 modifier = Modifier
@@ -1198,7 +1193,7 @@ private fun BalanceReportCard(
                 )
             }
 
-            ChartDivider()
+            ChartSectionSpacer()
 
             Row(
                 modifier = Modifier

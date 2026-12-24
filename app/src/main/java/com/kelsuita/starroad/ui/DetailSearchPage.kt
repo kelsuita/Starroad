@@ -117,7 +117,7 @@ internal fun DetailSearchPage(
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
 
-    BackHandler(enabled = isResumed && !showFilterSheet) {
+    AppBackHandler(enabled = isResumed && !showFilterSheet) {
         focusManager.clearFocus()
         keyboard?.hide()
         onBack()

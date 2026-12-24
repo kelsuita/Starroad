@@ -446,7 +446,7 @@ internal fun AutoAccountingPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 520.dp)
+                .sheetMaxHeight(0.64f)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -482,7 +482,8 @@ internal fun AutoAccountingPage(
                         }
                     }
                 } else {
-                    items(logs) { entry ->
+                    items(logs.size, key = { idx -> "${logs[idx].time}_${logs[idx].module}_$idx" }) { idx ->
+                        val entry = logs[idx]
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = AppCardRadius,
@@ -553,7 +554,7 @@ private fun A11yRulesSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 560.dp)
+                .sheetMaxHeight(0.68f)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -710,7 +711,7 @@ private fun AutoAssetRulesSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 540.dp)
+                .sheetMaxHeight(0.66f)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -775,7 +776,7 @@ private fun AutoAssetRulesSheet(
                 modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(rules) { r ->
+                items(rules, key = { "${it.packageName}|${it.keyword}|${it.accountId}" }) { r ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = AppCardRadius,

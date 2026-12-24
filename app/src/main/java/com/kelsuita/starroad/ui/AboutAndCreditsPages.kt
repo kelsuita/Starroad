@@ -593,53 +593,27 @@ internal fun UpdateAvailableDialog(
         }
     }
 
-    if (blurActive && modalBackdrop != null) {
-        GlassDialog(
-            show = show,
-            backdrop = modalBackdrop,
-            title = tr("about.update_dialog_title", release?.versionName.orEmpty()),
-            summary = summary.ifBlank { null },
-            onDismissRequest = onDismiss,
-        ) {
-            if (download is AppUpdates.Download.Running) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(progress = download.progress)
-                    Text(
-                        tr("about.update_downloading_summary", (download.progress * 100).toInt()),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
+    AppDialog(
+        show = show,
+        title = tr("about.update_dialog_title", release?.versionName.orEmpty()),
+        summary = summary.ifBlank { null },
+        onDismissRequest = onDismiss,
+    ) {
+        if (download is AppUpdates.Download.Running) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                CircularProgressIndicator(progress = download.progress)
+                Text(
+                    tr("about.update_downloading_summary", (download.progress * 100).toInt()),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
-            actions()
         }
-    } else {
-        OverlayDialog(
-            show = show,
-            title = tr("about.update_dialog_title", release?.versionName.orEmpty()),
-            summary = summary.ifBlank { null },
-            onDismissRequest = onDismiss,
-        ) {
-            if (download is AppUpdates.Download.Running) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    CircularProgressIndicator(progress = download.progress)
-                    Text(
-                        tr("about.update_downloading_summary", (download.progress * 100).toInt()),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-            }
-            actions()
-        }
+        actions()
     }
 }
 

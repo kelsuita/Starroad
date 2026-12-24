@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -138,7 +140,6 @@ internal fun <T : Any> DragReorderCard(
         map
     }
 
-    val dragShape = RoundedCornerShape(14.dp)
     val latestEffectiveKeys by rememberUpdatedState(effectiveKeys)
     val latestItemMap by rememberUpdatedState(itemMap)
 
@@ -333,8 +334,8 @@ internal fun <T : Any> DragReorderCard(
                                     scaleX = scale
                                     scaleY = scale
                                 }
-                                .background(liftBg, dragShape)
-                                .border(1.dp, liftBorder, dragShape),
+                                .squircleBackground(liftBg, 14.dp)
+                                .squircleBorder(1.dp, liftBorder, 14.dp),
                         ) {
                             if (item != null) {
                                 rowContent(item, isDragging)

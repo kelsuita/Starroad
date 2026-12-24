@@ -224,7 +224,7 @@ internal fun DetailListPage(
             if (!selectionMode) {
                 FloatingActionButton(
                     onClick = onCreateDetail,
-                    modifier = Modifier.horizontalCutoutPadding(),
+                    modifier = Modifier.fabSafePadding(),
                 ) {
                     Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
                 }

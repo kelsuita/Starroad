@@ -161,82 +161,35 @@ internal fun BackupPasswordDialog(
         }
     }
 
-    if (blurActive && modalBackdrop != null) {
-        AppGlassDialog(
-            show = show,
-            backdrop = modalBackdrop,
-            title = title,
-            summary = summary,
-            onDismissRequest = onDismiss,
-        ) {
-            SheetTextField(
-                state = input,
-                label = tr("backup.password_label"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-                outputTransformation = if (visible) null else StarroadPasswordMask,
-                trailingIcon = eyeButton,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (errorText.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(errorText, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassDialogButton(onDismiss, Modifier.weight(1f), role = GlassDialogButtonRole.Normal) {
-                    Text(tr("common.cancel"), style = MiuixTheme.textStyles.button)
-                }
-                GlassDialogButton(
-                    { if (canSubmit) onConfirm(input.text.toString()) },
-                    Modifier.weight(1f),
-                    enabled = canSubmit,
-                    role = GlassDialogButtonRole.Primary,
-                ) {
-                    Text(tr("common.confirm"), style = MiuixTheme.textStyles.button)
-                }
-            }
+    AppDialog(
+        show = show,
+        title = title,
+        summary = summary,
+        onDismissRequest = onDismiss,
+    ) {
+        SheetTextField(
+            state = input,
+            label = tr("backup.password_label"),
+            useLabelAsPlaceholder = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Password,
+                imeAction = ImeAction.Done,
+            ),
+            outputTransformation = if (visible) null else StarroadPasswordMask,
+            trailingIcon = eyeButton,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (errorText.isNotEmpty()) {
+            Spacer(Modifier.height(6.dp))
+            Text(errorText, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
         }
-    } else {
-        OverlayDialog(
-            show = show,
-            title = title,
-            summary = summary,
-            onDismissRequest = onDismiss,
-        ) {
-            TextField(
-                state = input,
-                label = tr("backup.password_label"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = KeyboardType.Password,
-                    imeAction = ImeAction.Done,
-                ),
-                outputTransformation = if (visible) null else StarroadPasswordMask,
-                trailingIcon = eyeButton,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (errorText.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
-                Text(errorText, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TextButton(text = tr("common.cancel"), onClick = onDismiss, modifier = Modifier.weight(1f))
-                TextButton(
-                    text = tr("common.confirm"),
-                    onClick = { if (canSubmit) onConfirm(input.text.toString()) },
-                    enabled = canSubmit,
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.textButtonColorsPrimary(),
-                )
-            }
-        }
+        Spacer(Modifier.height(14.dp))
+        DialogActionRow(
+            onDismiss = onDismiss,
+            onConfirm = { if (canSubmit) onConfirm(input.text.toString()) },
+            confirmEnabled = canSubmit,
+        )
     }
 }
 
@@ -278,13 +231,7 @@ internal fun QuickSyncConflictDialog(
         }
     }
 
-    if (blurActive && modalBackdrop != null) {
-        AppGlassDialog(show = show, backdrop = modalBackdrop, title = title, summary = summary, onDismissRequest = onDefer) {
-            buttons(true)
-        }
-    } else {
-        OverlayDialog(show = show, title = title, summary = summary, onDismissRequest = onDefer) {
-            buttons(false)
-        }
+    AppDialog(show = show, title = title, summary = summary, onDismissRequest = onDefer) {
+        buttons(LocalSheetGlass.current)
     }
 }

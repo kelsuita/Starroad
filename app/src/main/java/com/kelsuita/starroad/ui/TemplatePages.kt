@@ -99,7 +99,7 @@ internal fun TemplateListPage(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onCreateTemplate,
-                modifier = Modifier.horizontalCutoutPadding().padding(bottom = 8.dp),
+                modifier = Modifier.fabSafePadding(),
             ) {
                 Icon(iconAdd, tr("template.create"), tint = MiuixTheme.colorScheme.onPrimary)
             }
@@ -121,7 +121,7 @@ internal fun TemplateListPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                            bottom = pageBottomPadding(innerPadding, 96.dp),
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -373,7 +373,7 @@ internal fun TemplateEditPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = innerPadding.calculateBottomPadding() + 32.dp,
+                            bottom = pageBottomPadding(innerPadding, 32.dp),
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

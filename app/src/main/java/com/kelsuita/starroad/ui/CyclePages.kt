@@ -140,7 +140,7 @@ internal fun CycleListPage(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateSheet = true },
-                modifier = Modifier.horizontalCutoutPadding().padding(bottom = 8.dp),
+                modifier = Modifier.fabSafePadding(),
             ) {
                 Icon(iconAdd, tr("cycle.create"), tint = MiuixTheme.colorScheme.onPrimary)
             }
@@ -163,7 +163,7 @@ internal fun CycleListPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = innerPadding.calculateBottomPadding() + 96.dp,
+                        bottom = pageBottomPadding(innerPadding, 96.dp),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -717,7 +717,7 @@ internal fun CycleEditPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = innerPadding.calculateBottomPadding() + 32.dp,
+                            bottom = pageBottomPadding(innerPadding, 32.dp),
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -898,25 +898,22 @@ internal fun CycleEditPage(
                             }
                         }
                     } else {
-                        SmallTitle(
-                            text = tr("cycle.section_installment"),
-                            insideMargin = SectionTitlePadding,
-                        )
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(12.dp),
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(3, 6, 12, 24).forEach { p ->
-                                        ActionCapsule(
-                                            label = tr("cycle.period_chip", p),
-                                            selected = parsedCount == p,
-                                            onClick = { countState.setTextAndPlaceCursorAtEnd(p.toString()) },
-                                        )
+                        CardSection(tr("cycle.section_installment")) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(12.dp),
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(3, 6, 12, 24).forEach { p ->
+                                            ActionCapsule(
+                                                label = tr("cycle.period_chip", p),
+                                                selected = parsedCount == p,
+                                                onClick = { countState.setTextAndPlaceCursorAtEnd(p.toString()) },
+                                            )
+                                        }
                                     }
-                                }
                                 TextField(
                                     state = countState,
                                     label = tr("cycle.field.total_count"),
@@ -956,6 +953,7 @@ internal fun CycleEditPage(
                                     )
                                 }
                             }
+                        }
                         }
 
                         Card(

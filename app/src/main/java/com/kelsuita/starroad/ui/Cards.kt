@@ -27,11 +27,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import top.yukonga.miuix.kmp.basic.Card as MiuixCard
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -292,6 +294,34 @@ internal fun Modifier.horizontalCutoutPadding(): Modifier =
 @Composable
 internal fun navBarBottomPadding(): Dp =
     WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+/** Safe bottom padding for scrollable secondary-page content so the last item clears the gesture bar. */
+@Composable
+internal fun pageBottomPadding(innerPadding: PaddingValues, extra: Dp = 28.dp): Dp =
+    maxOf(innerPadding.calculateBottomPadding(), navBarBottomPadding()) + extra
+
+/** Safe padding for a secondary-page [FloatingActionButton] clearing both horizontal display cutouts and the gesture bar. */
+@Composable
+internal fun Modifier.fabSafePadding(extraBottom: Dp = 8.dp): Modifier =
+    this.horizontalCutoutPadding().padding(bottom = navBarBottomPadding() + extraBottom)
+
+/**
+ * Unified back handler using [NavigationBackHandler] so child pages participate cleanly in
+ * Android 14+ predictive back dispatch alongside [com.kelsuita.starroad.RootBackCoordinator]
+ * without conflicting with legacy `BackHandler` registrations.
+ */
+@Composable
+internal fun AppBackHandler(
+    enabled: Boolean,
+    onBack: () -> Unit,
+) {
+    val navState = rememberNavigationEventState(NavigationEventInfo.None)
+    NavigationBackHandler(
+        state = navState,
+        isBackEnabled = enabled,
+        onBackCompleted = onBack,
+    )
+}
 
 @Composable
 internal fun CenteredContentBox(

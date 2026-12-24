@@ -149,7 +149,7 @@ internal fun AccountDetailPage(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onAddRecord(account.id) },
-                modifier = Modifier.horizontalCutoutPadding(),
+                modifier = Modifier.fabSafePadding(),
             ) {
                 Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
             }
@@ -323,59 +323,13 @@ internal fun AccountDetailPage(
     }
 
     // Balance adjustment dialog
-    if (blurActive && modalBackdrop != null) {
-        AppGlassDialog(
-            show = showAdjustDialog,
-            title = tr("account.detail.adjust_balance"),
-            summary = tr("account.detail.adjust_hint"),
-            backdrop = modalBackdrop,
-            onDismissRequest = { showAdjustDialog = false },
-        ) {
-            GlassCard {
-                SheetTextField(
-                    state = adjustInput,
-                    label = tr("account.detail.target_balance"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GlassDialogButton({ showAdjustDialog = false }, Modifier.weight(1f), role = GlassDialogButtonRole.Normal) {
-                    Text(tr("common.cancel"), style = MiuixTheme.textStyles.button)
-                }
-                GlassDialogButton(
-                    {
-                        val target = Money.yuanStringToCents(adjustInput.text.toString())
-                        if (target != null) {
-                            scope.launch {
-                                masterRepo.adjustAccountBalance(
-                                    accountId = account.id,
-                                    currencyId = account.currencyId,
-                                    targetCents = target,
-                                    currentCents = balanceCents,
-                                    bookId = currentBookId,
-                                )
-                                showAdjustDialog = false
-                                onShowNotice(tr("common.saved"))
-                            }
-                        }
-                    },
-                    Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Primary,
-                ) {
-                    Text(tr("common.confirm"), style = MiuixTheme.textStyles.button)
-                }
-            }
-        }
-    } else {
-        OverlayDialog(
-            show = showAdjustDialog,
-            title = tr("account.detail.adjust_balance"),
-            summary = tr("account.detail.adjust_hint"),
-            onDismissRequest = { showAdjustDialog = false },
-        ) {
+    AppDialog(
+        show = showAdjustDialog,
+        title = tr("account.detail.adjust_balance"),
+        summary = tr("account.detail.adjust_hint"),
+        onDismissRequest = { showAdjustDialog = false },
+    ) {
+        SheetCard {
             SheetTextField(
                 state = adjustInput,
                 label = tr("account.detail.target_balance"),
@@ -383,29 +337,26 @@ internal fun AccountDetailPage(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = {
-                    val target = Money.yuanStringToCents(adjustInput.text.toString())
-                    if (target != null) {
-                        scope.launch {
-                            masterRepo.adjustAccountBalance(
-                                accountId = account.id,
-                                currencyId = account.currencyId,
-                                targetCents = target,
-                                currentCents = balanceCents,
-                                bookId = currentBookId,
-                            )
-                            showAdjustDialog = false
-                            onShowNotice(tr("common.saved"))
-                        }
-                    }
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
-            }
         }
+        Spacer(Modifier.height(12.dp))
+        DialogActionRow(
+            onDismiss = { showAdjustDialog = false },
+            onConfirm = {
+                val target = Money.yuanStringToCents(adjustInput.text.toString())
+                if (target != null) {
+                    scope.launch {
+                        masterRepo.adjustAccountBalance(
+                            accountId = account.id,
+                            currencyId = account.currencyId,
+                            targetCents = target,
+                            currentCents = balanceCents,
+                            bookId = currentBookId,
+                        )
+                        showAdjustDialog = false
+                        onShowNotice(tr("common.saved"))
+                    }
+                }
+            },
+        )
     }
 }

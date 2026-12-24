@@ -424,46 +424,23 @@ internal fun LocalBackupPage(
         onDismissRequest = { deleteTarget = null },
     )
 
-    if (blurActive && modalBackdrop != null) {
-        AppGlassDialog(show = showDeviceDialog, backdrop = modalBackdrop, title = tr("backup.device_name"), onDismissRequest = { showDeviceDialog = false }) {
-            SheetTextField(deviceInput, label = tr("backup.device_name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DialogTextButton(text = tr("common.cancel"), onClick = { showDeviceDialog = false }, glass = true, modifier = Modifier.weight(1f))
-                DialogTextButton(
-                    text = tr("common.save"),
-                    onClick = {
-                        val cleaned = LocalBackupPolicy.sanitizeDeviceName(deviceInput.text.toString())
-                        prefs.setDeviceNameOverride(cleaned)
-                        deviceName = cleaned
-                        showDeviceDialog = false
-                    },
-                    glass = true,
-                    modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Primary,
-                )
-            }
-        }
-    } else {
-        OverlayDialog(show = showDeviceDialog, title = tr("backup.device_name"), onDismissRequest = { showDeviceDialog = false }) {
-            TextField(deviceInput, label = tr("backup.device_name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                DialogTextButton(text = tr("common.cancel"), onClick = { showDeviceDialog = false }, glass = false, modifier = Modifier.weight(1f))
-                DialogTextButton(
-                    text = tr("common.save"),
-                    onClick = {
-                        val cleaned = LocalBackupPolicy.sanitizeDeviceName(deviceInput.text.toString())
-                        prefs.setDeviceNameOverride(cleaned)
-                        deviceName = cleaned
-                        showDeviceDialog = false
-                    },
-                    glass = false,
-                    modifier = Modifier.weight(1f),
-                    role = GlassDialogButtonRole.Primary,
-                )
-            }
-        }
+    AppDialog(
+        show = showDeviceDialog,
+        title = tr("backup.device_name"),
+        onDismissRequest = { showDeviceDialog = false },
+    ) {
+        SheetTextField(deviceInput, label = tr("backup.device_name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(14.dp))
+        DialogActionRow(
+            onDismiss = { showDeviceDialog = false },
+            confirmText = tr("common.save"),
+            onConfirm = {
+                val cleaned = LocalBackupPolicy.sanitizeDeviceName(deviceInput.text.toString())
+                prefs.setDeviceNameOverride(cleaned)
+                deviceName = cleaned
+                showDeviceDialog = false
+            },
+        )
     }
 
     AppLoadingDialog(show = busy, title = tr("backup.working_title"), message = tr("backup.working_message"))
