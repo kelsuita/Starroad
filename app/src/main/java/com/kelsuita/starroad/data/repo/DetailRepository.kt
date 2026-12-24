@@ -67,6 +67,16 @@ class DetailRepository(private val database: StarroadDatabase) {
         return group.sortedBy { it.id }
     }
 
+    private fun encodeMemberAmount(memberId: Long, amountCents: Long, existingRaw: String?): String? {
+        if (memberId <= 0L) return null
+        // Preserve existing multi-member split JSON if the first member matches and has >1 entries
+        if (!existingRaw.isNullOrBlank() && existingRaw.contains("\"memberId\":$memberId") && existingRaw.indexOf("\"memberId\"") != existingRaw.lastIndexOf("\"memberId\"")) {
+            return existingRaw
+        }
+        val yuan = "%.2f".format(Locale.US, kotlin.math.abs(amountCents) / 100.0)
+        return """{"data":[{"memberId":$memberId,"amount":$yuan}]}"""
+    }
+
     suspend fun saveDetail(
         form: DetailForm,
         nowMs: Long = System.currentTimeMillis(),
@@ -150,7 +160,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                         linkId = linkId,
                         locationId = prev?.locationId ?: 0L,
                         lastUpdateTimeMs = nowMs,
-                        memberAmount = prev?.memberAmount,
+                        memberAmount = encodeMemberAmount(form.memberId, partBook, prev?.memberAmount),
                         createdAtMs = prev?.createdAtMs ?: nowMs,
                     )
                     val rowId = if (prev != null) {
@@ -239,7 +249,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                 bxCurrencyAmountCents = existing?.bxCurrencyAmountCents ?: 0L,
                 borrowDateMs = form.borrowDateMs,
                 lastUpdateTimeMs = nowMs,
-                memberAmount = existing?.memberAmount,
+                memberAmount = encodeMemberAmount(form.memberId, bookAmount, existing?.memberAmount),
                 linkId = if (existingSiblings.isNotEmpty()) 0L else existing?.linkId ?: 0L,
                 locationId = existing?.locationId ?: 0L,
                 createdAtMs = existing?.createdAtMs ?: nowMs,
