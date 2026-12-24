@@ -100,6 +100,30 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:windowSoftInputMode="adjustResize" />
 
+        <activity
+            android:name=".xx.XxDetailCreateActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Starroad.Xiaoxing"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <activity
+            android:name=".xx.XxCategoryManageActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Starroad.Xiaoxing"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <activity
+            android:name=".xx.XxTemplateManageActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Starroad.Xiaoxing"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
+        <activity
+            android:name=".xx.XxRefundListActivity"
+            android:exported="false"
+            android:theme="@style/Theme.Starroad.Xiaoxing"
+            android:windowSoftInputMode="stateHidden|adjustResize" />
+
         <service
             android:name=".auto.StarroadAccessibilityService"
             android:exported="false"
