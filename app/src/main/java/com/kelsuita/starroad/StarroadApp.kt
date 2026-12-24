@@ -214,6 +214,7 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object ReimbursementSettings : StarroadRoute
     @Serializable data object LinkSettings : StarroadRoute
     @Serializable data object ThemeSettings : StarroadRoute
+    @Serializable data object CustomFont : StarroadRoute
     @Serializable data object NavBarSettings : StarroadRoute
     @Serializable data object CustomHome : StarroadRoute
     @Serializable data object DetailListStyle : StarroadRoute
@@ -1380,6 +1381,10 @@ internal fun StarroadApp(
                     }
 
                     entry<StarroadRoute.ThemeSettings> { route ->
+                        SettingsDetailContent(route, settingsDeps, { backStack.add(it) }, { backStack.removeLastOrNull() })
+                    }
+
+                    entry<StarroadRoute.CustomFont> { route ->
                         SettingsDetailContent(route, settingsDeps, { backStack.add(it) }, { backStack.removeLastOrNull() })
                     }
 

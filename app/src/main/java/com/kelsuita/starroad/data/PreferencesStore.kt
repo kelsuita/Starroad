@@ -21,6 +21,8 @@ class PreferencesStore(context: Context) {
                         pagerInterceptionMode = it.pagerInterceptionMode.coerceIn(0, 1),
                         uiScale = normalizeUiScale(it.uiScale),
                         liquidBarBlurRadius = it.liquidBarBlurRadius.coerceIn(0, LIQUID_BAR_BLUR_MAX_PX),
+                        fontMode = it.fontMode.coerceIn(0, 1),
+                        fontWeight = it.fontWeight.coerceIn(100, 900),
                     )
                 }
                 ?: Appearance()
@@ -54,6 +56,8 @@ class PreferencesStore(context: Context) {
             pagerInterceptionMode = value.pagerInterceptionMode.coerceIn(0, 1),
             uiScale = normalizeUiScale(value.uiScale),
             liquidBarBlurRadius = value.liquidBarBlurRadius.coerceIn(0, LIQUID_BAR_BLUR_MAX_PX),
+            fontMode = value.fontMode.coerceIn(0, 1),
+            fontWeight = value.fontWeight.coerceIn(100, 900),
         )
         prefs.edit {
             putString("appearance_json", json.encodeToString(normalized))

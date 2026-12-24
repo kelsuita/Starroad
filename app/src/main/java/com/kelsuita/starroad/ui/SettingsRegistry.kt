@@ -61,6 +61,7 @@ internal fun settingsParentRoot(route: StarroadRoute): StarroadRoute? = when (ro
     StarroadRoute.CurrencyManage,
     -> StarroadRoute.BookData
 
+    StarroadRoute.CustomFont,
     StarroadRoute.NavBarSettings,
     StarroadRoute.CustomHome,
     StarroadRoute.DetailListStyle,
@@ -139,6 +140,7 @@ internal fun settingsPageTitle(route: StarroadRoute): String = when (route) {
     StarroadRoute.MemberManage -> tr("book_data.members")
     StarroadRoute.CurrencyManage -> tr("book_data.currency_manage")
     StarroadRoute.ThemeSettings -> tr("settings.theme")
+    StarroadRoute.CustomFont -> tr("theme.font")
     StarroadRoute.NavBarSettings -> tr("settings.navigation")
     StarroadRoute.CustomHome -> tr("custom_home.title")
     StarroadRoute.DetailListStyle -> tr("detail_style.title")
@@ -321,6 +323,16 @@ internal fun buildSettingsSearchIndex(
             keywords = listOf("模糊", "高斯模糊", "毛玻璃", "玻璃", "blur"),
             route = StarroadRoute.ThemeSettings,
             flashKey = "theme.blur",
+        ),
+    )
+    add(
+        SettingsSearchEntry(
+            key = "theme.font",
+            title = tr("theme.font"),
+            subtitle = themeTitle,
+            keywords = listOf("字体", "自定义字体", "字重", "ttf", "otf", "font"),
+            route = StarroadRoute.CustomFont,
+            flashKey = "theme.font",
         ),
     )
     add(
@@ -1109,10 +1121,18 @@ internal fun SettingsDetailContent(
             onUpdateAppearance = deps.onUpdateAppearance,
             onUpdateDisplay = deps.onUpdateDisplaySettings,
             onBack = onBack,
+            onOpenCustomFont = { onNavigate(StarroadRoute.CustomFont) },
             onOpenNavBar = { onNavigate(StarroadRoute.NavBarSettings) },
             onOpenCustomHome = { onNavigate(StarroadRoute.CustomHome) },
             onOpenDetailStyle = { onNavigate(StarroadRoute.DetailListStyle) },
             onOpenFeatureSwitches = { onNavigate(StarroadRoute.FeatureSwitches) },
+        )
+
+        StarroadRoute.CustomFont -> CustomFontSettingsPage(
+            appearance = deps.appearance,
+            onUpdateAppearance = deps.onUpdateAppearance,
+            onBack = onBack,
+            onShowNotice = deps.onShowNotice,
         )
 
         StarroadRoute.NavBarSettings -> NavigationBarSettingsPage(

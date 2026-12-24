@@ -82,6 +82,7 @@ internal fun ThemeSettingsPage(
     onUpdateAppearance: (Appearance) -> Unit,
     onUpdateDisplay: (DisplaySettings) -> Unit,
     onBack: () -> Unit,
+    onOpenCustomFont: () -> Unit,
     onOpenNavBar: () -> Unit,
     onOpenCustomHome: () -> Unit,
     onOpenDetailStyle: () -> Unit,
@@ -156,6 +157,7 @@ internal fun ThemeSettingsPage(
                                 val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
                                 AppDropdownPreference(
                                     title = tr("theme.key_color"),
+                                    modifier = Modifier.preferenceFlashTarget("theme.key_color"),
                                     items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) +
                                         KEY_COLOR_LABELS.map { tr(it) },
                                     selectedIndex = (effectiveKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
@@ -163,6 +165,13 @@ internal fun ThemeSettingsPage(
                                         val mapped = if (monetAvailable) idx else idx + 1
                                         onUpdateAppearance(appearance.copy(keyColorIndex = mapped))
                                     },
+                                )
+                                SwitchPreference(
+                                    title = tr("theme.pure_black"),
+                                    modifier = Modifier.preferenceFlashTarget("theme.pure_black"),
+                                    summary = tr("theme.pure_black_summary"),
+                                    checked = appearance.pureBlackBackground,
+                                    onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackBackground = it)) },
                                 )
                                 AnimatedVisibility(
                                     visible = effectiveKeyColor != 0,
@@ -172,6 +181,8 @@ internal fun ThemeSettingsPage(
                                     Column {
                                         AppDropdownPreference(
                                             title = tr("theme.palette_style"),
+                                            modifier = Modifier.preferenceFlashTarget("theme.palette_style"),
+                                            summary = tr("theme.monet_summary"),
                                             items = ThemePaletteStyle.entries.map { it.name },
                                             selectedIndex = appearance.paletteStyle.coerceIn(0, ThemePaletteStyle.entries.lastIndex),
                                             onSelectedIndexChange = { idx ->
@@ -194,6 +205,8 @@ internal fun ThemeSettingsPage(
                                         }
                                         AppDropdownPreference(
                                             title = tr("theme.color_spec"),
+                                            modifier = Modifier.preferenceFlashTarget("theme.color_spec"),
+                                            summary = tr("theme.material3_palette"),
                                             items = specItems,
                                             selectedIndex = specIdx,
                                             enabled = specEnabled,
@@ -206,13 +219,6 @@ internal fun ThemeSettingsPage(
                             }
                         }
                         SwitchPreference(
-                            title = tr("theme.pure_black"),
-                            modifier = Modifier.preferenceFlashTarget("theme.pure_black"),
-                            summary = tr("theme.pure_black_summary"),
-                            checked = appearance.pureBlackBackground,
-                            onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackBackground = it)) },
-                        )
-                        SwitchPreference(
                             title = tr("theme.blur"),
                             modifier = Modifier.preferenceFlashTarget("theme.blur"),
                             summary = if (blurCapable) tr("theme.blur_summary") else tr("theme.needs_android13"),
@@ -220,14 +226,11 @@ internal fun ThemeSettingsPage(
                             checked = blurCapable && appearance.blurEnabled,
                             onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
                         )
-                        AppDropdownPreference(
-                            title = tr("theme.expense_income_color"),
-                            modifier = Modifier.preferenceFlashTarget("theme.expense_income_color"),
-                            items = listOf(tr("theme.color_red_green"), tr("theme.color_green_red")),
-                            selectedIndex = if (appearance.expenseRedIncomeGreen) 0 else 1,
-                            onSelectedIndexChange = { idx ->
-                                onUpdateAppearance(appearance.copy(expenseRedIncomeGreen = idx == 0))
-                            },
+                        ArrowPreference(
+                            title = tr("theme.font"),
+                            modifier = Modifier.preferenceFlashTarget("theme.font"),
+                            summary = customFontDisplayLabel(appearance),
+                            onClick = onOpenCustomFont,
                         )
                     }
 
@@ -278,6 +281,7 @@ internal fun ThemeSettingsPage(
                         AppDropdownPreference(
                             title = tr("settings.pager_gesture"),
                             modifier = Modifier.preferenceFlashTarget("settings.pager_gesture"),
+                            summary = tr("settings.pager_gesture_summary"),
                             items = listOf(tr("settings.pager_gesture_native"), tr("settings.pager_gesture_cross_axis")),
                             selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
                             onSelectedIndexChange = { onUpdateAppearance(appearance.copy(pagerInterceptionMode = it)) },
@@ -320,6 +324,15 @@ internal fun ThemeSettingsPage(
                             title = tr("detail_style.title"),
                             modifier = Modifier.preferenceFlashTarget("detail_style.entry"),
                             onClick = onOpenDetailStyle,
+                        )
+                        AppDropdownPreference(
+                            title = tr("theme.expense_income_color"),
+                            modifier = Modifier.preferenceFlashTarget("theme.expense_income_color"),
+                            items = listOf(tr("theme.color_red_green"), tr("theme.color_green_red")),
+                            selectedIndex = if (appearance.expenseRedIncomeGreen) 0 else 1,
+                            onSelectedIndexChange = { idx ->
+                                onUpdateAppearance(appearance.copy(expenseRedIncomeGreen = idx == 0))
+                            },
                         )
                         SwitchPreference(
                             title = tr("theme.hide_system_details"),
