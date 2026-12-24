@@ -49,7 +49,7 @@ internal fun StarroadTopAppBar(
     backdrop: Backdrop?,
     isContentScrolled: Boolean = false,
     scrollBehavior: ScrollBehavior? = null,
-    centerObstructionStart: Dp = 0.dp,
+    centerObstructionStart: Dp = Dp.Unspecified,
     titleAlpha: () -> Float = { 1f },
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},

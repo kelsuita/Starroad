@@ -17,17 +17,19 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
@@ -39,6 +41,9 @@ import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.DetailFilterEngine
+import com.kelsuita.starroad.domain.Money
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InputField
@@ -95,7 +100,7 @@ internal fun DetailSearchPage(
 
     var query by remember { mutableStateOf("") }
     var searchHistory by remember(initialHistory) { mutableStateOf(initialHistory) }
-    var criteria by remember { mutableStateOf(DetailFilterCriteria(hideSystem = false)) }
+    var criteria by remember { mutableStateOf(DetailFilterCriteria()) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
     val results = remember(details, query, criteria) {
@@ -105,6 +110,10 @@ internal fun DetailSearchPage(
             DetailFilterEngine.filter(details, criteria.copy(keyword = query))
         }
     }
+    val dayGroups = remember(results) {
+        if (results.isEmpty()) emptyList() else DetailFilterEngine.groupByDay(results)
+    }
+    val dayFmt = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd EEEE", Locale.CHINA) }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
 
@@ -210,17 +219,39 @@ internal fun DetailSearchPage(
                                     )
                                 }
                             }
-                        } else if (results.isNotEmpty()) {
-                            item(key = "results_card") {
-                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                    results.forEachIndexed { idx, d ->
-                                        DetailListRow(
-                                            detail = d,
-                                            accountName = accountNames[d.accountId],
-                                            currencyCode = currencies[d.currencyId]?.code ?: baseCode,
-                                            amountsHidden = amountsHidden,
-                                            onClick = { onEditDetail(d.id) },
+                        } else if (dayGroups.isNotEmpty()) {
+                            items(dayGroups, key = { it.date.toString() }) { group ->
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            text = group.date.format(dayFmt),
+                                            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         )
+                                        Text(
+                                            text = tr(
+                                                "detail.list.day_summary",
+                                                Money.format(group.incomeCents, baseCode, showSymbol = false, hidden = amountsHidden),
+                                                Money.format(group.expenseCents, baseCode, showSymbol = false, hidden = amountsHidden),
+                                            ),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
+                                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                        group.items.forEach { d ->
+                                            DetailListRow(
+                                                detail = d,
+                                                accountName = accountNames[d.accountId],
+                                                currencyCode = currencies[d.currencyId]?.code ?: baseCode,
+                                                amountsHidden = amountsHidden,
+                                                onClick = { onEditDetail(d.id) },
+                                            )
+                                        }
                                     }
                                 }
                             }
