@@ -213,6 +213,7 @@ internal fun AutoConfirmSheetHost(
     ruleName: String,
     existingDetailId: Long = 0L,
     enableCollapseBar: Boolean = false,
+    outsideTouchSignal: Int = 0,
     externalCloseSignal: Int = 0,
     onCollapsedChanged: (Boolean) -> Unit = {},
     onClose: () -> Unit,
@@ -280,6 +281,13 @@ internal fun AutoConfirmSheetHost(
         scope.launch {
             withFrameNanos { }
             showSheet = true
+        }
+    }
+
+    LaunchedEffect(outsideTouchSignal) {
+        if (outsideTouchSignal > 0 && enableCollapseBar && !collapsed && showSheet) {
+            dismissAction = SheetDismissAction.COLLAPSE
+            showSheet = false
         }
     }
 
@@ -439,6 +447,7 @@ internal fun AutoConfirmSheetHost(
     OverlayBottomSheet(
         show = showSheet,
         title = sheetTitle,
+        dimColor = if (enableCollapseBar) Color.Transparent else Color.Black.copy(alpha = 0.35f),
         startAction = {
             if (subView != OverlaySubView.FORM) {
                 IconButton(onClick = { subView = OverlaySubView.FORM }) {

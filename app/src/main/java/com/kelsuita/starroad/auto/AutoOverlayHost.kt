@@ -1,6 +1,5 @@
 package com.kelsuita.starroad.auto
 
-import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
@@ -8,10 +7,12 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.activity.ComponentDialog
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
@@ -32,6 +33,7 @@ import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
@@ -71,7 +73,7 @@ internal data class AutoConfirmPayload(
  */
 internal class AutoOverlayHost(private val serviceContext: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var activeDialog: Dialog? = null
+    private var activeDialog: ComponentDialog? = null
     private var activeOwner: OverlayLifecycleOwner? = null
 
     @Volatile
@@ -89,9 +91,14 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 val prefs = PreferencesStore(serviceContext)
                 val appearance = prefs.appearance()
                 val database = StarroadDatabase.getInstance(serviceContext)
+                val outsideTouchSignal = mutableIntStateOf(0)
                 val backCloseSignal = mutableIntStateOf(0)
+                val screenHeight = serviceContext.resources.displayMetrics.heightPixels
+                // Strictly non-fullscreen (68% bottom region) so ColorOS FraudRiskReportUtil
+                // never flags it as a full-screen tapjacking overlay over banking/payment apps.
+                val expandedHeightPx = (screenHeight * 0.68f).toInt().coerceAtLeast(1)
 
-                val dialog = object : Dialog(serviceContext, android.R.style.Theme_Translucent_NoTitleBar) {
+                val dialog = object : ComponentDialog(serviceContext, android.R.style.Theme_Translucent_NoTitleBar) {
                     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
                         if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
                             if (owner.onBackPressedDispatcher.hasEnabledCallbacks()) {
@@ -102,6 +109,14 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                             return true
                         }
                         return super.dispatchKeyEvent(event)
+                    }
+
+                    override fun onTouchEvent(event: MotionEvent): Boolean {
+                        if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                            outsideTouchSignal.intValue += 1
+                            return true
+                        }
+                        return super.onTouchEvent(event)
                     }
                 }
                 dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -118,15 +133,17 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                         lp.flags = (lp.flags or
                             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) and
+                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH.inv() and
                             WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
                     } else {
                         lp.width = WindowManager.LayoutParams.MATCH_PARENT
-                        lp.height = WindowManager.LayoutParams.MATCH_PARENT
+                        lp.height = expandedHeightPx
                         lp.gravity = Gravity.BOTTOM
-                        lp.flags = lp.flags and
+                        lp.flags = (lp.flags or
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH) and
                             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() and
-                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv() and
                             WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
                     }
@@ -148,11 +165,12 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                             ThemeController(colorSchemeMode = if (dark) ColorSchemeMode.Dark else ColorSchemeMode.Light)
                         }
                         MiuixTheme(controller = controller) {
-                            WindowNavigationEventScope {
-                                CompositionLocalProvider(
-                                    LocalBlurActive provides false,
-                                    LocalModalBackdrop provides null,
-                                ) {
+                            CompositionLocalProvider(
+                                LocalNavigationEventDispatcherOwner provides dialog,
+                                LocalBlurActive provides false,
+                                LocalModalBackdrop provides null,
+                            ) {
+                                WindowNavigationEventScope {
                                     Scaffold(
                                         modifier = Modifier.fillMaxSize(),
                                         containerColor = ComposeColor.Transparent,
@@ -175,6 +193,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                                 ruleName = payload.ruleName,
                                                 existingDetailId = payload.existingDetailId,
                                                 enableCollapseBar = true,
+                                                outsideTouchSignal = outsideTouchSignal.intValue,
                                                 externalCloseSignal = backCloseSignal.intValue,
                                                 onCollapsedChanged = { collapsed ->
                                                     mainHandler.post { applyWindowMode(collapsed) }
@@ -221,9 +240,12 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                     clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
                     clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
-                    clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+                    addFlags(
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                    )
                     setWindowAnimations(0)
-                    setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                    setLayout(WindowManager.LayoutParams.MATCH_PARENT, expandedHeightPx)
                     setGravity(Gravity.BOTTOM)
                     @Suppress("DEPRECATION")
                     setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
