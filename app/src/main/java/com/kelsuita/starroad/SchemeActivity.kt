@@ -3,15 +3,14 @@ package com.kelsuita.starroad
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.lifecycleScope
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.SchemeRouter
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailForm
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -22,7 +21,6 @@ import kotlinx.coroutines.withContext
  * leaking app data.
  */
 class SchemeActivity : ComponentActivity() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,7 +62,7 @@ class SchemeActivity : ComponentActivity() {
             finish()
             return
         }
-        scope.launch {
+        lifecycleScope.launch {
             val message = withContext(Dispatchers.IO) {
                 runCatching {
                     val db = app.database
@@ -119,6 +117,7 @@ class SchemeActivity : ComponentActivity() {
                         tagId = req.tagName?.let { n -> tags.firstOrNull { it.name.equals(n, ignoreCase = true) }?.id } ?: 0L,
                         shopId = req.shopName?.let { n -> shops.firstOrNull { it.name.equals(n, ignoreCase = true) }?.id } ?: 0L,
                         memberId = req.memberName?.let { n -> members.firstOrNull { it.name.equals(n, ignoreCase = true) }?.id } ?: 0L,
+                        borrowDateMs = if (req.detailType == 3) req.timeMs else 0L,
                         remark = req.remark.orEmpty(),
                         activeAccountIds = accounts.map { it.id }.toSet(),
                     )

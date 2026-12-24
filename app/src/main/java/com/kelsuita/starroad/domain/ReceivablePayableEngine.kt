@@ -42,14 +42,24 @@ object ReceivablePayableEngine {
     ): PreConfirmPlan? {
         if (selected.isEmpty() || targetAccountId <= 0L) return null
 
+        fun scaledCurrencyCents(orig: DetailEntity, newBookCents: Long): Long {
+            if (orig.currencyId == orig.baseCurrencyId || orig.amountCents <= 0L || orig.currencyAmountCents <= 0L) {
+                return newBookCents
+            }
+            if (newBookCents == orig.amountCents) return orig.currencyAmountCents
+            return (orig.currencyAmountCents.toDouble() * newBookCents.toDouble() / orig.amountCents.toDouble()).toLong()
+        }
+
         // Case A: single partial split
         if (selected.size == 1 && actualAmountCents != null && actualAmountCents in 1 until selected.first().amountCents) {
             val orig = selected.first()
             val remain = orig.amountCents - actualAmountCents
+            val realizedCur = scaledCurrencyCents(orig, actualAmountCents)
+            val remainCur = if (orig.currencyId == orig.baseCurrencyId) remain else (orig.currencyAmountCents - realizedCur).coerceAtLeast(0L)
             val realized = orig.copy(
                 isPre = 0,
                 amountCents = actualAmountCents,
-                currencyAmountCents = actualAmountCents,
+                currencyAmountCents = realizedCur,
                 accountAmountCents = actualAmountCents,
                 baseCurrencyAmountCents = actualAmountCents,
                 accountId = targetAccountId,
@@ -61,7 +71,7 @@ object ReceivablePayableEngine {
                 id = 0L,
                 isPre = 1,
                 amountCents = remain,
-                currencyAmountCents = remain,
+                currencyAmountCents = remainCur,
                 accountAmountCents = remain,
                 baseCurrencyAmountCents = remain,
                 lastUpdateTimeMs = confirmTimeMs,
@@ -87,7 +97,7 @@ object ReceivablePayableEngine {
                 id = 0L,
                 isPre = 0,
                 amountCents = total,
-                currencyAmountCents = total,
+                currencyAmountCents = scaledCurrencyCents(first, total),
                 accountAmountCents = total,
                 baseCurrencyAmountCents = total,
                 accountId = targetAccountId,
@@ -113,7 +123,7 @@ object ReceivablePayableEngine {
             item.copy(
                 isPre = 0,
                 amountCents = amt,
-                currencyAmountCents = amt,
+                currencyAmountCents = scaledCurrencyCents(item, amt),
                 accountAmountCents = amt,
                 baseCurrencyAmountCents = amt,
                 accountId = targetAccountId,
