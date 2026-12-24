@@ -60,7 +60,7 @@ internal fun RootBackCoordinator(
             val callback = OnBackInvokedCallback {
                 if (interceptor?.intercept() != true) onBack()
             }
-            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
             onDispose { dispatcher.unregisterOnBackInvokedCallback(callback) }
         }
     }

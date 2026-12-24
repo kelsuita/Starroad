@@ -629,17 +629,6 @@ internal fun StarroadApp(
         LocalBackInterceptor provides backInterceptor,
         LocalRailInset provides contentRailInset,
     ) {
-        RootBackCoordinator(
-            activity = activity,
-            appearance = appearance,
-            backStackSize = backStack.size,
-            backDialogsOpen = showHomeBookPicker,
-            visibleTab = selectedTab,
-            pagerState = pagerState,
-            onReturnHome = { selectTab(0) },
-            onPopRoute = { backStack.removeLastOrNull() },
-        )
-
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = pageBackground,
@@ -1355,9 +1344,13 @@ internal fun StarroadApp(
                 onShowNotice = ::showNotice,
             )
 
+            var lastConflictName by remember { mutableStateOf("") }
+            if (quickSyncConflict != null) {
+                lastConflictName = quickSyncConflict.name
+            }
             QuickSyncConflictDialog(
                 show = quickSyncConflict != null,
-                remoteName = quickSyncConflict?.name.orEmpty(),
+                remoteName = quickSyncConflict?.name ?: lastConflictName,
                 onUseCloud = {
                     val remote = quickSyncConflict ?: return@QuickSyncConflictDialog
                     onClearQuickSyncConflict()
@@ -1396,5 +1389,18 @@ internal fun StarroadApp(
                 },
             )
         }
+
+        // Composed AFTER Scaffold/NavDisplay so InterceptBack (selectionMode / GlassMenuPreference)
+        // registers with higher LIFO priority than NavDisplay's internal back handler.
+        RootBackCoordinator(
+            activity = activity,
+            appearance = appearance,
+            backStackSize = backStack.size,
+            backDialogsOpen = showHomeBookPicker || updateDialogRelease != null || quickSyncConflict != null,
+            visibleTab = selectedTab,
+            pagerState = pagerState,
+            onReturnHome = { selectTab(0) },
+            onPopRoute = { backStack.removeLastOrNull() },
+        )
     }
 }
