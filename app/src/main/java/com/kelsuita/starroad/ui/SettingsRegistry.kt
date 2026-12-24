@@ -1182,7 +1182,7 @@ internal fun SettingsDetailContent(
         StarroadRoute.AutoAccounting -> AutoAccountingPage(
             database = deps.database,
             books = deps.books,
-            accounts = deps.database.accountDao().observeActiveAccounts(),
+            accounts = remember(deps.database) { deps.database.accountDao().observeActiveAccounts() },
             smallCategories = deps.smallCategories,
             shops = deps.shops,
             onBack = onBack,

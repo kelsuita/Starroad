@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -449,6 +450,11 @@ internal fun AutoAccountingPage(
                     putExtra(AutoConfirmActivity.EXTRA_SMALL_ID, d.smallId)
                     putExtra(AutoConfirmActivity.EXTRA_ACCOUNT_ID, d.accountId)
                     putExtra(AutoConfirmActivity.EXTRA_ACCOUNT2_ID, d.account2Id)
+                    putExtra(AutoConfirmActivity.EXTRA_TAG_ID, d.tagId)
+                    putExtra(AutoConfirmActivity.EXTRA_SHOP_ID, d.shopId)
+                    putExtra(AutoConfirmActivity.EXTRA_MEMBER_ID, d.memberId)
+                    putExtra(AutoConfirmActivity.EXTRA_BX, d.bx)
+                    putExtra(AutoConfirmActivity.EXTRA_IS_NOT_INCLUDE, d.isNotInclude)
                     putExtra(AutoConfirmActivity.EXTRA_REMARK, d.remark)
                     putExtra(AutoConfirmActivity.EXTRA_RULE_NAME, d.ruleName)
                     putExtra(AutoConfirmActivity.EXTRA_DRAFT_ID, d.id)
@@ -678,6 +684,15 @@ private fun AddCustomRuleSheet(
     val mustState = rememberTextFieldState()
     var txType by remember { mutableIntStateOf(0) }
 
+    LaunchedEffect(show) {
+        if (show) {
+            nameState.setTextAndPlaceCursorAtEnd("")
+            pkgState.setTextAndPlaceCursorAtEnd("")
+            mustState.setTextAndPlaceCursorAtEnd("")
+            txType = 0
+        }
+    }
+
     AppBottomSheet(
         show = show,
         title = tr("auto.rule_add_title"),
@@ -686,6 +701,7 @@ private fun AddCustomRuleSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.66f)
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
@@ -760,6 +776,12 @@ private fun AutoAssetRulesSheet(
     val kwState = rememberTextFieldState()
     var selectedAccountId by remember { mutableLongStateOf(accounts.firstOrNull()?.id ?: 0L) }
     val accNames = remember(accounts) { accounts.associate { it.id to it.name } }
+
+    LaunchedEffect(accounts, show) {
+        if (selectedAccountId == 0L || accounts.none { it.id == selectedAccountId }) {
+            selectedAccountId = accounts.firstOrNull()?.id ?: 0L
+        }
+    }
 
     AppBottomSheet(
         show = show,
