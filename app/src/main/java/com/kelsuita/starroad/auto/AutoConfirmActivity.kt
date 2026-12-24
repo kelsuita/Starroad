@@ -70,7 +70,7 @@ import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.tr
-import com.kelsuita.starroad.domain.BalanceEngine
+import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.DetailForm
 import com.kelsuita.starroad.ui.AccountPickerSheet
 import com.kelsuita.starroad.ui.ActionCapsule
@@ -260,7 +260,7 @@ internal fun AutoConfirmSheetHost(
     val accountGroups by remember { database.accountDao().observeActiveGroups() }.collectAsState(initial = emptyList())
     val allActiveDetails by remember { database.detailDao().observeAllActive() }.collectAsState(initial = emptyList())
     val accountBalances = remember(accounts, allActiveDetails) {
-        BalanceEngine.computeBalances(accounts, allActiveDetails, emptyList())
+        BalanceCalculator.computeBalances(accounts, allActiveDetails, emptyList())
     }
     val currencyList by remember { database.currencyDao().observeActive() }.collectAsState(initial = emptyList())
     val currencies = remember(currencyList) { currencyList.associateBy { it.id.toInt() } }

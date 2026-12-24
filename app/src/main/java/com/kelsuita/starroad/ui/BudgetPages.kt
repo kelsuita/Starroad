@@ -758,7 +758,7 @@ internal fun BudgetEditPage(
         BudgetEngine.KIND_SHOP -> selectedShopIds
         else -> emptySet()
     }
-    var lastFilterKind by remember { mutableStateOf<Int?>(null) }
+    var lastFilterKind by remember { mutableStateOf<String?>(null) }
     if (sheetKind != null) lastFilterKind = sheetKind
     val activeKind = sheetKind ?: lastFilterKind
     val activeOptions = when (activeKind) {

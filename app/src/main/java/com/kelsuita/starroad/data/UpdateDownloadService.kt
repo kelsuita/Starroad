@@ -48,7 +48,8 @@ class UpdateDownloadService : Service() {
         val release = AppUpdates.downloadingRelease
         if (downloading) {
             if (release != null) {
-                startForegroundCompat(progressNotification(release, AppUpdates.downloadProgress.value))
+                val p = (AppUpdates.download.value as? AppUpdates.Download.Running)?.progress ?: 0f
+                startForegroundCompat(progressNotification(release, p))
             }
             return START_NOT_STICKY
         }
