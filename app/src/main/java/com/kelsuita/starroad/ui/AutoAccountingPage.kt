@@ -110,6 +110,7 @@ internal fun AutoAccountingPage(
     }.collectAsState(initial = 0)
 
     var a11yRunning by remember { mutableStateOf(AutoTrackConfig.isAccessibilityServiceEnabled(context)) }
+    var overlayGranted by remember { mutableStateOf(AutoTrackConfig.isOverlayPermissionGranted(context)) }
     var autoEnabled by remember { mutableStateOf(AutoTrackConfig.isEnabled(context)) }
     var silentDefault by remember { mutableStateOf(AutoTrackConfig.isSilentSaveDefault(context)) }
     var autoAssetEnabled by remember { mutableStateOf(AutoTrackConfig.isAutoAssetEnabled(context)) }
@@ -138,6 +139,7 @@ internal fun AutoAccountingPage(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 a11yRunning = AutoTrackConfig.isAccessibilityServiceEnabled(context)
+                overlayGranted = AutoTrackConfig.isOverlayPermissionGranted(context)
                 vecReady = VectorConfig.isModelReady(context)
             }
         }
@@ -220,6 +222,22 @@ internal fun AutoAccountingPage(
                                     },
                                     onClick = ::openAccessibilitySettings,
                                 )
+                                ArrowPreference(
+                                    title = tr("auto.overlay_permission"),
+                                    summary = if (overlayGranted) tr("auto.overlay_granted") else tr("auto.overlay_denied"),
+                                    endActions = {
+                                        Text(
+                                            text = if (overlayGranted) tr("auto.status_granted") else tr("auto.status_denied"),
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = if (overlayGranted) SettingsAccents.Green else MiuixTheme.colorScheme.error,
+                                        )
+                                    },
+                                    onClick = {
+                                        if (!AutoTrackConfig.openOverlayPermissionSettings(context)) {
+                                            onShowNotice(tr("auto.open_overlay_failed"))
+                                        }
+                                    },
+                                )
                                 SwitchPreference(
                                     title = tr("auto.enable_master"),
                                     summary = tr("auto.enable_master_summary"),
@@ -227,8 +245,12 @@ internal fun AutoAccountingPage(
                                     onCheckedChange = { checked ->
                                         AutoTrackConfig.setEnabled(context, checked)
                                         autoEnabled = checked
-                                        if (checked && !a11yRunning) {
-                                            openAccessibilitySettings()
+                                        if (checked) {
+                                            if (!a11yRunning) {
+                                                openAccessibilitySettings()
+                                            } else if (!overlayGranted) {
+                                                AutoTrackConfig.openOverlayPermissionSettings(context)
+                                            }
                                         }
                                     },
                                 )
@@ -442,8 +464,9 @@ internal fun AutoAccountingPage(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (snap != null) {
+                val preview = snap.nodes.mapNotNull { it.text.takeIf(String::isNotBlank) }.take(12).joinToString(" · ")
                 Text(
-                    text = "${snap.appName} (${snap.packageName}) · ${snap.nodes.size} nodes",
+                    text = "${snap.appName} (${snap.packageName}) · ${snap.nodes.size} 节点\n$preview",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )

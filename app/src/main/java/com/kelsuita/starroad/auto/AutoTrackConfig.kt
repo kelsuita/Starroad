@@ -2,6 +2,8 @@ package com.kelsuita.starroad.auto
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
 import androidx.core.content.edit
@@ -35,6 +37,27 @@ object AutoTrackConfig {
 
     fun isSilentSaveDefault(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SILENT_DEFAULT, false)
     fun setSilentSaveDefault(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_SILENT_DEFAULT, v) }
+
+    fun isOverlayPermissionGranted(ctx: Context): Boolean =
+        Settings.canDrawOverlays(ctx.applicationContext)
+
+    fun openOverlayPermissionSettings(ctx: Context): Boolean {
+        val intent = Intent(
+            Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            Uri.parse("package:${ctx.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return runCatching {
+            ctx.startActivity(intent)
+            true
+        }.getOrElse {
+            runCatching {
+                ctx.startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                true
+            }.getOrDefault(false)
+        }
+    }
 
     fun isAccessibilityServiceEnabled(ctx: Context): Boolean {
         val expected = ComponentName(ctx, StarroadAccessibilityService::class.java).flattenToString()

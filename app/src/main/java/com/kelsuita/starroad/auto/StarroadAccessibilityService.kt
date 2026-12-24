@@ -1,11 +1,12 @@
 package com.kelsuita.starroad.auto
 
 import android.accessibilityservice.AccessibilityService
-import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
 import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
 import com.kelsuita.starroad.auto.vector.VectorConfig
-import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.repo.DetailRepository
@@ -19,57 +20,159 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+/**
+ * Accessibility auto-accounting service modeled directly on upstream Tally's `SelectToSpeakService`:
+ * - Anti-starvation 300ms/900ms debounce so animated payment screens never starve scans.
+ * - Unconditional node log capture when log switch is ON (even if master switch is OFF).
+ * - Per-(ruleId, amount) cooldown + 2.5s post-dismiss guard + 5min page-text fingerprint dedup.
+ * - Native [AutoOverlayHost] Compose BottomSheet overlay via WindowManager (no BAL blocking on ColorOS).
+ */
 class StarroadAccessibilityService : AccessibilityService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val mainHandler = Handler(Looper.getMainLooper())
     private val ruleCooldownMap = ConcurrentHashMap<String, Long>()
+    private val windowLogCooldownMap = ConcurrentHashMap<String, Long>()
+
+    private lateinit var overlayHost: AutoOverlayHost
 
     @Volatile
-    private var lastActivityName: String = ""
+    private var currentActivityName: String = ""
 
     @Volatile
-    private var lastEvalAtMs: Long = 0L
+    private var pendingScanFirstEventMs: Long = 0L
+
+    @Volatile
+    private var lastWindowDismissTime: Long = 0L
+
+    @Volatile
+    private var lastRecordTime: Long = 0L
+
+    @Volatile
+    private var lastContentSignature: String = ""
+
+    private val scanRunnable = Runnable {
+        pendingScanFirstEventMs = 0L
+        runScanOnMain()
+    }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        overlayHost = AutoOverlayHost(this)
         AutoTrackLogManager.log(this, "A11y", "无障碍自动记账服务已连接")
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        if (!AutoTrackConfig.isEnabled(this)) return
-
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
 
+        val logEnabled = AutoTrackConfig.isLogEnabled(this)
+        val assistantEnabled = AutoTrackConfig.isEnabled(this)
+        if (!assistantEnabled && !logEnabled) return
+
         if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val cls = event.className?.toString().orEmpty()
-            if (cls.isNotEmpty() && !cls.startsWith("android.widget.")) {
-                lastActivityName = cls
+            if (cls.isNotEmpty() &&
+                !cls.startsWith("android.widget.") &&
+                !cls.startsWith("android.view.") &&
+                !cls.startsWith("android.app.Dialog") &&
+                !cls.startsWith("android.app.AlertDialog") &&
+                !cls.startsWith("androidx.") &&
+                !cls.startsWith("com.android.internal.")
+            ) {
+                currentActivityName = cls
             }
         }
 
+        if (!logEnabled && !A11yRuleRepository.hasEnabledRuleForPackage(this, pkg)) {
+            return
+        }
+
+        if (::overlayHost.isInitialized && overlayHost.isShowing) return
+
+        // Tally's anti-starvation debounce: 300ms delay, capped at 900ms window, 1500ms self-heal.
         val now = System.currentTimeMillis()
-        if (now - lastEvalAtMs < 250L) return
-        lastEvalAtMs = now
+        if (pendingScanFirstEventMs == 0L || (now - pendingScanFirstEventMs) > 1500L) {
+            pendingScanFirstEventMs = now
+            mainHandler.removeCallbacks(scanRunnable)
+            mainHandler.postDelayed(scanRunnable, 300L)
+        } else if (now - pendingScanFirstEventMs < 900L) {
+            mainHandler.removeCallbacks(scanRunnable)
+            mainHandler.postDelayed(scanRunnable, 300L)
+        }
+    }
 
-        val allRules = A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
-        if (allRules.isEmpty()) return
+    private fun runScanOnMain() {
+        val assistantEnabled = AutoTrackConfig.isEnabled(this)
+        val logEnabled = AutoTrackConfig.isLogEnabled(this)
+        if (!assistantEnabled && !logEnabled) return
+        if (::overlayHost.isInitialized && overlayHost.isShowing) return
 
-        val root = rootInActiveWindow ?: return
+        val root: AccessibilityNodeInfo = rootInActiveWindow
+            ?: windows?.firstOrNull { w ->
+                val p = w.root?.packageName?.toString().orEmpty()
+                p.isNotEmpty() && p != packageName
+            }?.root
+            ?: return
+
+        val pkg = root.packageName?.toString().orEmpty()
+        if (pkg.isEmpty() || pkg == packageName) return
+
+        val hasRule = assistantEnabled && A11yRuleRepository.hasEnabledRuleForPackage(this, pkg)
+        if (!logEnabled && !hasRule) return
+
         val appName = runCatching {
             val info = packageManager.getApplicationInfo(pkg, 0)
             packageManager.getApplicationLabel(info).toString()
         }.getOrDefault(pkg)
-        val snapshot = A11yRuleEngine.captureSnapshot(root, pkg, appName, lastActivityName)
+
+        val snapshot = A11yRuleEngine.captureSnapshot(root, pkg, appName, currentActivityName)
         if (snapshot.nodes.isEmpty()) return
 
         AutoTrackLogManager.lastSnapshot = snapshot
-        val match = A11yRuleEngine.matchAndExtract(snapshot, allRules) ?: return
 
-        val cooldownMs = match.rule.cooldownSeconds.coerceAtLeast(2) * 1000L
-        val lastFire = ruleCooldownMap[match.rule.id] ?: 0L
-        if (now - lastFire < cooldownMs) return
-        ruleCooldownMap[match.rule.id] = now
+        val now = System.currentTimeMillis()
+        if (logEnabled) {
+            val windowKey = "$pkg|$currentActivityName"
+            val lastLog = windowLogCooldownMap[windowKey] ?: 0L
+            if (now - lastLog >= 2_500L) {
+                windowLogCooldownMap[windowKey] = now
+                val preview = snapshot.nodes.mapNotNull { it.displayText.takeIf(String::isNotBlank) }
+                    .take(5)
+                    .joinToString(" / ")
+                AutoTrackLogManager.log(
+                    this,
+                    "Scan",
+                    "捕获 [$appName] (${snapshot.nodes.size} 节点): $preview",
+                )
+            }
+        }
+
+        if (!assistantEnabled || !hasRule) return
+
+        val rules = A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
+        val match = A11yRuleEngine.matchAndExtract(snapshot, rules) { rule, amount ->
+            val key = "${rule.id}|${(amount * 100.0).roundToLong()}"
+            val last = ruleCooldownMap[key]
+            last != null && (now - last) < (rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
+        } ?: return
+
+        // 1) 2.5s guard after dismissing overlay
+        if (now - lastWindowDismissTime < 2_500L) return
+
+        // 2) 5min full-page content fingerprint guard (prevents re-popping same static screen)
+        val pageFingerprint = buildString {
+            for (n in snapshot.nodes) {
+                val dt = n.displayText
+                if (dt.isNotEmpty()) append(dt).append('|')
+            }
+        }.hashCode()
+        val signature = "${match.amount}-${match.txType}-$pageFingerprint"
+        if (now - lastRecordTime < 300_000L && signature == lastContentSignature) return
+
+        lastRecordTime = now
+        lastContentSignature = signature
+        ruleCooldownMap["${match.rule.id}|${(match.amount * 100.0).roundToLong()}"] = now
 
         val amountCents = (match.amount * 100.0).roundToLong()
         if (amountCents <= 0L) return
@@ -220,24 +323,26 @@ class StarroadAccessibilityService : AccessibilityService() {
                 }
             }
         } else {
-            val intent = Intent(applicationContext, AutoConfirmActivity::class.java).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra(AutoConfirmActivity.EXTRA_BOOK_ID, bookId)
-                putExtra(AutoConfirmActivity.EXTRA_DETAIL_TYPE, detailType)
-                putExtra(AutoConfirmActivity.EXTRA_AMOUNT_CENTS, amountCents)
-                putExtra(AutoConfirmActivity.EXTRA_TIME_MS, txTime)
-                putExtra(AutoConfirmActivity.EXTRA_BIG_ID, bigId)
-                putExtra(AutoConfirmActivity.EXTRA_SMALL_ID, smallId)
-                putExtra(AutoConfirmActivity.EXTRA_ACCOUNT_ID, matchedAccountId)
-                putExtra(AutoConfirmActivity.EXTRA_ACCOUNT2_ID, matchedTargetAccountId)
-                putExtra(AutoConfirmActivity.EXTRA_REMARK, match.remark)
-                putExtra(AutoConfirmActivity.EXTRA_RULE_NAME, match.rule.name)
+            if (!::overlayHost.isInitialized) {
+                overlayHost = AutoOverlayHost(this)
             }
-            try {
-                startActivity(intent)
-            } catch (t: Throwable) {
-                AutoTrackLogManager.log(applicationContext, "Confirm", "弹出确认窗失败: ${t.message}", "ERROR")
-            }
+            overlayHost.show(
+                AutoConfirmPayload(
+                    bookId = bookId,
+                    detailType = detailType,
+                    amountCents = amountCents,
+                    timeMs = txTime,
+                    bigId = bigId,
+                    smallId = smallId,
+                    accountId = matchedAccountId,
+                    account2Id = matchedTargetAccountId,
+                    remark = match.remark,
+                    ruleName = match.rule.name,
+                ),
+                onDismissed = {
+                    lastWindowDismissTime = System.currentTimeMillis()
+                },
+            )
         }
     }
 
@@ -246,6 +351,8 @@ class StarroadAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(scanRunnable)
+        if (::overlayHost.isInitialized) overlayHost.dismiss()
         serviceScope.cancel()
         super.onDestroy()
     }

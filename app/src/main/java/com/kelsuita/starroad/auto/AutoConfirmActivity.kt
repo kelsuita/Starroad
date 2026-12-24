@@ -132,7 +132,7 @@ class AutoConfirmActivity : ComponentActivity() {
 }
 
 @Composable
-private fun AutoConfirmSheetHost(
+internal fun AutoConfirmSheetHost(
     database: StarroadDatabase,
     bookId: Long,
     initType: Int,
