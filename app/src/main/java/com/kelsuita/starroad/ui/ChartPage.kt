@@ -661,6 +661,8 @@ internal fun ChartPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.65f)
+                .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
                     end = 16.dp,

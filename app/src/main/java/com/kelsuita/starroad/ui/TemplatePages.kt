@@ -574,6 +574,7 @@ internal fun TemplatePickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.65f)
                 .verticalScroll(rememberScrollState())
                 .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {

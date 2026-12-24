@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -120,9 +122,8 @@ internal fun BookPickerSheet(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             item {
-                Card(
+                SheetCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = AppCardRadius,
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     books.forEachIndexed { idx, book ->
@@ -188,11 +189,14 @@ internal fun CategoryPickerSheet(
 
     val onlyIcon = detailType == 3 || detailType == 4
     val canEditCategories = !onlyIcon && masterRepo != null
-    val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val density = LocalDensity.current
+    val rawHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val imeBottom = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+    val screenHeight = (rawHeight - imeBottom).coerceAtLeast(240.dp)
     val sheetBodyHeight = if (screenHeight < 520.dp) {
-        (screenHeight * 0.72f - 44.dp).coerceAtLeast(200.dp)
+        (screenHeight * 0.72f - 44.dp).coerceAtLeast(180.dp)
     } else {
-        (screenHeight * 2f / 3f - 44.dp).coerceAtLeast(300.dp)
+        (screenHeight * 2f / 3f - 44.dp).coerceAtLeast(260.dp)
     }
 
     LaunchedEffect(show) {
@@ -444,6 +448,7 @@ internal fun CategoryPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.66f)
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
@@ -501,6 +506,7 @@ internal fun CategoryPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.66f)
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
@@ -1124,7 +1130,9 @@ internal fun DateTimePickerSheet(
     }
 
     val maxDay = remember(year, month) { YearMonth.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12)).lengthOfMonth() }
-    if (day > maxDay) day = maxDay
+    LaunchedEffect(maxDay) {
+        if (day > maxDay) day = maxDay
+    }
 
     AppBottomSheet(
         show = show,
@@ -1261,7 +1269,9 @@ internal fun DateWheelPickerSheet(
     val maxDay = remember(year, month) {
         YearMonth.of(year.coerceIn(1970, 2099), month.coerceIn(1, 12)).lengthOfMonth()
     }
-    if (day > maxDay) day = maxDay
+    LaunchedEffect(maxDay) {
+        if (day > maxDay) day = maxDay
+    }
 
     AppBottomSheet(
         show = show,

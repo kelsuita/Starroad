@@ -210,6 +210,7 @@ internal fun SettingsSearchOverlay(
                 state = resultListState,
                 modifier = Modifier
                     .fillMaxSize()
+                    .imePadding()
                     .scrollEndHaptic(),
                 contentPadding = PaddingValues(
                     start = sideStart,
@@ -220,24 +221,20 @@ internal fun SettingsSearchOverlay(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (trimmed.isEmpty()) {
-                    item(key = "quick_title") {
-                        SmallTitle(
-                            text = tr("settings.search_quick_title"),
-                            insideMargin = SectionTitlePadding,
-                        )
-                    }
-                    item(key = "quick_card") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(0.dp),
-                        ) {
-                            quickEntries.forEachIndexed { idx, entry ->
-                                ArrowPreference(
-                                    title = entry.title,
-                                    summary = entry.subtitle,
-                                    onClick = { onSelect(entry) },
-                                )
+                    item(key = "quick_section") {
+                        CardSection(tr("settings.search_quick_title")) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                quickEntries.forEachIndexed { idx, entry ->
+                                    ArrowPreference(
+                                        title = entry.title,
+                                        summary = entry.subtitle,
+                                        onClick = { onSelect(entry) },
+                                    )
+                                }
                             }
                         }
                     }

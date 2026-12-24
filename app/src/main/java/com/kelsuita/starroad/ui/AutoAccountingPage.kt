@@ -905,6 +905,7 @@ private fun VectorLearningSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.66f)
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
@@ -914,9 +915,8 @@ private fun VectorLearningSheet(
                 ),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Card(
+            SheetCard(
                 modifier = Modifier.fillMaxWidth(),
-                cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(0.dp),
             ) {
                 BasicComponent(
@@ -1088,9 +1088,8 @@ private fun AutoDraftBoxSheet(
                             3 -> tr("detail.type.borrow")
                             else -> tr("detail.type.expense")
                         }
-                        Card(
+                        SheetCard(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(0.dp),
                         ) {
                             BasicComponent(
