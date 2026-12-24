@@ -1,7 +1,6 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.horizontalScroll
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -117,10 +116,11 @@ internal fun DetailSearchPage(
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
 
-    AppBackHandler(enabled = isResumed && !showFilterSheet) {
-        focusManager.clearFocus()
-        keyboard?.hide()
-        onBack()
+    DisposableEffect(Unit) {
+        onDispose {
+            focusManager.clearFocus()
+            keyboard?.hide()
+        }
     }
 
     Scaffold(
