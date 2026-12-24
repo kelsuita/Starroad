@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -17,6 +18,7 @@ import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.activity.setViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.Lifecycle
@@ -81,6 +83,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 val prefs = PreferencesStore(serviceContext)
                 val appearance = prefs.appearance()
                 val database = StarroadDatabase.getInstance(serviceContext)
+                val externalCloseSignal = mutableIntStateOf(0)
 
                 val dialog = object : Dialog(serviceContext, android.R.style.Theme_Translucent_NoTitleBar) {
                     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -88,40 +91,24 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                             if (owner.onBackPressedDispatcher.hasEnabledCallbacks()) {
                                 owner.onBackPressedDispatcher.onBackPressed()
                             } else {
-                                dismiss(onDismissed)
+                                externalCloseSignal.intValue += 1
                             }
                             return true
                         }
                         return super.dispatchKeyEvent(event)
                     }
+
+                    override fun onTouchEvent(event: MotionEvent): Boolean {
+                        if (event.action == MotionEvent.ACTION_OUTSIDE) {
+                            externalCloseSignal.intValue += 1
+                            return true
+                        }
+                        return super.onTouchEvent(event)
+                    }
                 }
                 dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
                 dialog.setCancelable(false)
                 dialog.setCanceledOnTouchOutside(false)
-
-                fun applyWindowMode(collapsed: Boolean) {
-                    val w = dialog.window ?: return
-                    val lp = w.attributes
-                    if (collapsed) {
-                        lp.width = WindowManager.LayoutParams.MATCH_PARENT
-                        lp.height = WindowManager.LayoutParams.WRAP_CONTENT
-                        lp.gravity = Gravity.BOTTOM
-                        lp.flags = (lp.flags or
-                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) and
-                            WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
-                    } else {
-                        lp.width = WindowManager.LayoutParams.MATCH_PARENT
-                        lp.height = WindowManager.LayoutParams.MATCH_PARENT
-                        lp.gravity = Gravity.BOTTOM
-                        lp.flags = lp.flags and
-                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() and
-                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv() and
-                            WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
-                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
-                    }
-                    w.attributes = lp
-                }
 
                 val composeView = ComposeView(serviceContext).apply {
                     setViewTreeLifecycleOwner(owner)
@@ -155,9 +142,8 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                     initRemark = payload.remark,
                                     ruleName = payload.ruleName,
                                     existingDetailId = payload.existingDetailId,
-                                    onCollapsedChanged = { collapsed ->
-                                        mainHandler.post { applyWindowMode(collapsed) }
-                                    },
+                                    fullScreenScrim = false,
+                                    externalCloseSignal = externalCloseSignal.intValue,
                                     onClose = { dismiss(onDismissed) },
                                     onSaved = { msg ->
                                         Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()
@@ -178,7 +164,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                         composeView,
                         FrameLayout.LayoutParams(
                             FrameLayout.LayoutParams.MATCH_PARENT,
-                            FrameLayout.LayoutParams.MATCH_PARENT,
+                            FrameLayout.LayoutParams.WRAP_CONTENT,
                         ),
                     )
                 }
@@ -191,13 +177,22 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
                 }
 
+                // Strictly WRAP_CONTENT docked at Gravity.BOTTOM with FLAG_NOT_TOUCH_MODAL +
+                // FLAG_WATCH_OUTSIDE_TOUCH so the overlay NEVER covers the full screen over
+                // payment apps (avoids ColorOS safecenter tapjacking/risk alerts and keeps
+                // status bar / Control Center unobstructed).
                 dialog.window?.apply {
                     setType(windowType)
                     setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
                     clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
                     clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+                    clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+                    addFlags(
+                        WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                            WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                    )
                     setWindowAnimations(0)
-                    setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                    setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
                     setGravity(Gravity.BOTTOM)
                     @Suppress("DEPRECATION")
                     setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

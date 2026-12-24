@@ -6,17 +6,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -48,23 +49,32 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
@@ -97,7 +107,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToLong
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -161,6 +170,7 @@ class AutoConfirmActivity : ComponentActivity() {
                         initAccount2Id = initAccount2Id,
                         initRemark = initRemark,
                         ruleName = ruleName,
+                        fullScreenScrim = true,
                         onClose = { finish() },
                         onSaved = { msg ->
                             Toast.makeText(this@AutoConfirmActivity, msg, Toast.LENGTH_SHORT).show()
@@ -207,11 +217,13 @@ internal fun AutoConfirmSheetHost(
     initRemark: String,
     ruleName: String,
     existingDetailId: Long = 0L,
-    onCollapsedChanged: (Boolean) -> Unit = {},
+    fullScreenScrim: Boolean = false,
+    externalCloseSignal: Int = 0,
     onClose: () -> Unit,
     onSaved: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val accounts by remember { database.accountDao().observeActiveAccounts() }.collectAsState(initial = emptyList())
     val bigCategories by remember(bookId) { database.categoryDao().observeBig(bookId) }.collectAsState(initial = emptyList())
@@ -245,23 +257,69 @@ internal fun AutoConfirmSheetHost(
 
     var subView by remember { mutableStateOf(OverlaySubView.FORM) }
     var pickingAccount2 by remember { mutableStateOf(false) }
-    var visible by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
-    var collapsed by remember { mutableStateOf(false) }
-
-    LaunchedEffect(collapsed) { onCollapsedChanged(collapsed) }
-    LaunchedEffect(Unit) { visible = true }
+    var entered by remember { mutableStateOf(false) }
+    var sheetHeightPx by remember { mutableFloatStateOf(0f) }
+    val sheetOffsetY = remember { Animatable(0f) }
+    val dismissThresholdPx = with(density) { 108.dp.toPx() }
 
     fun requestClose() {
         if (closing) return
         closing = true
-        visible = false
+        scope.launch {
+            val target = if (sheetHeightPx > 0f) sheetHeightPx else with(density) { 480.dp.toPx() }
+            sheetOffsetY.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+            )
+            onClose()
+        }
     }
 
-    LaunchedEffect(closing) {
-        if (closing) {
-            delay(180L)
-            onClose()
+    fun settleAfterDrag(velocityY: Float) {
+        if (closing) return
+        val threshold = if (sheetHeightPx > 0f) {
+            minOf(sheetHeightPx * 0.25f, dismissThresholdPx)
+        } else {
+            dismissThresholdPx
+        }
+        if (sheetOffsetY.value > threshold || velocityY > 650f) {
+            requestClose()
+        } else {
+            scope.launch {
+                sheetOffsetY.animateTo(
+                    targetValue = 0f,
+                    animationSpec = spring(
+                        dampingRatio = 0.85f,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                )
+            }
+        }
+    }
+
+    LaunchedEffect(sheetHeightPx) {
+        if (!entered && sheetHeightPx > 0f) {
+            sheetOffsetY.snapTo(sheetHeightPx)
+            withFrameNanos { }
+            entered = true
+            sheetOffsetY.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.86f,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
+        }
+    }
+
+    LaunchedEffect(externalCloseSignal) {
+        if (externalCloseSignal > 0) {
+            if (subView != OverlaySubView.FORM) {
+                subView = OverlaySubView.FORM
+            } else {
+                requestClose()
+            }
         }
     }
 
@@ -270,6 +328,56 @@ internal fun AutoConfirmSheetHost(
             subView = OverlaySubView.FORM
         } else {
             requestClose()
+        }
+    }
+
+    val nestedScrollConnection = remember(dismissThresholdPx) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val dy = available.y
+                if (dy < 0f && sheetOffsetY.value > 0f) {
+                    val consumed = maxOf(dy, -sheetOffsetY.value)
+                    scope.launch { sheetOffsetY.snapTo((sheetOffsetY.value + consumed).coerceAtLeast(0f)) }
+                    return Offset(0f, consumed)
+                }
+                return Offset.Zero
+            }
+
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val dy = available.y
+                if (dy > 0f && source == NestedScrollSource.UserInput) {
+                    scope.launch { sheetOffsetY.snapTo((sheetOffsetY.value + dy).coerceAtLeast(0f)) }
+                    return Offset(0f, dy)
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (sheetOffsetY.value > 0f) {
+                    settleAfterDrag(available.y)
+                    return available
+                }
+                return Velocity.Zero
+            }
+
+            override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                if (sheetOffsetY.value > 0f) {
+                    settleAfterDrag(available.y)
+                }
+                return Velocity.Zero
+            }
+        }
+    }
+
+    val headerDragState = rememberDraggableState { delta ->
+        if (!closing) {
+            scope.launch {
+                sheetOffsetY.snapTo((sheetOffsetY.value + delta).coerceAtLeast(0f))
+            }
         }
     }
 
@@ -346,109 +454,87 @@ internal fun AutoConfirmSheetHost(
         }
     }
 
-    if (collapsed) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .absoluteSquircleSurface(
-                    color = MiuixTheme.colorScheme.surface,
-                    topLeft = 20.dp,
-                    topRight = 20.dp,
-                    bottomRight = 0.dp,
-                    bottomLeft = 0.dp,
-                )
-                .clickable { collapsed = false }
-                .navigationBarsPadding()
-                .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(38.dp)
-                        .height(4.dp)
-                        .clip(CircleShape)
-                        .background(MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.35f)),
-                )
-                Text(
-                    text = "轻触重新展开记账面板",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-        }
-        return
-    }
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (fullScreenScrim && entered && !closing) {
+            val dragRatio = if (sheetHeightPx > 0f) (sheetOffsetY.value / sheetHeightPx).coerceIn(0f, 1f) else 0f
+            0.28f * (1f - dragRatio)
+        } else {
+            0f
+        },
+        animationSpec = tween(durationMillis = 200),
+        label = "scrimAlpha",
+    )
 
-    Box(
-        modifier = Modifier
+    val containerModifier = if (fullScreenScrim) {
+        Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (visible) 0.28f else 0f))
+            .background(Color.Black.copy(alpha = scrimAlpha))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = { requestClose() },
-            ),
+            )
+    } else {
+        Modifier.fillMaxWidth()
+    }
+
+    Box(
+        modifier = containerModifier,
         contentAlignment = Alignment.BottomCenter,
     ) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn() + slideInVertically(
-                initialOffsetY = { it },
-                animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow),
-            ),
-            exit = fadeOut() + slideOutVertically(targetOffsetY = { it }),
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .onSizeChanged { size ->
+                    if (size.height > 0) {
+                        sheetHeightPx = size.height.toFloat()
+                    }
+                }
+                .graphicsLayer {
+                    translationY = sheetOffsetY.value
+                    alpha = if (entered || closing) 1f else 0f
+                }
+                .nestedScroll(nestedScrollConnection)
+                .absoluteSquircleSurface(
+                    color = MiuixTheme.colorScheme.surface,
+                    topLeft = 28.dp,
+                    topRight = 28.dp,
+                    bottomRight = 0.dp,
+                    bottomLeft = 0.dp,
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                )
+                .navigationBarsPadding()
+                .then(if (fullScreenScrim) Modifier.imePadding() else Modifier)
+                .animateContentSize(
+                    animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow),
+                )
+                .padding(horizontal = 16.dp)
+                .padding(top = 6.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // Generous draggable top area: drag handle + header bar both follow finger smoothly
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .absoluteSquircleSurface(
-                        color = MiuixTheme.colorScheme.surface,
-                        topLeft = 28.dp,
-                        topRight = 28.dp,
-                        bottomRight = 0.dp,
-                        bottomLeft = 0.dp,
-                    )
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
-                    .navigationBarsPadding()
-                    .imePadding()
-                    .animateContentSize(
-                        animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessMediumLow),
-                    )
-                    .padding(horizontal = 16.dp)
-                    .padding(top = 10.dp, bottom = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .draggable(
+                        state = headerDragState,
+                        orientation = Orientation.Vertical,
+                        onDragStopped = { velocity -> settleAfterDrag(velocity) },
+                    ),
             ) {
-                // BottomSheet drag handle (swipe down to collapse like Xiaoxing)
-                var dragAccum by remember { mutableIntStateOf(0) }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(Unit) {
-                            detectVerticalDragGestures(
-                                onDragStart = { dragAccum = 0 },
-                                onVerticalDrag = { _, dragAmount ->
-                                    dragAccum += dragAmount.toInt()
-                                    if (dragAccum > 80) {
-                                        collapsed = true
-                                        dragAccum = 0
-                                    }
-                                },
-                            )
-                        }
-                        .padding(vertical = 4.dp),
+                        .padding(top = 6.dp, bottom = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
-                            .width(38.dp)
+                            .width(40.dp)
                             .height(4.dp)
                             .clip(CircleShape)
                             .background(MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.35f)),
@@ -499,6 +585,7 @@ internal fun AutoConfirmSheetHost(
                         Spacer(Modifier.width(40.dp))
                     }
                 }
+            }
 
                 when (subView) {
                     OverlaySubView.FORM -> {
@@ -923,7 +1010,6 @@ internal fun AutoConfirmSheetHost(
             }
         }
     }
-}
 
 @Composable
 private fun SimpleIdPickerList(
