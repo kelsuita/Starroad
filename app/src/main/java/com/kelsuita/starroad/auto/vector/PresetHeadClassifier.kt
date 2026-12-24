@@ -1,7 +1,6 @@
 package com.kelsuita.starroad.auto.vector
 
 import android.content.Context
-import android.util.Log
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import kotlin.math.exp
@@ -77,8 +76,7 @@ class PresetHeadClassifier private constructor() {
                         }
                     }
                 }
-            } catch (t: Throwable) {
-                Log.w(TAG, "Failed to load preset_head_v1.bin", t)
+            } catch (ignored: Throwable) {
             } finally {
                 loaded = true
             }
@@ -184,7 +182,6 @@ class PresetHeadClassifier private constructor() {
     }
 
     companion object {
-        private const val TAG = "PresetHeadClassifier"
         private const val REJECT_CAT = "__REJECT__"
         private const val REJECT_PROB_LIMIT = 0.35f
         private const val MIN_CAT_PROB = 0.55f

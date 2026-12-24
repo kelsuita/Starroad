@@ -4,7 +4,6 @@ import ai.onnxruntime.OnnxTensor
 import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import android.content.Context
-import android.util.Log
 import java.io.BufferedReader
 import java.io.File
 import java.io.FileOutputStream
@@ -149,7 +148,6 @@ class BgeEmbedder private constructor(private val appContext: Context) {
             VectorConfig.setModelReady(appContext, true)
             true
         } catch (t: Throwable) {
-            Log.e(TAG, "Failed to load BGE ONNX model", t)
             isReady = false
             VectorConfig.setModelReady(appContext, false)
             false
@@ -214,14 +212,11 @@ class BgeEmbedder private constructor(private val appContext: Context) {
                 }
             }
         } catch (t: Throwable) {
-            Log.e(TAG, "embedSync failed", t)
             null
         }
     }
 
     companion object {
-        private const val TAG = "BgeEmbedder"
-
         @Volatile
         private var instance: BgeEmbedder? = null
 
