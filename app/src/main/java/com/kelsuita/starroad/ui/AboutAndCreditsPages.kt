@@ -691,10 +691,6 @@ internal fun CreditsPage(
                     CardSection(tr("about.credits_group_tribute")) {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             CreditRow("Tally（柏芸记账）", tr("about.credits_tally"), "GitHub", "https://github.com/cypressincloud/Tally")
-                            BasicComponent(
-                                title = tr("about.credits_xiaoxing_title"),
-                                summary = tr("about.credits_xiaoxing"),
-                            )
                         }
                     }
                 }
