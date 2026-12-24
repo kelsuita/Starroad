@@ -966,11 +966,6 @@ internal fun CycleEditPage(
                             insideMargin = PaddingValues(0.dp),
                         ) {
                             SwitchPreference(
-                                title = tr("detail.create.chip_not_include"),
-                                checked = isNotInclude,
-                                onCheckedChange = { isNotInclude = it },
-                            )
-                            SwitchPreference(
                                 title = tr("cycle.switch.fee_in_limit"),
                                 summary = tr("cycle.switch.fee_in_limit_summary"),
                                 checked = feeInCreditLimit,
@@ -1023,6 +1018,18 @@ internal fun CycleEditPage(
                                 }
                             }
                         }
+                    }
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        cornerRadius = AppCardRadius,
+                        insideMargin = PaddingValues(0.dp),
+                    ) {
+                        SwitchPreference(
+                            title = tr("detail.create.chip_not_include"),
+                            checked = isNotInclude,
+                            onCheckedChange = { isNotInclude = it },
+                        )
                     }
 
                     TextField(
