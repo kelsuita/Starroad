@@ -36,7 +36,7 @@ const val LIQUID_BAR_BLUR_MAX_PX = 40
 
 const val UI_SCALE_MIN = 0.8f
 const val UI_SCALE_MAX = 1.1f
-const val UI_SCALE_DEFAULT = 1f
+const val UI_SCALE_DEFAULT = 0.95f
 
 fun normalizeUiScale(value: Float): Float =
     if (value.isFinite()) value.coerceIn(UI_SCALE_MIN, UI_SCALE_MAX) else UI_SCALE_DEFAULT
