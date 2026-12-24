@@ -852,7 +852,7 @@ internal fun buildSettingsSearchIndex(
             key = "about.credits",
             title = tr("about.credits"),
             subtitle = aboutTitle,
-            keywords = listOf("鸣谢", "开源", "许可", "miuix", "vico", "room", "致敬"),
+            keywords = listOf("鸣谢", "开源", "许可", "miuix", "room", "致敬"),
             route = StarroadRoute.Credits,
         ),
     )

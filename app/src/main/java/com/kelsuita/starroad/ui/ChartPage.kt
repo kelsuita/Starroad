@@ -1,6 +1,10 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,9 +39,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,31 +73,10 @@ import com.kelsuita.starroad.domain.ChartSummary
 import com.kelsuita.starroad.domain.ChartTrendPoint
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.PeriodRange
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.HorizontalAxis
-import com.patrykandpatrick.vico.compose.cartesian.axis.VerticalAxis
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.compose.cartesian.data.CartesianValueFormatter
-import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
-import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
-import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
-import com.patrykandpatrick.vico.compose.common.Fill
-import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
-import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
-import com.patrykandpatrick.vico.compose.pie.PieChart
-import com.patrykandpatrick.vico.compose.pie.PieChartHost
-import com.patrykandpatrick.vico.compose.pie.PieSize
-import com.patrykandpatrick.vico.compose.pie.data.PieChartModelProducer
-import com.patrykandpatrick.vico.compose.pie.data.pieModel
-import com.patrykandpatrick.vico.compose.pie.rememberPieChart
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -816,7 +809,6 @@ private fun ReportBreakdownCard(
     val isExpense = detailType == 0
     val chartPalette = rememberChartPalette(isExpense)
     val lineColor = chartLineColor(isExpense)
-    val modelProducer = remember { PieChartModelProducer() }
     val otherLabel = tr("chart.bucket.other")
     val legendSlices = remember(breakdown.slices, otherLabel) {
         if (breakdown.slices.size <= 5) {
@@ -838,16 +830,6 @@ private fun ReportBreakdownCard(
     val sliceColors = remember(legendSlices, chartPalette) {
         if (legendSlices.isEmpty()) listOf(chartPalette.first())
         else legendSlices.map { chartPalette[it.colorIndex % chartPalette.size] }
-    }
-
-    LaunchedEffect(legendSlices) {
-        if (legendSlices.isNotEmpty()) {
-            modelProducer.runTransaction {
-                pieModel {
-                    series(legendSlices.map { it.amountCents / 100.0 })
-                }
-            }
-        }
     }
 
     val trendValues: (ChartTrendPoint) -> Long = { pt -> if (isExpense) pt.expenseCents else pt.incomeCents }
@@ -901,15 +883,6 @@ private fun ReportBreakdownCard(
                         .height(160.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    val slices = remember(sliceColors) {
-                        sliceColors.map { PieChart.Slice(fill = Fill(it)) }
-                    }
-                    val pieChart = rememberPieChart(
-                        sliceProvider = PieChart.SliceProvider.series(slices),
-                        spacing = 0.dp,
-                        outerSize = PieSize.Outer.Fill,
-                        innerSize = PieSize.Inner.fixed(96.dp),
-                    )
                     Box(
                         modifier = Modifier
                             .size(120.dp)
@@ -917,9 +890,9 @@ private fun ReportBreakdownCard(
                             .clickable(onClick = onDrillAll),
                         contentAlignment = Alignment.Center,
                     ) {
-                        PieChartHost(
-                            chart = pieChart,
-                            modelProducer = modelProducer,
+                        XiaoxingDonutChart(
+                            values = legendSlices.map { it.amountCents.toFloat() },
+                            colors = sliceColors,
                             modifier = Modifier.fillMaxSize(),
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1026,11 +999,12 @@ private fun ReportBreakdownCard(
                         )
                     }
                 }
-                VicoMonthlyLineChart(
+                XiaoxingBezierAreaChart(
                     points = monthlyPoints,
                     values = trendValues,
                     lineColor = lineColor,
                     amountsHidden = amountsHidden,
+                    averageCents = if (periodMode == ChartPeriodMode.YEAR && trendTotal > 0L) trendTotal / 12L else null,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
@@ -1208,11 +1182,13 @@ private fun BalanceReportCard(
                         )
                     }
                 }
-                VicoMonthlyLineChart(
+                XiaoxingBezierAreaChart(
                     points = monthlyPoints,
                     values = { it.balanceCents },
                     lineColor = balanceBlue,
                     amountsHidden = amountsHidden,
+                    averageCents = if (periodMode == ChartPeriodMode.YEAR && monthlyTotal != 0L) monthlyTotal / 12L else null,
+                    allowNegative = true,
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
@@ -1246,59 +1222,95 @@ private fun BalanceReportCard(
     }
 }
 
+/**
+ * Custom Canvas donut chart matching Xiaoxing's original proportions:
+ * 80% inner hole (12dp ring in a 120dp circle), smooth sweep-in animation, zero Vico dependency.
+ */
 @Composable
-private fun VicoMonthlyLineChart(
+private fun XiaoxingDonutChart(
+    values: List<Float>,
+    colors: List<Color>,
+    modifier: Modifier = Modifier,
+) {
+    val total = remember(values) { values.sumOf { it.toDouble().coerceAtLeast(0.0) }.toFloat() }
+    val sweepProgress = remember { Animatable(0f) }
+    val trackColor = MiuixTheme.colorScheme.surfaceContainerHigh
+
+    LaunchedEffect(values) {
+        sweepProgress.snapTo(0f)
+        sweepProgress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+        )
+    }
+
+    Canvas(modifier = modifier) {
+        val strokePx = size.minDimension * 0.10f // 10% each side => 80% inner hole diameter
+        val diameter = size.minDimension - strokePx
+        val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+        val arcSize = Size(diameter, diameter)
+        val stroke = Stroke(width = strokePx)
+
+        if (total <= 0f || values.isEmpty()) {
+            drawArc(
+                color = trackColor,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = stroke,
+            )
+            return@Canvas
+        }
+
+        val maxSweep = 360f * sweepProgress.value
+        var cursorAngle = -90f
+        var consumed = 0f
+        val gapDeg = if (values.count { it > 0f } > 1) 1.2f else 0f
+
+        values.forEachIndexed { idx, raw ->
+            if (raw <= 0f || consumed >= maxSweep) return@forEachIndexed
+            val fullSlice = (raw / total) * 360f
+            val visibleSlice = (maxSweep - consumed).coerceAtMost(fullSlice)
+            val drawnSweep = (visibleSlice - gapDeg).coerceAtLeast(0.6f)
+            drawArc(
+                color = colors[idx % colors.size],
+                startAngle = cursorAngle + gapDeg / 2f,
+                sweepAngle = drawnSweep,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = stroke,
+            )
+            cursorAngle += fullSlice
+            consumed += fullSlice
+        }
+    }
+}
+
+/**
+ * Custom Canvas horizontal-bezier area chart matching Xiaoxing's `h3/j.java` aesthetics:
+ * - No cluttered Y-axis ticks or gridlines; crisp X-axis month labels at bottom.
+ * - Smooth monotone horizontal cubic Bezier curve (`cubicTo(midX, y0, midX, y1, x1, y1)`).
+ * - Soft vertical gradient area fill below the curve fading cleanly to transparent.
+ * - Concise value labels directly above non-zero data points (suppressed when amounts are hidden).
+ * - Optional dashed average/zero reference line and smooth 600ms rise-in animation.
+ */
+@Composable
+private fun XiaoxingBezierAreaChart(
     points: List<ChartTrendPoint>,
     values: (ChartTrendPoint) -> Long,
     lineColor: Color,
     amountsHidden: Boolean,
+    averageCents: Long? = null,
+    allowNegative: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val axisLabelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
-    val modelProducer = remember { CartesianChartModelProducer() }
-    val chartPoints = remember(points) {
-        when {
-            points.size >= 2 -> points
-            points.size == 1 -> listOf(
-                points[0],
-                points[0].copy(label = "", expenseCents = 0L, incomeCents = 0L),
-            )
-            else -> points
-        }
-    }
-    val hasData = remember(chartPoints) { chartPoints.any { values(it) != 0L } }
+    val rawValues = remember(points, values) { points.map { values(it) } }
+    val hasData = remember(rawValues) { rawValues.any { it != 0L } }
 
-    LaunchedEffect(chartPoints, hasData) {
-        if (hasData && chartPoints.isNotEmpty()) {
-            modelProducer.runTransaction {
-                lineModel {
-                    series(chartPoints.map { values(it) / 100.0 })
-                }
-            }
-        }
-    }
-
-    val xFormatter = remember(chartPoints) {
-        CartesianValueFormatter { _, value, _ ->
-            val i = value.roundToInt()
-            chartPoints.getOrNull(i)?.label ?: ""
-        }
-    }
-    val yFormatter = remember(amountsHidden) {
-        CartesianValueFormatter { _, value, _ ->
-            if (amountsHidden) {
-                "***"
-            } else {
-                when {
-                    abs(value) >= 10000.0 -> "%.1fw".format(value / 10000.0)
-                    abs(value) >= 1000.0 -> "%.1fk".format(value / 1000.0)
-                    else -> "%.0f".format(value)
-                }
-            }
-        }
-    }
-
-    if (!hasData) {
+    if (!hasData || points.isEmpty()) {
         Box(
             modifier = modifier.fillMaxWidth().height(160.dp),
             contentAlignment = Alignment.Center,
@@ -1312,41 +1324,176 @@ private fun VicoMonthlyLineChart(
         return
     }
 
-    val axisText = rememberTextComponent(style = MiuixTheme.textStyles.footnote1.copy(color = axisLabelColor))
-    val gridLine = rememberLineComponent(
-        fill = Fill(MiuixTheme.colorScheme.surfaceContainerHighest),
-        thickness = 0.5.dp,
-    )
-    val line = remember(lineColor) {
-        LineCartesianLayer.Line(fill = LineCartesianLayer.LineFill.single(Fill(lineColor)))
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(rawValues) {
+        progress.snapTo(0f)
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+        )
     }
-    val layer = rememberLineCartesianLayer(
-        lineProvider = LineCartesianLayer.LineProvider.series(line),
-    )
-    val chart = rememberCartesianChart(
-        layer,
-        startAxis = VerticalAxis.rememberStart(
-            label = axisText,
-            valueFormatter = yFormatter,
-            guideline = gridLine,
-            line = null,
-            tick = null,
-        ),
-        bottomAxis = HorizontalAxis.rememberBottom(
-            label = axisText,
-            valueFormatter = xFormatter,
-            guideline = null,
-            tick = null,
-            line = gridLine,
-        ),
-    )
-    CartesianChartHost(
-        chart = chart,
-        modelProducer = modelProducer,
-        scrollState = rememberVicoScrollState(scrollEnabled = false),
-        zoomState = rememberVicoZoomState(zoomEnabled = false),
-        modifier = modifier.fillMaxWidth().height(160.dp),
-    )
+
+    val textMeasurer = rememberTextMeasurer()
+    val xLabelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+    val valueLabelColor = MiuixTheme.colorScheme.onSurface
+    val refLineColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.28f)
+    val dotFillColor = MiuixTheme.colorScheme.surfaceContainer
+    val xLabelStyle = remember(xLabelColor) {
+        TextStyle(color = xLabelColor, fontSize = 11.sp, fontWeight = FontWeight.Normal)
+    }
+    val valueLabelStyle = remember(valueLabelColor) {
+        TextStyle(color = valueLabelColor, fontSize = 10.5.sp, fontWeight = FontWeight.Medium)
+    }
+    val labels = remember(points) { points.map { it.label } }
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(168.dp),
+    ) {
+        val padLeft = 18.dp.toPx()
+        val padRight = 18.dp.toPx()
+        val padTop = 26.dp.toPx()
+        val padBottom = 28.dp.toPx()
+        val plotW = (size.width - padLeft - padRight).coerceAtLeast(1f)
+        val plotH = (size.height - padTop - padBottom).coerceAtLeast(1f)
+        val plotBottom = padTop + plotH
+
+        val minVal = if (allowNegative) minOf(0L, rawValues.minOrNull() ?: 0L) else 0L
+        val maxVal = maxOf(0L, rawValues.maxOrNull() ?: 0L)
+        val span = (maxVal - minVal).coerceAtLeast(100L).toFloat()
+        val anim = progress.value
+
+        fun yFor(cents: Long): Float {
+            val ratio = (cents - minVal).toFloat() / span
+            return plotBottom - ratio * plotH
+        }
+
+        val zeroY = yFor(0L)
+        val stepX = if (rawValues.size > 1) plotW / (rawValues.size - 1) else 0f
+        val coords = rawValues.mapIndexed { idx, cents ->
+            val x = if (rawValues.size == 1) padLeft + plotW / 2f else padLeft + stepX * idx
+            val targetY = yFor(cents)
+            val animatedY = zeroY + (targetY - zeroY) * anim
+            Offset(x, animatedY)
+        }
+
+        // Subtle baseline (zero line)
+        drawLine(
+            color = refLineColor,
+            start = Offset(padLeft - 6.dp.toPx(), zeroY),
+            end = Offset(size.width - padRight + 6.dp.toPx(), zeroY),
+            strokeWidth = 0.8.dp.toPx(),
+            pathEffect = if (allowNegative && minVal < 0L) {
+                PathEffect.dashPathEffect(floatArrayOf(8f, 6f), 0f)
+            } else {
+                null
+            },
+        )
+
+        // Optional dashed monthly average line in YEAR mode
+        if (averageCents != null && averageCents != 0L) {
+            val avgY = yFor(averageCents).coerceIn(padTop, plotBottom)
+            drawLine(
+                color = lineColor.copy(alpha = 0.45f),
+                start = Offset(padLeft, avgY),
+                end = Offset(size.width - padRight, avgY),
+                strokeWidth = 1.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f),
+            )
+        }
+
+        // Smooth horizontal cubic Bezier stroke & gradient area fill
+        if (coords.size >= 2) {
+            val linePath = Path().apply {
+                moveTo(coords[0].x, coords[0].y)
+                for (i in 0 until coords.lastIndex) {
+                    val p0 = coords[i]
+                    val p1 = coords[i + 1]
+                    val midX = (p0.x + p1.x) / 2f
+                    cubicTo(midX, p0.y, midX, p1.y, p1.x, p1.y)
+                }
+            }
+            val fillPath = Path().apply {
+                addPath(linePath)
+                lineTo(coords.last().x, zeroY)
+                lineTo(coords.first().x, zeroY)
+                close()
+            }
+            drawPath(
+                path = fillPath,
+                brush = Brush.verticalGradient(
+                    colors = listOf(lineColor.copy(alpha = 0.24f), lineColor.copy(alpha = 0.0f)),
+                    startY = padTop,
+                    endY = plotBottom,
+                ),
+            )
+            drawPath(
+                path = linePath,
+                color = lineColor,
+                style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round),
+            )
+        }
+
+        // Hollow data point markers & concise value labels above non-zero points
+        val dense = rawValues.size > 7
+        val labelStep = if (rawValues.size > 8) 2 else 1
+        val outerR = 3.6.dp.toPx()
+        val innerR = 2.0.dp.toPx()
+        var lastValueRight = Float.NEGATIVE_INFINITY
+
+        coords.forEachIndexed { idx, pt ->
+            val cents = rawValues[idx]
+            if (cents != 0L || coords.size == 1) {
+                drawCircle(color = lineColor, radius = outerR, center = pt)
+                drawCircle(color = dotFillColor, radius = innerR, center = pt)
+            }
+
+            // Value label above point (skip zero unless all zero; avoid overlap in dense 12-month view)
+            if (!amountsHidden && cents != 0L && anim > 0.65f) {
+                val labelText = formatCompactChartAmount(cents)
+                val layout = textMeasurer.measure(labelText, style = valueLabelStyle)
+                val tx = (pt.x - layout.size.width / 2f).coerceIn(2f, size.width - layout.size.width - 2f)
+                val ty = if (cents >= 0L) {
+                    (pt.y - layout.size.height - 6.dp.toPx()).coerceAtLeast(2f)
+                } else {
+                    (pt.y + 6.dp.toPx()).coerceAtMost(plotBottom - layout.size.height)
+                }
+                if (!dense || tx >= lastValueRight + 4.dp.toPx()) {
+                    drawText(
+                        textLayoutResult = layout,
+                        topLeft = Offset(tx, ty),
+                        alpha = ((anim - 0.65f) / 0.35f).coerceIn(0f, 1f),
+                    )
+                    lastValueRight = tx + layout.size.width
+                }
+            }
+
+            // Bottom X-axis month label
+            val xLabel = labels.getOrNull(idx).orEmpty()
+            if (xLabel.isNotEmpty() && (idx % labelStep == 0 || idx == coords.lastIndex)) {
+                val xLayout = textMeasurer.measure(xLabel, style = xLabelStyle)
+                val tx = (pt.x - xLayout.size.width / 2f).coerceIn(2f, size.width - xLayout.size.width - 2f)
+                val ty = plotBottom + 8.dp.toPx()
+                drawText(
+                    textLayoutResult = xLayout,
+                    topLeft = Offset(tx, ty),
+                )
+            }
+        }
+    }
+}
+
+private fun formatCompactChartAmount(cents: Long): String {
+    val yuan = cents / 100.0
+    val absYuan = abs(yuan)
+    val sign = if (yuan < 0.0) "-" else ""
+    return when {
+        absYuan >= 10000.0 -> "$sign%.1fw".format(absYuan / 10000.0)
+        absYuan >= 1000.0 -> "$sign%.1fk".format(absYuan / 1000.0)
+        absYuan == absYuan.toLong().toDouble() -> "$sign${absYuan.toLong()}"
+        else -> "$sign%.1f".format(absYuan)
+    }
 }
 
 @Composable

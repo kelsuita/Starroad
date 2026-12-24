@@ -699,7 +699,6 @@ internal fun CreditsPage(
                     SectionTitle(tr("about.credits_group_data"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         CreditRow("Room", tr("about.credits_room"), "Android", "https://developer.android.com/training/data-storage/room")
-                        CreditRow("Vico", tr("about.credits_vico"), "GitHub", "https://github.com/patrykandpatrick/vico")
                         CreditRow("kotlinx.serialization", tr("about.credits_serialization"), "GitHub", "https://github.com/Kotlin/kotlinx.serialization")
                         CreditRow("OkHttp", tr("about.credits_okhttp"), "GitHub", "https://github.com/square/okhttp")
                         CreditRow("Zip4j", tr("about.credits_zip4j"), "GitHub", "https://github.com/srikanth-lingala/zip4j")
