@@ -82,9 +82,6 @@ import com.kelsuita.starroad.ui.ChartPage
 import com.kelsuita.starroad.ui.CycleEditPage
 import com.kelsuita.starroad.ui.CycleListPage
 import com.kelsuita.starroad.ui.DetailCreatePage
-import com.kelsuita.starroad.xx.XxCategoryManageActivity
-import com.kelsuita.starroad.xx.XxDetailCreateActivity
-import com.kelsuita.starroad.xx.XxTemplateManageActivity
 import com.kelsuita.starroad.ui.DetailListPage
 import com.kelsuita.starroad.ui.DetailSearchPage
 import com.kelsuita.starroad.ui.HomePage
@@ -290,33 +287,8 @@ internal fun StarroadApp(
 
     val backStack = rememberNavBackStack<StarroadRoute>(StarroadRoute.Root)
     val settingsPaneStack = rememberNavBackStack<StarroadRoute>(StarroadRoute.BookData)
-    var activeBookIdHolder by remember { mutableStateOf(1L) }
     fun pushRoute(route: StarroadRoute) {
-        val activeBookId = activeBookIdHolder
-        when (route) {
-            is StarroadRoute.DetailCreate -> {
-                XxDetailCreateActivity.start(
-                    context = context,
-                    bookId = activeBookId,
-                    editDetailId = route.editDetailId,
-                    initialDetailType = route.initialDetailType,
-                    initialDateMs = route.initialDateMs,
-                    initialBx = route.initialBx,
-                    initialIsPre = route.initialIsPre,
-                    templateId = route.templateId,
-                )
-                return
-            }
-            is StarroadRoute.CategoryManage -> {
-                XxCategoryManageActivity.start(context, detailType = route.detailType, bookId = activeBookId)
-                return
-            }
-            StarroadRoute.TemplateList -> {
-                XxTemplateManageActivity.start(context, bookId = activeBookId)
-                return
-            }
-            else -> if (route !in backStack) backStack.add(route)
-        }
+        if (route !in backStack) backStack.add(route)
     }
     var settingsSearchExpanded by rememberSaveable { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { 4 })
@@ -440,7 +412,6 @@ internal fun StarroadApp(
         books.firstOrNull { it.id == currentBookId } ?: books.firstOrNull()
     }
     val effectiveBookId = currentBook?.id ?: 1L
-    LaunchedEffect(effectiveBookId) { activeBookIdHolder = effectiveBookId }
     val monthStart = (configMap[DatabaseSeeder.KEY_MONTH_START]?.toIntOrNull() ?: 1).coerceIn(1, 28)
     val weekStart = (configMap[DatabaseSeeder.KEY_WEEK_START]?.toIntOrNull() ?: 1).coerceIn(1, 7)
     val recentCount = (configMap[DatabaseSeeder.KEY_HOME_DETAIL_COUNT]?.toIntOrNull() ?: 4).coerceIn(4, 6)
