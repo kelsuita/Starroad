@@ -76,23 +76,99 @@ object AutoTrackLogManager {
     }
 }
 
+sealed class AutoDedupResult {
+    data object None : AutoDedupResult()
+    data class ShortCircuit(val existingId: Long) : AutoDedupResult()
+    data class Duplicate(val existingId: Long, val reason: String) : AutoDedupResult()
+}
+
 object AutoDedupEngine {
-    suspend fun isDuplicate(
+    /**
+     * Implements Layer 3 (platform 60s short-circuit) and Layer 4 (DB Q/P + detail_link group sum):
+     * - Layer 3: Douyin / DouShengSheng / JD / Meituan -> if an auto-source (`source = 1`) record
+     *   with matching amount exists within the last 60s, short-circuit silently.
+     * - Layer 4 Q (`hasParsedTime == false`): query `source = 1` within `±dedupWindowMinutes`
+     *   (default 1 min = 60s).
+     * - Layer 4 P (`hasParsedTime == true`): query ALL sources (including manual) in the transaction's
+     *   minute window `[minuteStart, minuteStart + 59_999]`, plus check any `detail_link` group
+     *   (excluding `"报销关联"`, >= 2 active rows) whose summed amount equals `amountCents`.
+     */
+    suspend fun check(
         ctx: Context,
         database: StarroadDatabase,
+        pkg: String,
         detailType: Int,
         amountCents: Long,
         timeMs: Long,
-    ): Boolean {
-        if (!AutoTrackConfig.isDedupEnabled(ctx)) return false
-        if (amountCents <= 0L) return false
-        val windowMs = AutoTrackConfig.dedupWindowMinutes(ctx) * 60_000L
-        val existing = database.detailDao().findPotentialDuplicates(
+        hasParsedTime: Boolean,
+    ): AutoDedupResult {
+        if (!AutoTrackConfig.isDedupEnabled(ctx)) return AutoDedupResult.None
+        if (amountCents <= 0L) return AutoDedupResult.None
+
+        val dao = database.detailDao()
+        val now = System.currentTimeMillis()
+
+        // Layer 3: Douyin / JD / Meituan 60s auto-source same-amount short-circuit
+        if (pkg in AutoDedupPipeline.SHORT_CIRCUIT_PACKAGES) {
+            val recent = dao.findAutoSourceDuplicates(
+                detailType = detailType,
+                amountCents = amountCents,
+                startMs = now - 60_000L,
+                endMs = now + 60_000L,
+            )
+            if (recent.isNotEmpty()) {
+                return AutoDedupResult.ShortCircuit(recent.first().id)
+            }
+        }
+
+        // Layer 4 Q: no parsed timestamp -> auto-source only within configured window (default 1 min)
+        if (!hasParsedTime) {
+            val windowMs = AutoTrackConfig.dedupWindowMinutes(ctx) * 60_000L
+            val existing = dao.findAutoSourceDuplicates(
+                detailType = detailType,
+                amountCents = amountCents,
+                startMs = timeMs - windowMs,
+                endMs = timeMs + windowMs,
+            )
+            val hit = existing.firstOrNull()
+            return if (hit != null) {
+                AutoDedupResult.Duplicate(hit.id, "Q:自动来源窗口命中#${hit.id}")
+            } else {
+                AutoDedupResult.None
+            }
+        }
+
+        // Layer 4 P: parsed timestamp present -> minute window across ALL sources (incl. manual)
+        val (minStart, minEnd) = AutoDedupPipeline.minuteWindow(timeMs)
+        val directHits = dao.findPotentialDuplicates(
             detailType = detailType,
             amountCents = amountCents,
-            startMs = timeMs - windowMs,
-            endMs = timeMs + windowMs,
+            startMs = minStart,
+            endMs = minEnd,
         )
-        return existing.isNotEmpty()
+        directHits.firstOrNull()?.let { hit ->
+            return AutoDedupResult.Duplicate(hit.id, "P1:同分钟全来源命中#${hit.id}")
+        }
+
+        // Layer 4 P2: linked detail group sum (e.g. multi-account split) excluding "报销关联"
+        val inMinute = dao.findActiveInTimeRange(minStart, minEnd)
+        val candidateLinkIds = inMinute.mapNotNull { it.linkId.takeIf { id -> id > 0L } }.distinct()
+        if (candidateLinkIds.isNotEmpty()) {
+            val linksById = dao.getAllLinks().associateBy { it.id }
+            for (linkId in candidateLinkIds) {
+                val link = linksById[linkId]
+                if (link?.name == "报销关联") continue
+                val members = dao.getActiveByLinkId(linkId)
+                if (members.size < 2) continue
+                val sumCents = members.sumOf { d ->
+                    if (d.refundAmountCents > 0L) d.refundAmountCents else d.amountCents
+                }
+                if (sumCents == amountCents) {
+                    return AutoDedupResult.Duplicate(members.first().id, "P2:关联明细组汇总命中#${members.first().id}")
+                }
+            }
+        }
+
+        return AutoDedupResult.None
     }
 }

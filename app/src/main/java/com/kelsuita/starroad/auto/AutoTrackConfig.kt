@@ -14,6 +14,7 @@ object AutoTrackConfig {
     private const val KEY_AUTO_ASSET = "auto_asset_enabled"
     private const val KEY_DEDUP = "auto_dedup_enabled"
     private const val KEY_DEDUP_WINDOW = "auto_dedup_window_min"
+    private const val KEY_REPEAT_SHOW_EDIT = "auto_repeat_show_edit"
     private const val KEY_LOG_ENABLED = "auto_log_enabled"
     private const val KEY_SILENT_DEFAULT = "auto_silent_default"
 
@@ -29,8 +30,12 @@ object AutoTrackConfig {
     fun isDedupEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_DEDUP, true)
     fun setDedupEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_DEDUP, v) }
 
-    fun dedupWindowMinutes(ctx: Context): Int = prefs(ctx).getInt(KEY_DEDUP_WINDOW, 3).coerceIn(1, 30)
+    fun dedupWindowMinutes(ctx: Context): Int = prefs(ctx).getInt(KEY_DEDUP_WINDOW, 1).coerceIn(1, 30)
     fun setDedupWindowMinutes(ctx: Context, min: Int) = prefs(ctx).edit { putInt(KEY_DEDUP_WINDOW, min.coerceIn(1, 30)) }
+
+    /** Layer 5: when a DB duplicate is hit, false = Toast only (default), true = open edit sheet. */
+    fun isRepeatShowEditEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_REPEAT_SHOW_EDIT, false)
+    fun setRepeatShowEditEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_REPEAT_SHOW_EDIT, v) }
 
     fun isLogEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_LOG_ENABLED, true)
     fun setLogEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_LOG_ENABLED, v) }
