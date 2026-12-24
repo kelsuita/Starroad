@@ -23,9 +23,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -33,8 +32,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.kelsuita.starroad.InterceptBack
 import com.kelsuita.starroad.StarroadRoute
 import com.kelsuita.starroad.data.FeatureSwitches
 import com.kelsuita.starroad.data.tr
@@ -44,6 +43,10 @@ import top.yukonga.miuix.kmp.basic.VerticalDivider
 import top.yukonga.miuix.kmp.blur.LayerBackdrop
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.nav.core.NavBackStack
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavDisplayEffects
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -59,7 +62,8 @@ internal fun TabletSettingsScreen(
     currentBookName: String,
     developerMode: Boolean,
     features: FeatureSwitches,
-    paneStack: SnapshotStateList<StarroadRoute>,
+    paneStack: NavBackStack,
+    swipeBackEnabled: Boolean,
     searchExpanded: Boolean,
     onSearchExpandedChange: (Boolean) -> Unit,
     deps: SettingsDetailDependencies,
@@ -96,17 +100,24 @@ internal fun TabletSettingsScreen(
         .coerceAtMost((resolvedPaneWidth - 320.dp).coerceAtLeast(216.dp))
     val layoutDirection = LocalLayoutDirection.current
 
+    fun replacePaneStack(routes: List<StarroadRoute>) {
+        val target = routes.ifEmpty { listOf(StarroadRoute.BookData) }
+        Snapshot.withMutableSnapshot {
+            paneStack.clear()
+            paneStack.addAll(target)
+        }
+    }
+
     // Guard against empty stack or disabled developer options.
     LaunchedEffect(developerMode, paneStack.size) {
         if (paneStack.isEmpty()) {
             paneStack.add(StarroadRoute.BookData)
         } else if (!developerMode && paneStack.any { it == StarroadRoute.DeveloperOptions }) {
-            paneStack.clear()
-            paneStack.add(StarroadRoute.BookData)
+            replacePaneStack(listOf(StarroadRoute.BookData))
         }
     }
 
-    val topRoute = paneStack.lastOrNull() ?: StarroadRoute.BookData
+    val topRoute = (paneStack.lastOrNull() as? StarroadRoute) ?: StarroadRoute.BookData
     val activeRoot = settingsEffectiveRoot(topRoute) ?: StarroadRoute.BookData
 
     val searchEntries = remember(developerMode, features) {
@@ -116,8 +127,17 @@ internal fun TabletSettingsScreen(
         buildSettingsQuickJumpEntries(developerMode)
     }
 
-    InterceptBack(enabled = !searchExpanded && paneStack.size > 1) {
-        paneStack.removeLastOrNull()
+    val paneSwipeDir = if (swipeBackEnabled) {
+        if (layoutDirection == LayoutDirection.Rtl) NavSwipeDirection.RightToLeft else NavSwipeDirection.LeftToRight
+    } else {
+        NavSwipeDirection.None
+    }
+    val paneEffects = remember(pageBackground) {
+        NavDisplayEffects(
+            enableCornerClip = false,
+            cornerClipRadius = 0.dp,
+            backdropColor = pageBackground,
+        )
     }
 
     Box(
@@ -192,9 +212,8 @@ internal fun TabletSettingsScreen(
                                     developerMode = developerMode,
                                     selectedRoot = activeRoot,
                                     onSelectRoot = { root ->
-                                        if (paneStack.size != 1 || paneStack.first() != root) {
-                                            paneStack.clear()
-                                            paneStack.add(root)
+                                        if (paneStack.size != 1 || paneStack.firstOrNull() != root) {
+                                            replacePaneStack(listOf(root))
                                         }
                                     },
                                 )
@@ -206,7 +225,7 @@ internal fun TabletSettingsScreen(
 
             VerticalDivider(color = MiuixTheme.colorScheme.dividerLine)
 
-            // Right pane: active secondary root or deeper page
+            // Right pane: active secondary root or deeper page with full Miuix NavDisplay transitions
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -218,23 +237,32 @@ internal fun TabletSettingsScreen(
                     LocalHideTopBarBack provides (paneStack.size <= 1),
                     LocalRailInset provides 0.dp,
                 ) {
-                    key(topRoute) {
-                        SettingsDetailContent(
-                            route = topRoute,
-                            deps = deps,
-                            onNavigate = { next ->
-                                if (next in SETTINGS_SECONDARY_ROOTS) {
-                                    paneStack.clear()
-                                    paneStack.add(next)
-                                } else {
-                                    paneStack.add(next)
-                                }
-                            },
+                    if (paneStack.isNotEmpty()) {
+                        NavDisplay(
+                            backStack = paneStack,
+                            modifier = Modifier.fillMaxSize(),
                             onBack = {
                                 if (paneStack.size > 1) paneStack.removeLastOrNull()
                                 else onExitSettings()
                             },
-                        )
+                            effects = paneEffects,
+                        ) {
+                            registerSettingsDetailEntries(
+                                deps = deps,
+                                swipeDismiss = paneSwipeDir,
+                                onNavigate = { next ->
+                                    if (next in SETTINGS_SECONDARY_ROOTS) {
+                                        replacePaneStack(listOf(next))
+                                    } else if (next !in paneStack) {
+                                        paneStack.add(next)
+                                    }
+                                },
+                                onBack = {
+                                    if (paneStack.size > 1) paneStack.removeLastOrNull()
+                                    else onExitSettings()
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -249,8 +277,7 @@ internal fun TabletSettingsScreen(
             blurActive = blurActive,
             onSelect = { entry ->
                 val chain = settingsRouteChain(entry.route)
-                paneStack.clear()
-                paneStack.addAll(chain)
+                replacePaneStack(chain)
                 onSearchExpandedChange(false)
                 entry.flashKey?.let(PreferenceFlash::trigger)
             },

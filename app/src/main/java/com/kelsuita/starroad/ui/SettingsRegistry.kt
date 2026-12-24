@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.vector.ImageVector
 import com.kelsuita.starroad.BuildConfig
 import com.kelsuita.starroad.StarroadRoute
 import com.kelsuita.starroad.data.AccountingSettings
@@ -28,7 +29,8 @@ import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.SettingsSearchEntry
 import com.kelsuita.starroad.sync.lch.LchImportRepository
-import androidx.compose.ui.graphics.vector.ImageVector
+import top.yukonga.miuix.kmp.nav.core.NavEntryBuilder
+import top.yukonga.miuix.kmp.nav.transition.NavSwipeDirection
 
 /**
  * Secondary root routes rendered inside the right pane of [TabletSettingsScreen]
@@ -1254,5 +1256,119 @@ internal fun SettingsDetailContent(
         )
 
         else -> Unit
+    }
+}
+
+/**
+ * Registers all secondary and deeper settings [NavEntryBuilder] routes in one place so both the
+ * main full-screen [NavDisplay] and the wide-screen right-pane [NavDisplay] stay 100% in sync.
+ */
+internal fun NavEntryBuilder.registerSettingsDetailEntries(
+    deps: SettingsDetailDependencies,
+    swipeDismiss: NavSwipeDirection,
+    onNavigate: (StarroadRoute) -> Unit,
+    onBack: () -> Unit,
+) {
+    entry<StarroadRoute.BookData>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.BookManage>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.CategoryManage>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.TagManage>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.ShopManage>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.MemberManage>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.CurrencyManage>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.AccountingSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.CreatePreferences>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.RemarkSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.CommonRemarkManage>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.ActionOptions>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.ReimbursementSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.LinkSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.ChartSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.CustomChartHome>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.ThemeSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.CustomFont>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.NavBarSettings>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.CustomHome>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.DetailListStyle>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.FeatureSwitches>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.DeveloperOptions>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.Notifications>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.Extension>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.UrlSchemeDocs>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.AutoAccounting>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.RecycleBin>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.About>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.Credits>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.AppLock>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.Backup>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.LocalBackup>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
+    }
+    entry<StarroadRoute.WebDavBackup>(swipeDismiss = swipeDismiss) { route ->
+        SettingsDetailContent(route, deps, onNavigate, onBack)
     }
 }
