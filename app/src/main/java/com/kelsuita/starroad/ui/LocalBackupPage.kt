@@ -258,71 +258,73 @@ internal fun LocalBackupPage(
                         }
                     }
 
-                    item { SectionTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("backup.auto_enabled"),
-                                summary = when {
-                                    failure != null -> tr(failure!!.first)
-                                    lastAt > 0L -> tr("backup.last_time", dateFmt.format(Date(lastAt)))
-                                    else -> tr("backup.last_never")
-                                },
-                                checked = autoEnabled,
-                                onCheckedChange = {
-                                    autoEnabled = it
-                                    prefs.setLocalBackupEnabled(it)
-                                },
-                            )
-                            AppDropdownPreference(
-                                title = tr("backup.interval"),
-                                items = intervalLabels,
-                                selectedIndex = intervalOptions.indexOf(intervalHours).coerceAtLeast(0),
-                                onSelectedIndexChange = { idx ->
-                                    intervalHours = intervalOptions[idx]
-                                    prefs.setLocalBackupIntervalHours(intervalHours)
-                                },
-                            )
-                            AppDropdownPreference(
-                                title = tr("backup.keep"),
-                                items = keepLabels,
-                                selectedIndex = keepOptions.indexOf(keepCount).coerceAtLeast(0),
-                                onSelectedIndexChange = { idx ->
-                                    keepCount = keepOptions[idx]
-                                    prefs.setLocalBackupKeep(keepCount)
-                                },
-                            )
-                            SwitchPreference(
-                                title = tr("backup.wifi_only"),
-                                checked = wifiOnly,
-                                onCheckedChange = {
-                                    wifiOnly = it
-                                    prefs.setLocalBackupWifiOnly(it)
-                                },
-                            )
+                        CardSection(tr("backup.section_auto")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                SwitchPreference(
+                                    title = tr("backup.auto_enabled"),
+                                    summary = when {
+                                        failure != null -> tr(failure!!.first)
+                                        lastAt > 0L -> tr("backup.last_time", dateFmt.format(Date(lastAt)))
+                                        else -> tr("backup.last_never")
+                                    },
+                                    checked = autoEnabled,
+                                    onCheckedChange = {
+                                        autoEnabled = it
+                                        prefs.setLocalBackupEnabled(it)
+                                    },
+                                )
+                                AppDropdownPreference(
+                                    title = tr("backup.interval"),
+                                    items = intervalLabels,
+                                    selectedIndex = intervalOptions.indexOf(intervalHours).coerceAtLeast(0),
+                                    onSelectedIndexChange = { idx ->
+                                        intervalHours = intervalOptions[idx]
+                                        prefs.setLocalBackupIntervalHours(intervalHours)
+                                    },
+                                )
+                                AppDropdownPreference(
+                                    title = tr("backup.keep"),
+                                    items = keepLabels,
+                                    selectedIndex = keepOptions.indexOf(keepCount).coerceAtLeast(0),
+                                    onSelectedIndexChange = { idx ->
+                                        keepCount = keepOptions[idx]
+                                        prefs.setLocalBackupKeep(keepCount)
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("backup.wifi_only"),
+                                    checked = wifiOnly,
+                                    onCheckedChange = {
+                                        wifiOnly = it
+                                        prefs.setLocalBackupWifiOnly(it)
+                                    },
+                                )
+                            }
                         }
                     }
 
-                    item { SectionTitle(tr("backup.local_files_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            if (files.isEmpty()) {
-                                BasicComponent(title = tr("backup.files_empty"))
-                            } else {
-                                files.forEachIndexed { idx, file ->
-                                    BasicComponent(
-                                        title = file.name,
-                                        summary = "${dateFmt.format(Date(file.modified))} · ${formatBytes(file.size)}",
-                                        onClick = {
-                                            restoreTarget = file
-                                            tryReadForRestore(file, null)
-                                        },
-                                        endActions = {
-                                            IconButton(onClick = { deleteTarget = file }) {
-                                                Icon(iconDelete, tr("common.delete"), modifier = Modifier.size(18.dp), tint = MiuixTheme.colorScheme.error)
-                                            }
-                                        },
-                                    )
+                        CardSection(tr("backup.local_files_section")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                if (files.isEmpty()) {
+                                    BasicComponent(title = tr("backup.files_empty"))
+                                } else {
+                                    files.forEachIndexed { idx, file ->
+                                        BasicComponent(
+                                            title = file.name,
+                                            summary = "${dateFmt.format(Date(file.modified))} · ${formatBytes(file.size)}",
+                                            onClick = {
+                                                restoreTarget = file
+                                                tryReadForRestore(file, null)
+                                            },
+                                            endActions = {
+                                                IconButton(onClick = { deleteTarget = file }) {
+                                                    Icon(iconDelete, tr("common.delete"), modifier = Modifier.size(18.dp), tint = MiuixTheme.colorScheme.error)
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }

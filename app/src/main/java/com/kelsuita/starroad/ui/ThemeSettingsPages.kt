@@ -137,230 +137,235 @@ internal fun ThemeSettingsPage(
                         onSelectMode = { mode -> onUpdateAppearance(appearance.copy(themeMode = mode)) },
                     )
 
-                    SectionTitle(tr("theme.section_appearance"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        SwitchPreference(
-                            title = tr("theme.monet"),
-                            modifier = Modifier.preferenceFlashTarget("theme.monet"),
-                            summary = if (monetAvailable) tr("theme.monet_switch_summary") else tr("theme.custom_seed_only"),
-                            checked = appearance.monetEnabled,
-                            onCheckedChange = { value ->
-                                onUpdateAppearance(appearance.withMonet(value, monetAvailable))
-                            },
-                        )
-                        AnimatedVisibility(
-                            visible = appearance.monetEnabled,
-                            enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                            exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                        ) {
-                            Column {
-                                val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
-                                AppDropdownPreference(
-                                    title = tr("theme.key_color"),
-                                    modifier = Modifier.preferenceFlashTarget("theme.key_color"),
-                                    items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) +
-                                        KEY_COLOR_LABELS.map { tr(it) },
-                                    selectedIndex = (effectiveKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
-                                    onSelectedIndexChange = { idx ->
-                                        val mapped = if (monetAvailable) idx else idx + 1
-                                        onUpdateAppearance(appearance.copy(keyColorIndex = mapped))
-                                    },
-                                )
-                                SwitchPreference(
-                                    title = tr("theme.pure_black"),
-                                    modifier = Modifier.preferenceFlashTarget("theme.pure_black"),
-                                    summary = tr("theme.pure_black_summary"),
-                                    checked = appearance.pureBlackBackground,
-                                    onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackBackground = it)) },
-                                )
-                                AnimatedVisibility(
-                                    visible = effectiveKeyColor != 0,
-                                    enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
-                                    exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
-                                ) {
-                                    Column {
-                                        AppDropdownPreference(
-                                            title = tr("theme.palette_style"),
-                                            modifier = Modifier.preferenceFlashTarget("theme.palette_style"),
-                                            summary = tr("theme.monet_summary"),
-                                            items = ThemePaletteStyle.entries.map { it.name },
-                                            selectedIndex = appearance.paletteStyle.coerceIn(0, ThemePaletteStyle.entries.lastIndex),
-                                            onSelectedIndexChange = { idx ->
-                                                onUpdateAppearance(appearance.copy(paletteStyle = idx))
-                                            },
-                                        )
-                                        val currentStyle = ThemePaletteStyle.entries.getOrElse(appearance.paletteStyle) {
-                                            ThemePaletteStyle.TonalSpot
-                                        }
-                                        val isCmf = currentStyle == ThemePaletteStyle.Cmf
-                                        val isSpec2025 = currentStyle in Spec2025SupportedPaletteStyles
-                                        val (specItems, specIdx, specEnabled) = when {
-                                            isCmf -> Triple(listOf("Spec2026"), 0, false)
-                                            !isSpec2025 -> Triple(listOf(ThemeColorSpec.Spec2021.name), 0, false)
-                                            else -> Triple(
-                                                ThemeColorSpec.entries.map { it.name },
-                                                appearance.colorSpec.coerceIn(0, ThemeColorSpec.entries.lastIndex),
-                                                true,
+                    CardSection(tr("theme.section_appearance")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            SwitchPreference(
+                                title = tr("theme.monet"),
+                                modifier = Modifier.preferenceFlashTarget("theme.monet"),
+                                summary = if (monetAvailable) tr("theme.monet_switch_summary") else tr("theme.custom_seed_only"),
+                                checked = appearance.monetEnabled,
+                                onCheckedChange = { value ->
+                                    onUpdateAppearance(appearance.withMonet(value, monetAvailable))
+                                },
+                            )
+                            AnimatedVisibility(
+                                visible = appearance.monetEnabled,
+                                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                            ) {
+                                Column {
+                                    val effectiveKeyColor = appearance.withMonet(appearance.monetEnabled, monetAvailable).keyColorIndex
+                                    AppDropdownPreference(
+                                        title = tr("theme.key_color"),
+                                        modifier = Modifier.preferenceFlashTarget("theme.key_color"),
+                                        items = (if (monetAvailable) listOf(tr("theme.palette_default")) else emptyList()) +
+                                            KEY_COLOR_LABELS.map { tr(it) },
+                                        selectedIndex = (effectiveKeyColor - if (monetAvailable) 0 else 1).coerceAtLeast(0),
+                                        onSelectedIndexChange = { idx ->
+                                            val mapped = if (monetAvailable) idx else idx + 1
+                                            onUpdateAppearance(appearance.copy(keyColorIndex = mapped))
+                                        },
+                                    )
+                                    SwitchPreference(
+                                        title = tr("theme.pure_black"),
+                                        modifier = Modifier.preferenceFlashTarget("theme.pure_black"),
+                                        summary = tr("theme.pure_black_summary"),
+                                        checked = appearance.pureBlackBackground,
+                                        onCheckedChange = { onUpdateAppearance(appearance.copy(pureBlackBackground = it)) },
+                                    )
+                                    AnimatedVisibility(
+                                        visible = effectiveKeyColor != 0,
+                                        enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                                        exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
+                                    ) {
+                                        Column {
+                                            AppDropdownPreference(
+                                                title = tr("theme.palette_style"),
+                                                modifier = Modifier.preferenceFlashTarget("theme.palette_style"),
+                                                summary = tr("theme.monet_summary"),
+                                                items = ThemePaletteStyle.entries.map { it.name },
+                                                selectedIndex = appearance.paletteStyle.coerceIn(0, ThemePaletteStyle.entries.lastIndex),
+                                                onSelectedIndexChange = { idx ->
+                                                    onUpdateAppearance(appearance.copy(paletteStyle = idx))
+                                                },
+                                            )
+                                            val currentStyle = ThemePaletteStyle.entries.getOrElse(appearance.paletteStyle) {
+                                                ThemePaletteStyle.TonalSpot
+                                            }
+                                            val isCmf = currentStyle == ThemePaletteStyle.Cmf
+                                            val isSpec2025 = currentStyle in Spec2025SupportedPaletteStyles
+                                            val (specItems, specIdx, specEnabled) = when {
+                                                isCmf -> Triple(listOf("Spec2026"), 0, false)
+                                                !isSpec2025 -> Triple(listOf(ThemeColorSpec.Spec2021.name), 0, false)
+                                                else -> Triple(
+                                                    ThemeColorSpec.entries.map { it.name },
+                                                    appearance.colorSpec.coerceIn(0, ThemeColorSpec.entries.lastIndex),
+                                                    true,
+                                                )
+                                            }
+                                            AppDropdownPreference(
+                                                title = tr("theme.color_spec"),
+                                                modifier = Modifier.preferenceFlashTarget("theme.color_spec"),
+                                                summary = tr("theme.material3_palette"),
+                                                items = specItems,
+                                                selectedIndex = specIdx,
+                                                enabled = specEnabled,
+                                                onSelectedIndexChange = { idx ->
+                                                    onUpdateAppearance(appearance.copy(colorSpec = idx))
+                                                },
                                             )
                                         }
-                                        AppDropdownPreference(
-                                            title = tr("theme.color_spec"),
-                                            modifier = Modifier.preferenceFlashTarget("theme.color_spec"),
-                                            summary = tr("theme.material3_palette"),
-                                            items = specItems,
-                                            selectedIndex = specIdx,
-                                            enabled = specEnabled,
-                                            onSelectedIndexChange = { idx ->
-                                                onUpdateAppearance(appearance.copy(colorSpec = idx))
-                                            },
-                                        )
                                     }
                                 }
                             }
+                            SwitchPreference(
+                                title = tr("theme.blur"),
+                                modifier = Modifier.preferenceFlashTarget("theme.blur"),
+                                summary = if (blurCapable) tr("theme.blur_summary") else tr("theme.needs_android13"),
+                                enabled = blurCapable,
+                                checked = blurCapable && appearance.blurEnabled,
+                                onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
+                            )
+                            AppDropdownPreference(
+                                title = tr("theme.expense_income_color"),
+                                modifier = Modifier.preferenceFlashTarget("theme.expense_income_color"),
+                                items = listOf(tr("theme.color_red_green"), tr("theme.color_green_red")),
+                                selectedIndex = if (appearance.expenseRedIncomeGreen) 0 else 1,
+                                onSelectedIndexChange = { idx ->
+                                    onUpdateAppearance(appearance.copy(expenseRedIncomeGreen = idx == 0))
+                                },
+                            )
                         }
-                        SwitchPreference(
-                            title = tr("theme.blur"),
-                            modifier = Modifier.preferenceFlashTarget("theme.blur"),
-                            summary = if (blurCapable) tr("theme.blur_summary") else tr("theme.needs_android13"),
-                            enabled = blurCapable,
-                            checked = blurCapable && appearance.blurEnabled,
-                            onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
-                        )
-                        AppDropdownPreference(
-                            title = tr("theme.expense_income_color"),
-                            modifier = Modifier.preferenceFlashTarget("theme.expense_income_color"),
-                            items = listOf(tr("theme.color_red_green"), tr("theme.color_green_red")),
-                            selectedIndex = if (appearance.expenseRedIncomeGreen) 0 else 1,
-                            onSelectedIndexChange = { idx ->
-                                onUpdateAppearance(appearance.copy(expenseRedIncomeGreen = idx == 0))
-                            },
-                        )
                     }
 
-                    SectionTitle(tr("settings.interaction"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        ArrowPreference(
-                            title = tr("settings.navigation"),
-                            modifier = Modifier.preferenceFlashTarget("settings.navigation"),
-                            summary = tr("settings.navigation_summary"),
-                            onClick = onOpenNavBar,
-                        )
-                        SwitchPreference(
-                            title = tr("settings.predictive_back"),
-                            modifier = Modifier.preferenceFlashTarget("settings.predictive_back"),
-                            summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
-                            enabled = predictiveBackAvailable,
-                            checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
-                            onCheckedChange = { value ->
-                                onUpdateAppearance(appearance.copy(predictiveBackEnabled = value))
-                                if (Build.VERSION.SDK_INT >= 34) {
-                                    activity?.let { act ->
-                                        if (PredictiveBack.apply(act.applicationInfo, value)) act.recreate()
+                    CardSection(tr("settings.interaction")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = tr("settings.navigation"),
+                                modifier = Modifier.preferenceFlashTarget("settings.navigation"),
+                                summary = tr("settings.navigation_summary"),
+                                onClick = onOpenNavBar,
+                            )
+                            SwitchPreference(
+                                title = tr("settings.predictive_back"),
+                                modifier = Modifier.preferenceFlashTarget("settings.predictive_back"),
+                                summary = if (predictiveBackAvailable) tr("settings.predictive_back_summary") else tr("theme.needs_android13"),
+                                enabled = predictiveBackAvailable,
+                                checked = predictiveBackAvailable && appearance.predictiveBackEnabled,
+                                onCheckedChange = { value ->
+                                    onUpdateAppearance(appearance.copy(predictiveBackEnabled = value))
+                                    if (Build.VERSION.SDK_INT >= 34) {
+                                        activity?.let { act ->
+                                            if (PredictiveBack.apply(act.applicationInfo, value)) act.recreate()
+                                        }
                                     }
+                                },
+                            )
+                            AnimatedVisibility(
+                                visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
+                                enter = fadeIn() + expandVertically(),
+                                exit = fadeOut() + shrinkVertically(),
+                            ) {
+                                Column {
+                                    SwitchPreference(
+                                        title = tr("settings.predictive_back_fix"),
+                                        summary = tr("settings.predictive_back_fix_summary"),
+                                        checked = appearance.predictiveBackFix,
+                                        onCheckedChange = { onUpdateAppearance(appearance.copy(predictiveBackFix = it)) },
+                                    )
                                 }
-                            },
-                        )
-                        AnimatedVisibility(
-                            visible = appearance.predictiveBackEnabled && Build.VERSION.SDK_INT >= 34,
-                            enter = fadeIn() + expandVertically(),
-                            exit = fadeOut() + shrinkVertically(),
-                        ) {
-                            Column {
-                                SwitchPreference(
-                                    title = tr("settings.predictive_back_fix"),
-                                    summary = tr("settings.predictive_back_fix_summary"),
-                                    checked = appearance.predictiveBackFix,
-                                    onCheckedChange = { onUpdateAppearance(appearance.copy(predictiveBackFix = it)) },
-                                )
                             }
+                            SwitchPreference(
+                                title = tr("settings.swipe_back"),
+                                modifier = Modifier.preferenceFlashTarget("settings.swipe_back"),
+                                summary = tr("settings.swipe_back_summary"),
+                                checked = appearance.swipeBackEnabled,
+                                onCheckedChange = { onUpdateAppearance(appearance.copy(swipeBackEnabled = it)) },
+                            )
+                            AppDropdownPreference(
+                                title = tr("settings.pager_gesture"),
+                                modifier = Modifier.preferenceFlashTarget("settings.pager_gesture"),
+                                summary = tr("settings.pager_gesture_summary"),
+                                items = listOf(tr("settings.pager_gesture_native"), tr("settings.pager_gesture_cross_axis")),
+                                selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
+                                onSelectedIndexChange = { onUpdateAppearance(appearance.copy(pagerInterceptionMode = it)) },
+                            )
+                            PageScalePreference(
+                                scale = appearance.uiScale,
+                                onScaleChange = { onUpdateAppearance(appearance.copy(uiScale = it)) },
+                            )
                         }
-                        SwitchPreference(
-                            title = tr("settings.swipe_back"),
-                            modifier = Modifier.preferenceFlashTarget("settings.swipe_back"),
-                            summary = tr("settings.swipe_back_summary"),
-                            checked = appearance.swipeBackEnabled,
-                            onCheckedChange = { onUpdateAppearance(appearance.copy(swipeBackEnabled = it)) },
-                        )
-                        AppDropdownPreference(
-                            title = tr("settings.pager_gesture"),
-                            modifier = Modifier.preferenceFlashTarget("settings.pager_gesture"),
-                            summary = tr("settings.pager_gesture_summary"),
-                            items = listOf(tr("settings.pager_gesture_native"), tr("settings.pager_gesture_cross_axis")),
-                            selectedIndex = appearance.pagerInterceptionMode.coerceIn(0, 1),
-                            onSelectedIndexChange = { onUpdateAppearance(appearance.copy(pagerInterceptionMode = it)) },
-                        )
-                        PageScalePreference(
-                            scale = appearance.uiScale,
-                            onScaleChange = { onUpdateAppearance(appearance.copy(uiScale = it)) },
-                        )
                     }
 
-                    SectionTitle(tr("theme.section_home_nav"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        ArrowPreference(
-                            title = tr("custom_home.title"),
-                            modifier = Modifier.preferenceFlashTarget("custom_home.entry"),
-                            onClick = onOpenCustomHome,
-                        )
-                        AppDropdownPreference(
-                            title = tr("theme.nav_order"),
-                            modifier = Modifier.preferenceFlashTarget("theme.nav_order"),
-                            items = listOf(
-                                tr("theme.nav_order_0"),
-                                tr("theme.nav_order_1"),
-                                tr("theme.nav_order_2"),
-                            ),
-                            selectedIndex = displaySettings.dataDisplay.navOrderPreset.coerceIn(0, 2),
-                            onSelectedIndexChange = { idx ->
-                                onUpdateDisplay(
-                                    displaySettings.copy(
-                                        dataDisplay = displaySettings.dataDisplay.copy(navOrderPreset = idx),
-                                    ),
-                                )
-                            },
-                        )
+                    CardSection(tr("theme.section_home_nav")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = tr("custom_home.title"),
+                                modifier = Modifier.preferenceFlashTarget("custom_home.entry"),
+                                onClick = onOpenCustomHome,
+                            )
+                            AppDropdownPreference(
+                                title = tr("theme.nav_order"),
+                                modifier = Modifier.preferenceFlashTarget("theme.nav_order"),
+                                items = listOf(
+                                    tr("theme.nav_order_0"),
+                                    tr("theme.nav_order_1"),
+                                    tr("theme.nav_order_2"),
+                                ),
+                                selectedIndex = displaySettings.dataDisplay.navOrderPreset.coerceIn(0, 2),
+                                onSelectedIndexChange = { idx ->
+                                    onUpdateDisplay(
+                                        displaySettings.copy(
+                                            dataDisplay = displaySettings.dataDisplay.copy(navOrderPreset = idx),
+                                        ),
+                                    )
+                                },
+                            )
+                        }
                     }
 
-                    SectionTitle(tr("theme.section_data_display"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        ArrowPreference(
-                            title = tr("detail_style.title"),
-                            modifier = Modifier.preferenceFlashTarget("detail_style.entry"),
-                            onClick = onOpenDetailStyle,
-                        )
-                        SwitchPreference(
-                            title = tr("theme.hide_system_details"),
-                            modifier = Modifier.preferenceFlashTarget("theme.hide_system_details"),
-                            checked = displaySettings.dataDisplay.hideSystemDetails,
-                            onCheckedChange = {
-                                onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(hideSystemDetails = it)))
-                            },
-                        )
-                        SwitchPreference(
-                            title = tr("theme.show_record_time"),
-                            modifier = Modifier.preferenceFlashTarget("theme.show_record_time"),
-                            checked = displaySettings.dataDisplay.showRecordTime,
-                            onCheckedChange = {
-                                onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(showRecordTime = it)))
-                            },
-                        )
-                        SwitchPreference(
-                            title = tr("theme.short_date"),
-                            modifier = Modifier.preferenceFlashTarget("theme.short_date"),
-                            checked = displaySettings.dataDisplay.shortDate,
-                            onCheckedChange = {
-                                onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(shortDate = it)))
-                            },
-                        )
+                    CardSection(tr("theme.section_data_display")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = tr("detail_style.title"),
+                                modifier = Modifier.preferenceFlashTarget("detail_style.entry"),
+                                onClick = onOpenDetailStyle,
+                            )
+                            SwitchPreference(
+                                title = tr("theme.hide_system_details"),
+                                modifier = Modifier.preferenceFlashTarget("theme.hide_system_details"),
+                                checked = displaySettings.dataDisplay.hideSystemDetails,
+                                onCheckedChange = {
+                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(hideSystemDetails = it)))
+                                },
+                            )
+                            SwitchPreference(
+                                title = tr("theme.show_record_time"),
+                                modifier = Modifier.preferenceFlashTarget("theme.show_record_time"),
+                                checked = displaySettings.dataDisplay.showRecordTime,
+                                onCheckedChange = {
+                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(showRecordTime = it)))
+                                },
+                            )
+                            SwitchPreference(
+                                title = tr("theme.short_date"),
+                                modifier = Modifier.preferenceFlashTarget("theme.short_date"),
+                                checked = displaySettings.dataDisplay.shortDate,
+                                onCheckedChange = {
+                                    onUpdateDisplay(displaySettings.copy(dataDisplay = displaySettings.dataDisplay.copy(shortDate = it)))
+                                },
+                            )
+                        }
                     }
 
-                    SectionTitle(tr("theme.section_features"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        ArrowPreference(
-                            title = tr("features.title"),
-                            modifier = Modifier.preferenceFlashTarget("features.entry"),
-                            onClick = onOpenFeatureSwitches,
-                        )
+                    CardSection(tr("theme.section_features")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = tr("features.title"),
+                                modifier = Modifier.preferenceFlashTarget("features.entry"),
+                                onClick = onOpenFeatureSwitches,
+                            )
+                        }
                     }
                 }
             }
@@ -591,107 +596,111 @@ internal fun CustomHomeSettingsPage(
                         bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
-                    SectionTitle(tr("custom_home.section_cover"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        ArrowPreference(
-                            title = tr("book.manage.cover_pick"),
-                            modifier = Modifier.preferenceFlashTarget("custom_home.cover"),
-                            onClick = { coverPicker.launch("image/*") },
-                        )
-                        if (hasCover) {
+                    CardSection(tr("custom_home.section_cover")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             ArrowPreference(
-                                title = tr("book.manage.cover_clear"),
-                                onClick = {
-                                    scope.launch {
-                                        masterRepo.setBookCoverPath(currentBook.id, null)
-                                        onShowNotice(tr("common.saved"))
-                                    }
-                                },
+                                title = tr("book.manage.cover_pick"),
+                                modifier = Modifier.preferenceFlashTarget("custom_home.cover"),
+                                onClick = { coverPicker.launch("image/*") },
+                            )
+                            if (hasCover) {
+                                ArrowPreference(
+                                    title = tr("book.manage.cover_clear"),
+                                    onClick = {
+                                        scope.launch {
+                                            masterRepo.setBookCoverPath(currentBook.id, null)
+                                            onShowNotice(tr("common.saved"))
+                                        }
+                                    },
+                                )
+                            }
+                            AppDropdownPreference(
+                                title = tr("custom_home.cover_text"),
+                                items = listOf(tr("custom_home.cover_text_light"), tr("custom_home.cover_text_dark")),
+                                selectedIndex = if (home.coverTextDark) 1 else 0,
+                                onSelectedIndexChange = { idx -> updateHome { copy(coverTextDark = idx == 1) } },
+                            )
+                            SwitchPreference(
+                                title = tr("custom_home.cover_click_book"),
+                                checked = home.coverClickToBook,
+                                onCheckedChange = { updateHome { copy(coverClickToBook = it) } },
                             )
                         }
-                        AppDropdownPreference(
-                            title = tr("custom_home.cover_text"),
-                            items = listOf(tr("custom_home.cover_text_light"), tr("custom_home.cover_text_dark")),
-                            selectedIndex = if (home.coverTextDark) 1 else 0,
-                            onSelectedIndexChange = { idx -> updateHome { copy(coverTextDark = idx == 1) } },
-                        )
-                        SwitchPreference(
-                            title = tr("custom_home.cover_click_book"),
-                            checked = home.coverClickToBook,
-                            onCheckedChange = { updateHome { copy(coverClickToBook = it) } },
-                        )
                     }
 
-                    SectionTitle(tr("custom_home.section_metrics"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        AppDropdownPreference(
-                            title = tr("custom_home.metric_1"),
-                            modifier = Modifier.preferenceFlashTarget("custom_home.metrics"),
-                            items = metricLabels,
-                            selectedIndex = allMetrics.indexOfFirst { it.id == home.metric1Id }.coerceAtLeast(0),
-                            onSelectedIndexChange = { idx -> updateHome { copy(metric1Id = allMetrics[idx].id) } },
-                        )
-                        AppDropdownPreference(
-                            title = tr("custom_home.metric_2"),
-                            items = metricLabels,
-                            selectedIndex = allMetrics.indexOfFirst { it.id == home.metric2Id }.coerceAtLeast(0),
-                            onSelectedIndexChange = { idx -> updateHome { copy(metric2Id = allMetrics[idx].id) } },
-                        )
-                        AppDropdownPreference(
-                            title = tr("custom_home.metric_3"),
-                            items = metricLabels,
-                            selectedIndex = allMetrics.indexOfFirst { it.id == home.metric3Id }.coerceAtLeast(0),
-                            onSelectedIndexChange = { idx -> updateHome { copy(metric3Id = allMetrics[idx].id) } },
-                        )
+                    CardSection(tr("custom_home.section_metrics")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            AppDropdownPreference(
+                                title = tr("custom_home.metric_1"),
+                                modifier = Modifier.preferenceFlashTarget("custom_home.metrics"),
+                                items = metricLabels,
+                                selectedIndex = allMetrics.indexOfFirst { it.id == home.metric1Id }.coerceAtLeast(0),
+                                onSelectedIndexChange = { idx -> updateHome { copy(metric1Id = allMetrics[idx].id) } },
+                            )
+                            AppDropdownPreference(
+                                title = tr("custom_home.metric_2"),
+                                items = metricLabels,
+                                selectedIndex = allMetrics.indexOfFirst { it.id == home.metric2Id }.coerceAtLeast(0),
+                                onSelectedIndexChange = { idx -> updateHome { copy(metric2Id = allMetrics[idx].id) } },
+                            )
+                            AppDropdownPreference(
+                                title = tr("custom_home.metric_3"),
+                                items = metricLabels,
+                                selectedIndex = allMetrics.indexOfFirst { it.id == home.metric3Id }.coerceAtLeast(0),
+                                onSelectedIndexChange = { idx -> updateHome { copy(metric3Id = allMetrics[idx].id) } },
+                            )
+                        }
                     }
 
-                    SectionTitle(tr("custom_home.section_behavior"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        AppDropdownPreference(
-                            title = tr("custom_home.recent_count"),
-                            items = countLabels,
-                            selectedIndex = countOptions.indexOf(home.recentCount).coerceAtLeast(0),
-                            onSelectedIndexChange = { idx -> updateHome { copy(recentCount = countOptions[idx]) } },
-                        )
-                        AppDropdownPreference(
-                            title = tr("custom_home.pull_action"),
-                            items = pullOptions,
-                            selectedIndex = home.pullRefreshAction.coerceIn(0, pullOptions.lastIndex),
-                            onSelectedIndexChange = { idx -> updateHome { copy(pullRefreshAction = idx) } },
-                        )
-                        SwitchPreference(
-                            title = tr("custom_home.show_budget_card"),
-                            modifier = Modifier.preferenceFlashTarget("custom_home.budget_card"),
-                            checked = home.showBudgetCard,
-                            onCheckedChange = { updateHome { copy(showBudgetCard = it) } },
-                        )
-                        SwitchPreference(
-                            title = tr("custom_home.hide_budget_more"),
-                            checked = home.hideBudgetMore,
-                            onCheckedChange = { updateHome { copy(hideBudgetMore = it) } },
-                        )
+                    CardSection(tr("custom_home.section_behavior")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            AppDropdownPreference(
+                                title = tr("custom_home.recent_count"),
+                                items = countLabels,
+                                selectedIndex = countOptions.indexOf(home.recentCount).coerceAtLeast(0),
+                                onSelectedIndexChange = { idx -> updateHome { copy(recentCount = countOptions[idx]) } },
+                            )
+                            AppDropdownPreference(
+                                title = tr("custom_home.pull_action"),
+                                items = pullOptions,
+                                selectedIndex = home.pullRefreshAction.coerceIn(0, pullOptions.lastIndex),
+                                onSelectedIndexChange = { idx -> updateHome { copy(pullRefreshAction = idx) } },
+                            )
+                            SwitchPreference(
+                                title = tr("custom_home.show_budget_card"),
+                                modifier = Modifier.preferenceFlashTarget("custom_home.budget_card"),
+                                checked = home.showBudgetCard,
+                                onCheckedChange = { updateHome { copy(showBudgetCard = it) } },
+                            )
+                            SwitchPreference(
+                                title = tr("custom_home.hide_budget_more"),
+                                checked = home.hideBudgetMore,
+                                onCheckedChange = { updateHome { copy(hideBudgetMore = it) } },
+                            )
+                        }
                     }
 
-                    SectionTitle(tr("custom_home.section_module_order"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     val order = remember(home.moduleOrder) {
                         (home.moduleOrder.filter { it in HomeModuleIds.activeModules } + HomeModuleIds.activeModules).distinct()
                     }
-                    DragReorderCard(
-                        items = order,
-                        itemKey = { it },
-                        onReorder = { next -> updateHome { copy(moduleOrder = next) } },
-                    ) { id, _ ->
-                        BasicComponent(
-                            title = homeModuleLabel(id),
-                            startAction = {
-                                Icon(
-                                    imageVector = iconDragHandle,
-                                    contentDescription = null,
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    modifier = Modifier.padding(end = 6.dp).size(18.dp),
-                                )
-                            },
-                        )
+                    CardSection(tr("custom_home.section_module_order")) {
+                        DragReorderCard(
+                            items = order,
+                            itemKey = { it },
+                            onReorder = { next -> updateHome { copy(moduleOrder = next) } },
+                        ) { id, _ ->
+                            BasicComponent(
+                                title = homeModuleLabel(id),
+                                startAction = {
+                                    Icon(
+                                        imageVector = iconDragHandle,
+                                        contentDescription = null,
+                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        modifier = Modifier.padding(end = 6.dp).size(18.dp),
+                                    )
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -1003,61 +1012,57 @@ internal fun DeveloperOptionsPage(
                         exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                     ) {
                         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            SectionTitle(
-                                tr("settings.developer_interface"),
-                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                            LiquidBarBlurPreference(
-                                enabled = liquidEnabled,
-                                radius = appearance.liquidBarBlurRadius,
-                                onRadiusChange = { r -> onUpdateAppearance(appearance.copy(liquidBarBlurRadius = r)) },
-                                onRadiusChangeFinished = { },
-                            )
-                            SectionTitle(
-                                tr("settings.developer_more_info"),
-                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                            )
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                BasicComponent(
-                                    title = tr("settings.developer_branch"),
-                                    endActions = {
-                                        Text(
-                                            BuildConfig.BUILD_CHANNEL,
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                    },
+                            CardSection(tr("settings.developer_interface")) {
+                                LiquidBarBlurPreference(
+                                    enabled = liquidEnabled,
+                                    radius = appearance.liquidBarBlurRadius,
+                                    onRadiusChange = { r -> onUpdateAppearance(appearance.copy(liquidBarBlurRadius = r)) },
+                                    onRadiusChangeFinished = { },
                                 )
-                                BasicComponent(
-                                    title = tr("settings.developer_commit"),
-                                    endActions = {
-                                        Text(
-                                            BuildConfig.BUILD_COMMIT,
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                    },
-                                )
-                                BasicComponent(
-                                    title = tr("settings.developer_build_time"),
-                                    endActions = {
-                                        Text(
-                                            BuildConfig.BUILD_TIME,
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                    },
-                                )
-                                BasicComponent(
-                                    title = "Version code",
-                                    endActions = {
-                                        Text(
-                                            BuildConfig.VERSION_CODE.toString(),
-                                            style = MiuixTheme.textStyles.body2,
-                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                        )
-                                    },
-                                )
+                            }
+                            CardSection(tr("settings.developer_more_info")) {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    BasicComponent(
+                                        title = tr("settings.developer_branch"),
+                                        endActions = {
+                                            Text(
+                                                BuildConfig.BUILD_CHANNEL,
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                        },
+                                    )
+                                    BasicComponent(
+                                        title = tr("settings.developer_commit"),
+                                        endActions = {
+                                            Text(
+                                                BuildConfig.BUILD_COMMIT,
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                        },
+                                    )
+                                    BasicComponent(
+                                        title = tr("settings.developer_build_time"),
+                                        endActions = {
+                                            Text(
+                                                BuildConfig.BUILD_TIME,
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                        },
+                                    )
+                                    BasicComponent(
+                                        title = "Version code",
+                                        endActions = {
+                                            Text(
+                                                BuildConfig.VERSION_CODE.toString(),
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

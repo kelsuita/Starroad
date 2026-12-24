@@ -186,33 +186,35 @@ internal fun UrlSchemeDocsPage(
                             )
                         }
                     }
-                    item { SectionTitle(tr("scheme_docs.section_params"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            params.forEachIndexed { idx, (key, desc) ->
-                                BasicComponent(title = key, summary = desc)
+                        CardSection(tr("scheme_docs.section_params")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                params.forEachIndexed { idx, (key, desc) ->
+                                    BasicComponent(title = key, summary = desc)
+                                }
                             }
                         }
                     }
-                    item { SectionTitle(tr("scheme_docs.section_example"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
-                            Text(
-                                text = exampleUrl,
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(bottom = 12.dp),
-                            )
-                            Button(
-                                onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("starroad-url", exampleUrl))
-                                    onShowNotice(tr("scheme_docs.copied"))
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = ButtonDefaults.buttonColorsPrimary(),
-                            ) {
-                                Text(tr("scheme_docs.copy_example"), color = MiuixTheme.colorScheme.onPrimary)
+                        CardSection(tr("scheme_docs.section_example")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
+                                Text(
+                                    text = exampleUrl,
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(bottom = 12.dp),
+                                )
+                                Button(
+                                    onClick = {
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("starroad-url", exampleUrl))
+                                        onShowNotice(tr("scheme_docs.copied"))
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                ) {
+                                    Text(tr("scheme_docs.copy_example"), color = MiuixTheme.colorScheme.onPrimary)
+                                }
                             }
                         }
                     }

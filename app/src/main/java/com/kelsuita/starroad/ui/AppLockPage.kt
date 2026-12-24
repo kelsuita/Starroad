@@ -184,58 +184,59 @@ internal fun AppLockSettingsPage(
                         bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
-                    SectionTitle(tr("app_lock.section_security"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        SwitchPreference(
-                            title = tr("app_lock.title"),
-                            modifier = Modifier.preferenceFlashTarget("app_lock.toggle"),
-                            summary = tr("app_lock.summary"),
-                            checked = settings.enabled,
-                            onCheckedChange = { enable ->
-                                if (enable) {
-                                    dialogEnablePending = true
-                                    dialogRequiresCurrent = settings.hasPin
-                                    showCreateOrChangeDialog = true
-                                } else {
-                                    showDisableDialog = true
-                                }
-                            },
-                        )
-                        AnimatedVisibility(
-                            visible = settings.enabled,
-                            enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                            exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-                        ) {
-                            Column {
-                                ArrowPreference(
-                                    title = tr("app_lock.lock_now"),
-                                    summary = tr("app_lock.lock_now_summary"),
-                                    onClick = onLockNow,
-                                )
-                                SwitchPreference(
-                                    title = tr("app_lock.screen_off"),
-                                    summary = tr("app_lock.screen_off_summary"),
-                                    checked = settings.lockOnScreenOff,
-                                    onCheckedChange = { onUpdateSettings(settings.copy(lockOnScreenOff = it)) },
-                                )
-                                SwitchPreference(
-                                    title = tr("app_lock.persist"),
-                                    summary = tr("app_lock.persist_summary"),
-                                    checked = settings.persistUnlocked,
-                                    onCheckedChange = { onUpdateSettings(settings.copy(persistUnlocked = it)) },
-                                )
-                                AnimatedVisibility(
-                                    visible = settings.persistUnlocked,
-                                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-                                ) {
-                                    Column {
-                                        SwitchPreference(
-                                            title = tr("app_lock.lock_after_reboot"),
-                                            summary = tr("app_lock.lock_after_reboot_summary"),
-                                            checked = settings.lockAfterReboot,
-                                            onCheckedChange = { onUpdateSettings(settings.copy(lockAfterReboot = it)) },
-                                        )
+                    CardSection(tr("app_lock.section_security")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            SwitchPreference(
+                                title = tr("app_lock.title"),
+                                modifier = Modifier.preferenceFlashTarget("app_lock.toggle"),
+                                summary = tr("app_lock.summary"),
+                                checked = settings.enabled,
+                                onCheckedChange = { enable ->
+                                    if (enable) {
+                                        dialogEnablePending = true
+                                        dialogRequiresCurrent = settings.hasPin
+                                        showCreateOrChangeDialog = true
+                                    } else {
+                                        showDisableDialog = true
+                                    }
+                                },
+                            )
+                            AnimatedVisibility(
+                                visible = settings.enabled,
+                                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                            ) {
+                                Column {
+                                    ArrowPreference(
+                                        title = tr("app_lock.lock_now"),
+                                        summary = tr("app_lock.lock_now_summary"),
+                                        onClick = onLockNow,
+                                    )
+                                    SwitchPreference(
+                                        title = tr("app_lock.screen_off"),
+                                        summary = tr("app_lock.screen_off_summary"),
+                                        checked = settings.lockOnScreenOff,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(lockOnScreenOff = it)) },
+                                    )
+                                    SwitchPreference(
+                                        title = tr("app_lock.persist"),
+                                        summary = tr("app_lock.persist_summary"),
+                                        checked = settings.persistUnlocked,
+                                        onCheckedChange = { onUpdateSettings(settings.copy(persistUnlocked = it)) },
+                                    )
+                                    AnimatedVisibility(
+                                        visible = settings.persistUnlocked,
+                                        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                                        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                                    ) {
+                                        Column {
+                                            SwitchPreference(
+                                                title = tr("app_lock.lock_after_reboot"),
+                                                summary = tr("app_lock.lock_after_reboot_summary"),
+                                                checked = settings.lockAfterReboot,
+                                                onCheckedChange = { onUpdateSettings(settings.copy(lockAfterReboot = it)) },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -243,84 +244,88 @@ internal fun AppLockSettingsPage(
                     }
 
                     if (settings.enabled) {
-                        SectionTitle(tr("app_lock.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = autoLockLabel(settings.autoLockSeconds),
-                                modifier = Modifier.preferenceFlashTarget("app_lock.auto_lock"),
-                                summary = tr("app_lock.auto_summary"),
-                                onClick = { showAutoLockSheet = true },
-                            )
+                        CardSection(tr("app_lock.section_auto")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                ArrowPreference(
+                                    title = autoLockLabel(settings.autoLockSeconds),
+                                    modifier = Modifier.preferenceFlashTarget("app_lock.auto_lock"),
+                                    summary = tr("app_lock.auto_summary"),
+                                    onClick = { showAutoLockSheet = true },
+                                )
+                            }
                         }
 
-                        SectionTitle(tr("app_lock.section_biometric"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("app_lock.biometric"),
-                                modifier = Modifier.preferenceFlashTarget("app_lock.biometric"),
-                                summary = if (biometricAvailable || settings.biometricEnabled) {
-                                    tr("app_lock.biometric_summary")
-                                } else {
-                                    tr("app_lock.biometric_unavailable")
-                                },
-                                checked = settings.biometricEnabled,
-                                enabled = (biometricAvailable || settings.biometricEnabled) && !bioVerifying,
-                                onCheckedChange = ::requestBiometricEnable,
-                            )
-                            AnimatedVisibility(
-                                visible = settings.biometricEnabled,
-                                enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
-                                exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
-                            ) {
-                                Column {
-                                    SwitchPreference(
-                                        title = tr("app_lock.biometric_confirm"),
-                                        summary = tr("app_lock.biometric_confirm_summary"),
-                                        checked = settings.biometricRequireConfirmation,
-                                        onCheckedChange = { onUpdateSettings(settings.copy(biometricRequireConfirmation = it)) },
-                                    )
-                                    ArrowPreference(
-                                        title = tr("app_lock.auto_biometric"),
-                                        summary = tr(if (settings.autoUnlockBiometric) "app_lock.auto_biometric_on" else "app_lock.auto_biometric_off"),
-                                        onClick = { showAutoBioSheet = true },
-                                    )
-                                    ArrowPreference(
-                                        title = tr("app_lock.biometric_timeout"),
-                                        summary = biometricTimeoutLabel(settings.biometricTimeoutSeconds),
-                                        onClick = { showBioTimeoutSheet = true },
-                                    )
+                        CardSection(tr("app_lock.section_biometric")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                SwitchPreference(
+                                    title = tr("app_lock.biometric"),
+                                    modifier = Modifier.preferenceFlashTarget("app_lock.biometric"),
+                                    summary = if (biometricAvailable || settings.biometricEnabled) {
+                                        tr("app_lock.biometric_summary")
+                                    } else {
+                                        tr("app_lock.biometric_unavailable")
+                                    },
+                                    checked = settings.biometricEnabled,
+                                    enabled = (biometricAvailable || settings.biometricEnabled) && !bioVerifying,
+                                    onCheckedChange = ::requestBiometricEnable,
+                                )
+                                AnimatedVisibility(
+                                    visible = settings.biometricEnabled,
+                                    enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                                    exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
+                                ) {
+                                    Column {
+                                        SwitchPreference(
+                                            title = tr("app_lock.biometric_confirm"),
+                                            summary = tr("app_lock.biometric_confirm_summary"),
+                                            checked = settings.biometricRequireConfirmation,
+                                            onCheckedChange = { onUpdateSettings(settings.copy(biometricRequireConfirmation = it)) },
+                                        )
+                                        ArrowPreference(
+                                            title = tr("app_lock.auto_biometric"),
+                                            summary = tr(if (settings.autoUnlockBiometric) "app_lock.auto_biometric_on" else "app_lock.auto_biometric_off"),
+                                            onClick = { showAutoBioSheet = true },
+                                        )
+                                        ArrowPreference(
+                                            title = tr("app_lock.biometric_timeout"),
+                                            summary = biometricTimeoutLabel(settings.biometricTimeoutSeconds),
+                                            onClick = { showBioTimeoutSheet = true },
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        SectionTitle(tr("app_lock.section_password"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            ArrowPreference(
-                                title = tr("app_lock.change_password"),
-                                onClick = {
-                                    dialogEnablePending = false
-                                    dialogRequiresCurrent = true
-                                    showCreateOrChangeDialog = true
-                                },
-                            )
-                            ArrowPreference(
-                                title = tr("app_lock.backup_before_forgot"),
-                                summary = tr("app_lock.backup_before_forgot_summary"),
-                                onClick = onOpenBackup,
-                            )
+                        CardSection(tr("app_lock.section_password")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                ArrowPreference(
+                                    title = tr("app_lock.change_password"),
+                                    onClick = {
+                                        dialogEnablePending = false
+                                        dialogRequiresCurrent = true
+                                        showCreateOrChangeDialog = true
+                                    },
+                                )
+                                ArrowPreference(
+                                    title = tr("app_lock.backup_before_forgot"),
+                                    summary = tr("app_lock.backup_before_forgot_summary"),
+                                    onClick = onOpenBackup,
+                                )
+                            }
                         }
                     }
 
                     // Privacy section is ALWAYS visible regardless of whether AppLock is enabled.
-                    SectionTitle(tr("app_lock.section_privacy"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        SwitchPreference(
-                            title = tr("app_lock.allow_screenshots"),
-                            modifier = Modifier.preferenceFlashTarget("app_lock.screenshot"),
-                            summary = tr("app_lock.allow_screenshots_summary"),
-                            checked = settings.allowScreenshots,
-                            onCheckedChange = { onUpdateSettings(settings.copy(allowScreenshots = it)) },
-                        )
+                    CardSection(tr("app_lock.section_privacy")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            SwitchPreference(
+                                title = tr("app_lock.allow_screenshots"),
+                                modifier = Modifier.preferenceFlashTarget("app_lock.screenshot"),
+                                summary = tr("app_lock.allow_screenshots_summary"),
+                                checked = settings.allowScreenshots,
+                                onCheckedChange = { onUpdateSettings(settings.copy(allowScreenshots = it)) },
+                            )
+                        }
                     }
                 }
             }

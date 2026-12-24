@@ -165,40 +165,39 @@ internal fun BookManagePage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        SectionTitle(tr("book.manage.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp)
-                    }
-                    item {
-                        DragReorderCard(
-                            items = books,
-                            itemKey = { it.id },
-                            onReorder = { ordered ->
-                                scope.launch { masterRepo.reorderBooks(ordered.map { it.id }) }
-                            },
-                        ) { book, _ ->
-                            val isCurrent = book.id == currentBookId
-                            val curCode = curList.firstOrNull { it.id.toInt() == book.currencyId }?.code ?: "CNY"
-                            BasicComponent(
-                                title = book.name,
-                                summary = curCode,
-                                startAction = {
-                                    ColoredSymbolBadge(
-                                        icon = iconBook,
-                                        color = if (isCurrent) MiuixTheme.colorScheme.primary else SettingsAccents.Gray,
-                                        sizeDp = 34,
-                                        iconSizeDp = 18,
-                                        cornerDp = 10,
-                                    )
+                        CardSection(tr("book.manage.drag_hint")) {
+                            DragReorderCard(
+                                items = books,
+                                itemKey = { it.id },
+                                onReorder = { ordered ->
+                                    scope.launch { masterRepo.reorderBooks(ordered.map { it.id }) }
                                 },
-                                endActions = {
-                                    if (isCurrent) {
-                                        Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                    }
-                                    IconButton(onClick = { openEditor(book) }) {
-                                        Icon(iconEdit, tr("book.manage.edit"), modifier = Modifier.size(18.dp))
-                                    }
-                                },
-                                onClick = { onSwitchBook(book.id) },
-                            )
+                            ) { book, _ ->
+                                val isCurrent = book.id == currentBookId
+                                val curCode = curList.firstOrNull { it.id.toInt() == book.currencyId }?.code ?: "CNY"
+                                BasicComponent(
+                                    title = book.name,
+                                    summary = curCode,
+                                    startAction = {
+                                        ColoredSymbolBadge(
+                                            icon = iconBook,
+                                            color = if (isCurrent) MiuixTheme.colorScheme.primary else SettingsAccents.Gray,
+                                            sizeDp = 34,
+                                            iconSizeDp = 18,
+                                            cornerDp = 10,
+                                        )
+                                    },
+                                    endActions = {
+                                        if (isCurrent) {
+                                            Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                        }
+                                        IconButton(onClick = { openEditor(book) }) {
+                                            Icon(iconEdit, tr("book.manage.edit"), modifier = Modifier.size(18.dp))
+                                        }
+                                    },
+                                    onClick = { onSwitchBook(book.id) },
+                                )
+                            }
                         }
                     }
                 }

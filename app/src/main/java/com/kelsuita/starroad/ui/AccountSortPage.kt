@@ -126,12 +126,7 @@ internal fun AccountSortPage(
 
                     if (effectiveGroups.isNotEmpty()) {
                         item(key = "sort_groups") {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                SectionTitle(
-                                    tr("account.sort.groups_section"),
-                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                    afterSpacing = 0.dp,
-                                )
+                            CardSection(tr("account.sort.groups_section")) {
                                 DragReorderCard(
                                     items = effectiveGroups,
                                     itemKey = { it.id },
@@ -152,12 +147,7 @@ internal fun AccountSortPage(
 
                     if (settings.accountSortMode == 0 && activeAccounts.isNotEmpty()) {
                         item(key = "sort_accounts") {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                SectionTitle(
-                                    tr("account.sort.accounts_section"),
-                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                    afterSpacing = 0.dp,
-                                )
+                            CardSection(tr("account.sort.accounts_section")) {
                                 DragReorderCard(
                                     items = activeAccounts,
                                     itemKey = { it.id },

@@ -200,12 +200,7 @@ internal fun AutoAccountingPage(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "sec_a11y") {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            SectionTitle(
-                                tr("auto.section_a11y"),
-                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                afterSpacing = 0.dp,
-                            )
+                        CardSection(tr("auto.section_a11y")) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,
@@ -332,12 +327,7 @@ internal fun AutoAccountingPage(
                     }
 
                     item(key = "sec_vector") {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            SectionTitle(
-                                tr("auto.section_vector"),
-                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                afterSpacing = 0.dp,
-                            )
+                        CardSection(tr("auto.section_vector")) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 cornerRadius = AppCardRadius,

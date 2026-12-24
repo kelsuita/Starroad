@@ -64,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
@@ -210,9 +211,9 @@ internal fun CycleListPage(
                     } else {
                         if (activePlans.isNotEmpty()) {
                             item(key = "cycle_active_title") {
-                                SectionTitle(
+                                SmallTitle(
                                     text = tr("cycle.section_active", activePlans.size),
-                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                    insideMargin = SectionTitlePadding,
                                 )
                             }
                             items(activePlans, key = { "active_${it.id}" }) { plan ->
@@ -807,35 +808,33 @@ internal fun CycleEditPage(
                         )
                     }
 
-                    SectionTitle(
-                        text = tr("cycle.section_schedule"),
-                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = AppCardRadius,
-                        insideMargin = PaddingValues(0.dp),
-                    ) {
-                        BasicComponent(
-                            title = tr("cycle.field.frequency"),
-                            endActions = {
-                                Text(
-                                    frequencyLabel(frequencyType, parsedCustomDays),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                )
-                            },
-                            onClick = { showFreqSheet = true },
-                        )
-                        BasicComponent(
-                            title = tr("cycle.field.start_date"),
-                            endActions = {
-                                Text(
-                                    dayFmt.format(Date(startTimeMs)),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                )
-                            },
-                            onClick = { showStartDatePicker = true },
-                        )
+                    CardSection(tr("cycle.section_schedule")) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            BasicComponent(
+                                title = tr("cycle.field.frequency"),
+                                endActions = {
+                                    Text(
+                                        frequencyLabel(frequencyType, parsedCustomDays),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                onClick = { showFreqSheet = true },
+                            )
+                            BasicComponent(
+                                title = tr("cycle.field.start_date"),
+                                endActions = {
+                                    Text(
+                                        dayFmt.format(Date(startTimeMs)),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                onClick = { showStartDatePicker = true },
+                            )
+                        }
                     }
 
                     if (frequencyType == CycleEngine.FREQ_CUSTOM_DAYS) {
@@ -899,9 +898,9 @@ internal fun CycleEditPage(
                             }
                         }
                     } else {
-                        SectionTitle(
+                        SmallTitle(
                             text = tr("cycle.section_installment"),
-                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            insideMargin = SectionTitlePadding,
                         )
                         Card(
                             modifier = Modifier.fillMaxWidth(),

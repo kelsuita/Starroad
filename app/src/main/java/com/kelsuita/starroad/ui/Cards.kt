@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
@@ -52,30 +53,22 @@ internal val AppCardRadius = 20.dp
  * `Arrangement.spacedBy(afterSpacing)` leaves only Miuix's 8dp bottom title padding between
  * the title and the following card (matching Xingyuan's section spacing).
  */
-internal fun Modifier.sectionSpacingReduction(afterSpacing: Dp): Modifier = layout { measurable, constraints ->
-    val placeable = measurable.measure(constraints)
-    val reduced = (placeable.height - afterSpacing.roundToPx()).coerceAtLeast(0)
-    layout(placeable.width, reduced) {
-        placeable.place(0, 0)
-    }
-}
+internal val SectionTitlePadding = PaddingValues(start = 16.dp, top = 8.dp, bottom = 8.dp)
 
 /**
- * Section title above a large card group. Keeps Miuix [SmallTitle] typography/padding while
- * making the title-to-card gap 8dp (instead of 8dp + parent 12dp spacing).
+ * Starswish-aligned section wrapper: pairs a stock Miuix [SmallTitle] with its card(s) inside a
+ * plain [Column] so title-to-card spacing is always exact (8dp) without any negative-height hacks.
  */
 @Composable
-internal fun SectionTitle(
-    text: String,
+internal fun CardSection(
+    title: String,
     modifier: Modifier = Modifier,
-    insideMargin: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-    afterSpacing: Dp = 12.dp,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    SmallTitle(
-        text = text,
-        modifier = modifier.sectionSpacingReduction(afterSpacing),
-        insideMargin = insideMargin,
-    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        SmallTitle(text = title, insideMargin = SectionTitlePadding)
+        content()
+    }
 }
 
 /**

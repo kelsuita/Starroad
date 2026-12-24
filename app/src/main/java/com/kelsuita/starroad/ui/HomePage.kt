@@ -570,34 +570,31 @@ internal fun HomePage(
                                         }
                                     }
                                 } else {
-                                    item(key = "home_recent_title") {
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .sectionSpacingReduction(12.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            SmallTitle(
-                                                text = tr("home.recent_details"),
-                                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                            )
-                                            Text(
-                                                text = tr("home.more_details"),
-                                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                                color = MiuixTheme.colorScheme.primary,
-                                                modifier = Modifier
-                                                    .clickable(onClick = onOpenDetailList)
-                                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                                            )
-                                        }
-                                    }
-                                    item(key = "home_recent_card") {
-                                        Card(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            cornerRadius = AppCardRadius,
-                                            insideMargin = PaddingValues(0.dp),
-                                        ) {
+                                    item(key = "home_recent_details") {
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically,
+                                            ) {
+                                                SmallTitle(
+                                                    text = tr("home.recent_details"),
+                                                    insideMargin = SectionTitlePadding,
+                                                )
+                                                Text(
+                                                    text = tr("home.more_details"),
+                                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                    color = MiuixTheme.colorScheme.primary,
+                                                    modifier = Modifier
+                                                        .clickable(onClick = onOpenDetailList)
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp),
+                                                )
+                                            }
+                                            Card(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                cornerRadius = AppCardRadius,
+                                                insideMargin = PaddingValues(0.dp),
+                                            ) {
                                             recentDetails.forEach { item ->
                                                 val isExpense = item.detailType == 0
                                                 val isIncome = item.detailType == 1
@@ -675,6 +672,7 @@ internal fun HomePage(
                                                     onClick = { onEditDetail(item.id) },
                                                 )
                                             }
+                                        }
                                         }
                                     }
                                 }

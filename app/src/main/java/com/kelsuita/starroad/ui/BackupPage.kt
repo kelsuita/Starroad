@@ -244,30 +244,26 @@ internal fun BackupPage(
                         }
                     }
 
-                    item(key = "backup_logs_title") {
-                        SectionTitle(
-                            text = tr("backup.last_import_section"),
-                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                    item(key = "backup_logs_card") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(0.dp),
-                        ) {
-                            if (importLogs.isEmpty()) {
-                                BasicComponent(title = tr("backup.last_import_empty"))
-                            } else {
-                                importLogs.forEach { log ->
-                                    BasicComponent(
-                                        title = log.fileName.orEmpty(),
-                                        summary = tr(
-                                            "backup.last_import_item",
-                                            log.sourceVersion.orEmpty(),
-                                            dateFmt.format(Date(log.importedAtMs)),
-                                        ),
-                                    )
+                    item(key = "backup_logs") {
+                        CardSection(tr("backup.last_import_section")) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                if (importLogs.isEmpty()) {
+                                    BasicComponent(title = tr("backup.last_import_empty"))
+                                } else {
+                                    importLogs.forEach { log ->
+                                        BasicComponent(
+                                            title = log.fileName.orEmpty(),
+                                            summary = tr(
+                                                "backup.last_import_item",
+                                                log.sourceVersion.orEmpty(),
+                                                dateFmt.format(Date(log.importedAtMs)),
+                                            ),
+                                        )
+                                    }
                                 }
                             }
                         }

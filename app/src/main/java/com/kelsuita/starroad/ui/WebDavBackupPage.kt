@@ -239,59 +239,60 @@ internal fun WebDavBackupPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item { SectionTitle(tr("webdav.section_config"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
-                        Card(
-                            Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(16.dp),
-                        ) {
-                            androidx.compose.foundation.layout.Column(
-                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                        CardSection(tr("webdav.section_config")) {
+                            Card(
+                                Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(16.dp),
                             ) {
-                                TextField(
-                                    state = urlState,
-                                    label = tr("webdav.url"),
-                                    useLabelAsPlaceholder = true,
-                                    lineLimits = TextFieldLineLimits.SingleLine,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                TextField(
-                                    state = accountState,
-                                    label = tr("webdav.account"),
-                                    useLabelAsPlaceholder = true,
-                                    lineLimits = TextFieldLineLimits.SingleLine,
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                TextField(
-                                    state = passwordState,
-                                    label = tr("webdav.password"),
-                                    useLabelAsPlaceholder = true,
-                                    lineLimits = TextFieldLineLimits.SingleLine,
-                                    outputTransformation = StarroadPasswordMask,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                TextField(
-                                    state = secretState,
-                                    label = tr("webdav.auto_secret"),
-                                    useLabelAsPlaceholder = true,
-                                    lineLimits = TextFieldLineLimits.SingleLine,
-                                    outputTransformation = StarroadPasswordMask,
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                                Text(
-                                    text = tr("webdav.auto_secret_hint"),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                )
-                                Button(
-                                    onClick = ::saveAndTest,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColorsPrimary(),
+                                androidx.compose.foundation.layout.Column(
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Text(tr("webdav.save_and_test"), color = MiuixTheme.colorScheme.onPrimary)
+                                    TextField(
+                                        state = urlState,
+                                        label = tr("webdav.url"),
+                                        useLabelAsPlaceholder = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    TextField(
+                                        state = accountState,
+                                        label = tr("webdav.account"),
+                                        useLabelAsPlaceholder = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    TextField(
+                                        state = passwordState,
+                                        label = tr("webdav.password"),
+                                        useLabelAsPlaceholder = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        outputTransformation = StarroadPasswordMask,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    TextField(
+                                        state = secretState,
+                                        label = tr("webdav.auto_secret"),
+                                        useLabelAsPlaceholder = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        outputTransformation = StarroadPasswordMask,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Text(
+                                        text = tr("webdav.auto_secret_hint"),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                    Button(
+                                        onClick = ::saveAndTest,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        colors = ButtonDefaults.buttonColorsPrimary(),
+                                    ) {
+                                        Text(tr("webdav.save_and_test"), color = MiuixTheme.colorScheme.onPrimary)
+                                    }
                                 }
                             }
                         }
@@ -310,86 +311,88 @@ internal fun WebDavBackupPage(
                         }
                     }
 
-                    item { SectionTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            SwitchPreference(
-                                title = tr("backup.auto_enabled"),
-                                summary = when {
-                                    failure != null -> tr(failure!!.first)
-                                    lastAt > 0L -> tr("backup.last_time", dateFmt.format(Date(lastAt)))
-                                    else -> tr("backup.last_never")
-                                },
-                                checked = autoEnabled,
-                                onCheckedChange = {
-                                    autoEnabled = it
-                                    prefs.setWebDavBackupEnabled(it)
-                                    WebDavBackupScheduler.ensure(context, prefs)
-                                },
-                            )
-                            AppDropdownPreference(
-                                title = tr("backup.interval"),
-                                items = intervalLabels,
-                                selectedIndex = intervalOptions.indexOf(intervalHours).coerceAtLeast(0),
-                                onSelectedIndexChange = { idx ->
-                                    intervalHours = intervalOptions[idx]
-                                    prefs.setWebDavBackupIntervalHours(intervalHours)
-                                    WebDavBackupScheduler.ensure(context, prefs)
-                                },
-                            )
-                            AppDropdownPreference(
-                                title = tr("backup.keep"),
-                                items = keepLabels,
-                                selectedIndex = keepOptions.indexOf(keepCount).coerceAtLeast(0),
-                                onSelectedIndexChange = { idx ->
-                                    keepCount = keepOptions[idx]
-                                    prefs.setWebDavBackupKeep(keepCount)
-                                },
-                            )
-                            SwitchPreference(
-                                title = tr("backup.wifi_only"),
-                                checked = wifiOnly,
-                                onCheckedChange = {
-                                    wifiOnly = it
-                                    prefs.setWebDavBackupWifiOnly(it)
-                                },
-                            )
-                            SwitchPreference(
-                                title = tr("quicksync.title"),
-                                summary = tr("quicksync.summary"),
-                                checked = quickSyncEnabled,
-                                onCheckedChange = { enable ->
-                                    if (enable && !prefs.quickSyncNoticeShown()) {
-                                        showQuickSyncNotice = true
-                                    } else {
-                                        quickSyncEnabled = enable
-                                        prefs.setQuickSyncEnabled(enable)
-                                    }
-                                },
-                            )
+                        CardSection(tr("backup.section_auto")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                SwitchPreference(
+                                    title = tr("backup.auto_enabled"),
+                                    summary = when {
+                                        failure != null -> tr(failure!!.first)
+                                        lastAt > 0L -> tr("backup.last_time", dateFmt.format(Date(lastAt)))
+                                        else -> tr("backup.last_never")
+                                    },
+                                    checked = autoEnabled,
+                                    onCheckedChange = {
+                                        autoEnabled = it
+                                        prefs.setWebDavBackupEnabled(it)
+                                        WebDavBackupScheduler.ensure(context, prefs)
+                                    },
+                                )
+                                AppDropdownPreference(
+                                    title = tr("backup.interval"),
+                                    items = intervalLabels,
+                                    selectedIndex = intervalOptions.indexOf(intervalHours).coerceAtLeast(0),
+                                    onSelectedIndexChange = { idx ->
+                                        intervalHours = intervalOptions[idx]
+                                        prefs.setWebDavBackupIntervalHours(intervalHours)
+                                        WebDavBackupScheduler.ensure(context, prefs)
+                                    },
+                                )
+                                AppDropdownPreference(
+                                    title = tr("backup.keep"),
+                                    items = keepLabels,
+                                    selectedIndex = keepOptions.indexOf(keepCount).coerceAtLeast(0),
+                                    onSelectedIndexChange = { idx ->
+                                        keepCount = keepOptions[idx]
+                                        prefs.setWebDavBackupKeep(keepCount)
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("backup.wifi_only"),
+                                    checked = wifiOnly,
+                                    onCheckedChange = {
+                                        wifiOnly = it
+                                        prefs.setWebDavBackupWifiOnly(it)
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("quicksync.title"),
+                                    summary = tr("quicksync.summary"),
+                                    checked = quickSyncEnabled,
+                                    onCheckedChange = { enable ->
+                                        if (enable && !prefs.quickSyncNoticeShown()) {
+                                            showQuickSyncNotice = true
+                                        } else {
+                                            quickSyncEnabled = enable
+                                            prefs.setQuickSyncEnabled(enable)
+                                        }
+                                    },
+                                )
+                            }
                         }
                     }
 
-                    item { SectionTitle(tr("webdav.remote_files"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            if (remoteList.isEmpty()) {
-                                BasicComponent(title = tr("backup.files_empty"))
-                            } else {
-                                remoteList.forEachIndexed { idx, file ->
-                                    BasicComponent(
-                                        title = file.name,
-                                        summary = "${if (file.modified > 0L) dateFmt.format(Date(file.modified)) else "--"} · ${formatBytes(file.length)}",
-                                        onClick = {
-                                            restoreTarget = file
-                                            tryRestore(file, null)
-                                        },
-                                        endActions = {
-                                            IconButton(onClick = { deleteTarget = file }) {
-                                                Icon(iconDelete, tr("common.delete"), modifier = Modifier.size(18.dp), tint = MiuixTheme.colorScheme.error)
-                                            }
-                                        },
-                                    )
+                        CardSection(tr("webdav.remote_files")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                if (remoteList.isEmpty()) {
+                                    BasicComponent(title = tr("backup.files_empty"))
+                                } else {
+                                    remoteList.forEachIndexed { idx, file ->
+                                        BasicComponent(
+                                            title = file.name,
+                                            summary = "${if (file.modified > 0L) dateFmt.format(Date(file.modified)) else "--"} · ${formatBytes(file.length)}",
+                                            onClick = {
+                                                restoreTarget = file
+                                                tryRestore(file, null)
+                                            },
+                                            endActions = {
+                                                IconButton(onClick = { deleteTarget = file }) {
+                                                    Icon(iconDelete, tr("common.delete"), modifier = Modifier.size(18.dp), tint = MiuixTheme.colorScheme.error)
+                                                }
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }

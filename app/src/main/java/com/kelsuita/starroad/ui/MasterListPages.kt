@@ -105,15 +105,16 @@ internal fun TagManagePage(
                     if (tags.isEmpty()) {
                         item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
                     } else {
-                        item { SectionTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp) }
                         item {
-                            DragReorderCard(tags, { it.id }, { ordered -> scope.launch { masterRepo.reorderTags(ordered.map { it.id }) } }) { tag, _ ->
-                                BasicComponent(
-                                    title = tag.name,
-                                    startAction = { ColoredSymbolBadge(iconTags, categoryBadgeColor(tag.color), 30, 16, 8) },
-                                    endActions = { Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions) },
-                                    onClick = { openEdit(tag) },
-                                )
+                            CardSection(tr("master.drag_hint")) {
+                                DragReorderCard(tags, { it.id }, { ordered -> scope.launch { masterRepo.reorderTags(ordered.map { it.id }) } }) { tag, _ ->
+                                    BasicComponent(
+                                        title = tag.name,
+                                        startAction = { ColoredSymbolBadge(iconTags, categoryBadgeColor(tag.color), 30, 16, 8) },
+                                        endActions = { Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+                                        onClick = { openEdit(tag) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -206,15 +207,16 @@ internal fun ShopManagePage(
                     if (shops.isEmpty()) {
                         item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
                     } else {
-                        item { SectionTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp) }
                         item {
-                            DragReorderCard(shops, { it.id }, { ordered -> scope.launch { masterRepo.reorderShops(ordered.map { it.id }) } }) { shop, _ ->
-                                BasicComponent(
-                                    title = shop.name,
-                                    startAction = { ColoredSymbolBadge(iconStore, SettingsAccents.Orange, 30, 16, 8) },
-                                    endActions = { Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions) },
-                                    onClick = { openEdit(shop) },
-                                )
+                            CardSection(tr("master.drag_hint")) {
+                                DragReorderCard(shops, { it.id }, { ordered -> scope.launch { masterRepo.reorderShops(ordered.map { it.id }) } }) { shop, _ ->
+                                    BasicComponent(
+                                        title = shop.name,
+                                        startAction = { ColoredSymbolBadge(iconStore, SettingsAccents.Orange, 30, 16, 8) },
+                                        endActions = { Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+                                        onClick = { openEdit(shop) },
+                                    )
+                                }
                             }
                         }
                     }
@@ -296,16 +298,17 @@ internal fun MemberManagePage(
                     contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp + navBarBottomPadding()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item { SectionTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp) }
                     item {
-                        DragReorderCard(members, { it.id }, { ordered -> scope.launch { masterRepo.reorderMembers(ordered.map { it.id }) } }) { member, _ ->
-                            BasicComponent(
-                                title = member.name,
-                                summary = if (member.isDefault != 0) tr("master.member.default_badge") else null,
-                                startAction = { ColoredSymbolBadge(iconMembers, SettingsAccents.Teal, 30, 16, 8) },
-                                endActions = { Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions) },
-                                onClick = { openEdit(member) },
-                            )
+                        CardSection(tr("master.drag_hint")) {
+                            DragReorderCard(members, { it.id }, { ordered -> scope.launch { masterRepo.reorderMembers(ordered.map { it.id }) } }) { member, _ ->
+                                BasicComponent(
+                                    title = member.name,
+                                    summary = if (member.isDefault != 0) tr("master.member.default_badge") else null,
+                                    startAction = { ColoredSymbolBadge(iconMembers, SettingsAccents.Teal, 30, 16, 8) },
+                                    endActions = { Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions) },
+                                    onClick = { openEdit(member) },
+                                )
+                            }
                         }
                     }
                 }

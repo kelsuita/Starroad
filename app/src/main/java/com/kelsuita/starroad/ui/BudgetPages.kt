@@ -693,36 +693,37 @@ internal fun BudgetEditPage(
                         )
                     }
 
-                    SectionTitle(tr("budget.section_filters"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                        BasicComponent(
-                            title = tr("chart.dim.small"),
-                            endActions = {
-                                Text(filterCountLabel(selectedSmallIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                            },
-                            onClick = { filterSheetKind = BudgetEngine.KIND_SMALL_CATEGORY },
-                        )
-                        BasicComponent(
-                            title = tr("chart.dim.account"),
-                            endActions = {
-                                Text(filterCountLabel(selectedAccountIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                            },
-                            onClick = { filterSheetKind = BudgetEngine.KIND_ACCOUNT },
-                        )
-                        BasicComponent(
-                            title = tr("chart.dim.tag"),
-                            endActions = {
-                                Text(filterCountLabel(selectedTagIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                            },
-                            onClick = { filterSheetKind = BudgetEngine.KIND_TAG },
-                        )
-                        BasicComponent(
-                            title = tr("chart.dim.shop"),
-                            endActions = {
-                                Text(filterCountLabel(selectedShopIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                            },
-                            onClick = { filterSheetKind = BudgetEngine.KIND_SHOP },
-                        )
+                    CardSection(tr("budget.section_filters")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            BasicComponent(
+                                title = tr("chart.dim.small"),
+                                endActions = {
+                                    Text(filterCountLabel(selectedSmallIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                },
+                                onClick = { filterSheetKind = BudgetEngine.KIND_SMALL_CATEGORY },
+                            )
+                            BasicComponent(
+                                title = tr("chart.dim.account"),
+                                endActions = {
+                                    Text(filterCountLabel(selectedAccountIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                },
+                                onClick = { filterSheetKind = BudgetEngine.KIND_ACCOUNT },
+                            )
+                            BasicComponent(
+                                title = tr("chart.dim.tag"),
+                                endActions = {
+                                    Text(filterCountLabel(selectedTagIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                },
+                                onClick = { filterSheetKind = BudgetEngine.KIND_TAG },
+                            )
+                            BasicComponent(
+                                title = tr("chart.dim.shop"),
+                                endActions = {
+                                    Text(filterCountLabel(selectedShopIds.size), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                },
+                                onClick = { filterSheetKind = BudgetEngine.KIND_SHOP },
+                            )
+                        }
                     }
 
                     Button(

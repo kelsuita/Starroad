@@ -110,40 +110,38 @@ internal fun ChartSettingsPage(
                         )
                     }
 
-                    SectionTitle(
-                        text = tr("chart.settings.section_period"),
-                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = AppCardRadius,
-                        insideMargin = PaddingValues(0.dp),
-                    ) {
-                        BasicComponent(
-                            title = tr("chart.settings.month_start"),
-                            modifier = Modifier.preferenceFlashTarget("chart.month_start"),
-                            endActions = {
-                                Text(
-                                    tr("chart.settings.month_start_value", monthStart.coerceIn(1, 28)),
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                )
-                            },
-                            onClick = {
-                                draftMonthStart = monthStart.coerceIn(1, 28)
-                                showMonthPicker = true
-                            },
-                        )
-                        BasicComponent(
-                            title = tr("chart.settings.week_start"),
-                            modifier = Modifier.preferenceFlashTarget("chart.week_start"),
-                            endActions = {
-                                Text(
-                                    weekNames[(weekStart.coerceIn(1, 7)) - 1],
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                                )
-                            },
-                            onClick = { showWeekPicker = true },
-                        )
+                    CardSection(tr("chart.settings.section_period")) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            BasicComponent(
+                                title = tr("chart.settings.month_start"),
+                                modifier = Modifier.preferenceFlashTarget("chart.month_start"),
+                                endActions = {
+                                    Text(
+                                        tr("chart.settings.month_start_value", monthStart.coerceIn(1, 28)),
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                onClick = {
+                                    draftMonthStart = monthStart.coerceIn(1, 28)
+                                    showMonthPicker = true
+                                },
+                            )
+                            BasicComponent(
+                                title = tr("chart.settings.week_start"),
+                                modifier = Modifier.preferenceFlashTarget("chart.week_start"),
+                                endActions = {
+                                    Text(
+                                        weekNames[(weekStart.coerceIn(1, 7)) - 1],
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                    )
+                                },
+                                onClick = { showWeekPicker = true },
+                            )
+                        }
                     }
 
                     Text(
@@ -291,21 +289,19 @@ internal fun CustomChartHomePage(
                         )
                     }
 
-                    SectionTitle(
-                        text = tr("chart.settings.card_order"),
-                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                    )
-                    DragReorderCard(
-                        items = order,
-                        itemKey = { it },
-                        onReorder = { next -> onUpdate(config.copy(cardOrder = next)) },
-                    ) { cardId, _ ->
-                        BasicComponent(
-                            title = chartCardLabel(cardId),
-                            startAction = {
-                                Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                            },
-                        )
+                    CardSection(tr("chart.settings.card_order")) {
+                        DragReorderCard(
+                            items = order,
+                            itemKey = { it },
+                            onReorder = { next -> onUpdate(config.copy(cardOrder = next)) },
+                        ) { cardId, _ ->
+                            BasicComponent(
+                                title = chartCardLabel(cardId),
+                                startAction = {
+                                    Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                },
+                            )
+                        }
                     }
                     Text(
                         text = tr("chart.settings.card_order_hint"),
