@@ -33,6 +33,7 @@ class StarroadAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ruleCooldownMap = ConcurrentHashMap<String, Long>()
     private val windowLogCooldownMap = ConcurrentHashMap<String, Long>()
+    private val globalThrottle = AutoDedupPipeline.GlobalThrottle(500L)
 
     private lateinit var overlayHost: AutoOverlayHost
 
@@ -49,7 +50,10 @@ class StarroadAccessibilityService : AccessibilityService() {
     private var lastPackageName: String = ""
 
     @Volatile
-    private var lastHandledPageKey: String = ""
+    private var lastScreenFingerprint: String = ""
+
+    @Volatile
+    private var lastResultSignature: String = ""
 
     @Volatile
     private var lastDuplicateToastTime: Long = 0L
@@ -83,10 +87,11 @@ class StarroadAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Reset same-page lock as soon as the user switches to another app (like Xiaoxing).
+        // Layer 1: Reset screen fingerprint & result signature when switching apps.
         if (pkg != lastPackageName) {
             lastPackageName = pkg
-            lastHandledPageKey = ""
+            lastScreenFingerprint = ""
+            lastResultSignature = ""
         }
 
         val logEnabled = AutoTrackConfig.isLogEnabled(this)
@@ -178,13 +183,16 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         if (!assistantEnabled || !hasRule) return
 
-        val pageFingerprint = buildString {
-            for (n in snapshot.nodes) {
-                val dt = n.displayText
-                if (dt.isNotEmpty()) append(dt).append('|')
-            }
-        }.hashCode()
-        val currentPageKey = "$pkg|$pageFingerprint"
+        // Layer 1: Noise-resistant screen text fingerprint & >=50% common-prefix stability check.
+        val currFingerprint = AutoDedupPipeline.buildScreenFingerprint(
+            snapshot.nodes.map { it.displayText },
+        )
+        if (lastScreenFingerprint.isNotEmpty() &&
+            !AutoDedupPipeline.isSameScreen(lastScreenFingerprint, currFingerprint)
+        ) {
+            lastResultSignature = ""
+        }
+        lastScreenFingerprint = currFingerprint
 
         val rules = A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
         val fallbackMatch = {
@@ -210,10 +218,6 @@ class StarroadAccessibilityService : AccessibilityService() {
             !blocked
         }
         if (match == null) {
-            // User navigated to a non-matching page inside the same app -> unlock previous page.
-            if (lastHandledPageKey.isNotEmpty() && lastHandledPageKey != currentPageKey) {
-                lastHandledPageKey = ""
-            }
             return
         }
 
@@ -223,15 +227,6 @@ class StarroadAccessibilityService : AccessibilityService() {
             return
         }
 
-        // 2) Same-screen lock: only suppresses re-popping while staying on the exact same screen.
-        // Leaving to another screen or app clears `lastHandledPageKey` automatically.
-        if (currentPageKey == lastHandledPageKey) {
-            return
-        }
-
-        lastHandledPageKey = currentPageKey
-        ruleCooldownMap["${match.rule.id}|${(match.amount * 100.0).roundToLong()}"] = now
-
         val amountCents = (match.amount * 100.0).roundToLong()
         if (amountCents <= 0L) return
 
@@ -240,7 +235,30 @@ class StarroadAccessibilityService : AccessibilityService() {
             A11yRule.TX_TYPE_TRANSFER -> 2
             else -> 0
         }
-        val txTime = if (match.timeMillis > 0L) match.timeMillis else now
+
+        // Layer 2: Same-screen result signature check — silently skip repeated scans of the same result.
+        val resultSig = AutoDedupPipeline.buildResultSignature(
+            pkg = pkg,
+            detailType = detailType,
+            amountCents = amountCents,
+            assetText = match.assetText,
+            remark = match.remark,
+            timeRaw = match.timeRaw,
+        )
+        if (resultSig == lastResultSignature) {
+            return
+        }
+
+        // Layer 5: 500ms global throttle preventing overlapping popup dispatches.
+        if (!globalThrottle.tryAcquire(now)) {
+            return
+        }
+
+        lastResultSignature = resultSig
+        ruleCooldownMap["${match.rule.id}|$amountCents"] = now
+
+        val hasParsedTime = match.timeMillis > 0L
+        val txTime = if (hasParsedTime) match.timeMillis else now
 
         AutoTrackLogManager.log(
             this,
@@ -249,7 +267,7 @@ class StarroadAccessibilityService : AccessibilityService() {
         )
 
         serviceScope.launch {
-            handleMatchedTransaction(match, detailType, amountCents, txTime, pkg)
+            handleMatchedTransaction(match, detailType, amountCents, txTime, hasParsedTime, pkg)
         }
     }
 
@@ -258,19 +276,64 @@ class StarroadAccessibilityService : AccessibilityService() {
         detailType: Int,
         amountCents: Long,
         txTime: Long,
+        hasParsedTime: Boolean,
         pkg: String,
     ) {
         val db = StarroadDatabase.getInstance(applicationContext)
-        if (AutoDedupEngine.isDuplicate(applicationContext, db, detailType, amountCents, txTime)) {
-            AutoTrackLogManager.log(applicationContext, "Dedup", "拦截重复账单 ¥${"%.2f".format(match.amount)}", "WARN")
-            val nowMs = System.currentTimeMillis()
-            if (nowMs - lastDuplicateToastTime > 3_000L) {
-                lastDuplicateToastTime = nowMs
-                mainHandler.post {
-                    Toast.makeText(applicationContext, "该笔账单已记录", Toast.LENGTH_SHORT).show()
-                }
+        when (val dedup = AutoDedupEngine.check(applicationContext, db, pkg, detailType, amountCents, txTime, hasParsedTime)) {
+            is AutoDedupResult.ShortCircuit -> {
+                AutoTrackLogManager.log(
+                    applicationContext,
+                    "Dedup",
+                    "Layer3 平台短时间同金额静默跳过 ¥${"%.2f".format(match.amount)} (#${dedup.existingId})",
+                    "INFO",
+                )
+                return
             }
-            return
+
+            is AutoDedupResult.Duplicate -> {
+                AutoTrackLogManager.log(
+                    applicationContext,
+                    "Dedup",
+                    "拦截重复账单 ¥${"%.2f".format(match.amount)} (${dedup.reason})",
+                    "WARN",
+                )
+                if (!AutoTrackConfig.isRepeatShowEditEnabled(applicationContext)) {
+                    val nowMs = System.currentTimeMillis()
+                    if (nowMs - lastDuplicateToastTime > 3_000L) {
+                        lastDuplicateToastTime = nowMs
+                        mainHandler.post {
+                            Toast.makeText(applicationContext, "该笔账单已记录", Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    return
+                }
+                val existing = db.detailDao().getById(dedup.existingId)
+                if (!::overlayHost.isInitialized) {
+                    overlayHost = AutoOverlayHost(this)
+                }
+                overlayHost.show(
+                    AutoConfirmPayload(
+                        bookId = existing?.bookId ?: 1L,
+                        detailType = existing?.detailType ?: detailType,
+                        amountCents = existing?.amountCents ?: amountCents,
+                        timeMs = existing?.timeMs ?: txTime,
+                        bigId = existing?.bigTypeId ?: 0L,
+                        smallId = existing?.smallTypeId ?: 0L,
+                        accountId = existing?.accountId ?: 0L,
+                        account2Id = existing?.account2Id ?: 0L,
+                        remark = existing?.remark ?: match.remark,
+                        ruleName = match.rule.name,
+                        existingDetailId = dedup.existingId,
+                    ),
+                    onDismissed = {
+                        lastWindowDismissTime = System.currentTimeMillis()
+                    },
+                )
+                return
+            }
+
+            AutoDedupResult.None -> Unit
         }
 
         val bookId = db.appConfigDao().get("current_book_id")?.toLongOrNull()?.takeIf { it > 0L }

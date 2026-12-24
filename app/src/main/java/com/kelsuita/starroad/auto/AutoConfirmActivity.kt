@@ -206,6 +206,7 @@ internal fun AutoConfirmSheetHost(
     initAccount2Id: Long,
     initRemark: String,
     ruleName: String,
+    existingDetailId: Long = 0L,
     onCollapsedChanged: (Boolean) -> Unit = {},
     onClose: () -> Unit,
     onSaved: (String) -> Unit,
@@ -303,6 +304,7 @@ internal fun AutoConfirmSheetHost(
         scope.launch {
             val book = database.bookDao().getById(bookId)
             val form = DetailForm(
+                editId = existingDetailId.takeIf { it > 0L },
                 bookId = bookId,
                 detailType = detailType,
                 source = 1,
@@ -507,6 +509,21 @@ internal fun AutoConfirmSheetHost(
                                 .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
+                            // 0. Duplicate record banner (Layer 5 auto_repeat edit mode)
+                            if (existingDetailId > 0L) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = AppCardRadius,
+                                    insideMargin = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                                ) {
+                                    Text(
+                                        text = tr("auto.repeat_banner"),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+
                             // 1. Type segmented bar (Expense / Income / Transfer / Borrow)
                             SegmentedTypeRow(
                                 tabs = typeTabs,

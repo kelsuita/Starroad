@@ -116,6 +116,7 @@ internal fun AutoAccountingPage(
     var autoAssetEnabled by remember { mutableStateOf(AutoTrackConfig.isAutoAssetEnabled(context)) }
     var dedupEnabled by remember { mutableStateOf(AutoTrackConfig.isDedupEnabled(context)) }
     var dedupWindowMin by remember { mutableIntStateOf(AutoTrackConfig.dedupWindowMinutes(context)) }
+    var repeatShowEdit by remember { mutableStateOf(AutoTrackConfig.isRepeatShowEditEnabled(context)) }
     var logEnabled by remember { mutableStateOf(AutoTrackConfig.isLogEnabled(context)) }
 
     var vecEnabled by remember { mutableStateOf(VectorConfig.isEnabled(context)) }
@@ -302,6 +303,15 @@ internal fun AutoAccountingPage(
                                             val m = dedupOptions[idx]
                                             AutoTrackConfig.setDedupWindowMinutes(context, m)
                                             dedupWindowMin = m
+                                        },
+                                    )
+                                    SwitchPreference(
+                                        title = tr("auto.repeat_edit"),
+                                        summary = tr("auto.repeat_edit_summary"),
+                                        checked = repeatShowEdit,
+                                        onCheckedChange = {
+                                            AutoTrackConfig.setRepeatShowEditEnabled(context, it)
+                                            repeatShowEdit = it
                                         },
                                     )
                                 }

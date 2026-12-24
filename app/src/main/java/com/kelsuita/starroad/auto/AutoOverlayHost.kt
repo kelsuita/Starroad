@@ -49,6 +49,7 @@ internal data class AutoConfirmPayload(
     val account2Id: Long,
     val remark: String,
     val ruleName: String,
+    val existingDetailId: Long = 0L,
 )
 
 /**
@@ -153,6 +154,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                     initAccount2Id = payload.account2Id,
                                     initRemark = payload.remark,
                                     ruleName = payload.ruleName,
+                                    existingDetailId = payload.existingDetailId,
                                     onCollapsedChanged = { collapsed ->
                                         mainHandler.post { applyWindowMode(collapsed) }
                                     },
