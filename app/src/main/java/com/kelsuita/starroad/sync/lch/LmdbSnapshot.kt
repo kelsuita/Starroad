@@ -88,7 +88,7 @@ internal class LmdbSnapshot private constructor(
     private fun overflowValue(pgno: Long, dataSize: Int): ByteArray {
         require(pgno in 2 until maxPage()) { "LMDB 溢出页号超出范围：$pgno" }
         val pageOffset = pageOffset(pgno)
-        val pages = u32(pageOffset + PAGE_HEADER_FLAGS)
+        val pages = u32(pageOffset + PAGE_HEADER_LOWER)
         require(pages > 0) { "LMDB 溢出页长度无效" }
         require(pages * pageSize - PAGE_HEADER_BYTES >= dataSize) { "LMDB 溢出页长度不足" }
         val start = pageOffset + PAGE_HEADER_BYTES
