@@ -75,6 +75,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -158,6 +159,17 @@ internal fun AccountsPage(
         }
     }
 
+    val moreEntries = listOf(
+        DropdownEntry(
+            listOf(
+                DropdownItem(text = tr("account.title_new"), onClick = onOpenAddAccount),
+                DropdownItem(text = tr("account.sort.title"), onClick = onOpenSortAccounts),
+                DropdownItem(text = tr("accounts.menu.hidden"), onClick = { showHiddenSheet = true }),
+                DropdownItem(text = tr("accounts.menu.expand_toggle"), onClick = ::toggleAllGroups),
+            ),
+        ),
+    )
+
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
             modifier = Modifier
@@ -182,33 +194,38 @@ internal fun AccountsPage(
                             contentDescription = tr("accounts.menu.search"),
                         )
                         val isTopBarGlass = LocalTopBarGlass.current
-                        // Follow official Miuix example (MainPageTopBarActions): anchor cornerRadius uses
-                        // GlassTopAppBarDefaults.ButtonSize / 2 and GlassIconButton keeps its default 44dp size.
-                        val moreModifier = Modifier.glassPopupAnchor(
-                            anchor = moreAnchor,
-                            cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
-                            floating = isTopBarGlass,
-                        )
-                        val moreIcon: @Composable () -> Unit = {
-                            Icon(
-                                imageVector = iconMore,
-                                contentDescription = tr("common.more"),
-                                tint = MiuixTheme.colorScheme.onSurface,
-                                modifier = Modifier.size(28.dp).glassPopupAnchorContent(moreAnchor),
-                            )
-                        }
                         if (isTopBarGlass) {
+                            // Official Miuix example (MainPageTopBarActions): GlassIconButton + glassPopupAnchor;
+                            // anchor cornerRadius uses GlassTopAppBarDefaults.ButtonSize / 2.
                             GlassIconButton(
-                                onClick = { showMoreMenu = true },
-                                modifier = moreModifier,
-                                content = moreIcon,
+                                onClick = { showMoreMenu = !showMoreMenu },
+                                modifier = Modifier.glassPopupAnchor(
+                                    anchor = moreAnchor,
+                                    cornerRadius = GlassTopAppBarDefaults.ButtonSize / 2,
+                                    floating = true,
+                                ),
+                                content = {
+                                    Icon(
+                                        imageVector = iconMore,
+                                        contentDescription = tr("common.more"),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(28.dp).glassPopupAnchorContent(moreAnchor),
+                                    )
+                                },
                             )
                         } else {
-                            IconButton(
-                                onClick = { showMoreMenu = true },
-                                modifier = moreModifier,
-                                content = moreIcon,
-                            )
+                            // Blur off -> official non-glass OverlayIconDropdownMenu (regular menu).
+                            OverlayIconDropdownMenu(
+                                entries = moreEntries,
+                                collapseOnSelection = true,
+                            ) {
+                                Icon(
+                                    imageVector = iconMore,
+                                    contentDescription = tr("common.more"),
+                                    tint = MiuixTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
                         }
                     },
                 )
@@ -329,29 +346,22 @@ internal fun AccountsPage(
         }
         }
 
-        GlassIconDropdownMenu(
-            show = showMoreMenu,
-            onDismissRequest = { showMoreMenu = false },
-            anchor = moreAnchor,
-            anchorContent = {
-                Icon(iconMore, contentDescription = null, modifier = Modifier.size(28.dp))
-            },
-            entries = listOf(
-                DropdownEntry(
-                    listOf(
-                        DropdownItem(text = tr("account.title_new"), onClick = onOpenAddAccount),
-                        DropdownItem(text = tr("account.sort.title"), onClick = onOpenSortAccounts),
-                        DropdownItem(text = tr("accounts.menu.hidden"), onClick = { showHiddenSheet = true }),
-                        DropdownItem(text = tr("accounts.menu.expand_toggle"), onClick = ::toggleAllGroups),
-                    ),
-                ),
-            ),
-            // Must sample the sibling page-level backdrop recorded on Scaffold (not the outer
-            // app-level LocalModalBackdrop, which records this popup's own subtree and would
-            // trigger self-sampling guard and lose blur/fill). Matches official Miuix MainPage.
-            backdrop = if (blurActive) pageBackdrop else null,
-            collapseOnSelection = true,
-        )
+        if (blurActive) {
+            GlassIconDropdownMenu(
+                show = showMoreMenu,
+                onDismissRequest = { showMoreMenu = false },
+                anchor = moreAnchor,
+                anchorContent = {
+                    Icon(iconMore, contentDescription = null, modifier = Modifier.size(28.dp))
+                },
+                entries = moreEntries,
+                // Must sample the sibling page-level backdrop recorded on Scaffold (not the outer
+                // app-level LocalModalBackdrop, which records this popup's own subtree and would
+                // trigger self-sampling guard and lose blur/fill). Matches official Miuix MainPage.
+                backdrop = pageBackdrop,
+                collapseOnSelection = true,
+            )
+        }
     }
 
     AppBottomSheet(
