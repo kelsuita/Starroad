@@ -55,12 +55,12 @@ class LchImporterGoldenTest {
 
         val snapshot = ObjectBoxReader.read(decrypted.databaseBytes)
         assertEquals(46, snapshot.schema.size)
-        assertEquals(3438, snapshot.totalRecords)
+        assertEquals(3441, snapshot.totalRecords)
         assertTrue("Expected ObjectBox ToMany relation pairs", snapshot.totalRelationPairs > 1000)
 
         val mapped = LchMapper.map(snapshot, lchFile.name, decrypted.sourceVersion)
-        assertEquals(3438, mapped.totalRecords)
-        assertEquals(2544, mapped.mappedRecords)
+        assertEquals(3441, mapped.totalRecords)
+        assertEquals(2547, mapped.mappedRecords)
         assertTrue(mapped.residualRecords < 100)
         assertEquals(0, mapped.autoRuleRecords)
         assertTrue(mapped.importedSettings.syncedSettingCount >= 10)
@@ -112,13 +112,13 @@ class LchImporterGoldenTest {
 
         val snapshot = ObjectBoxReader.read(decrypted.databaseBytes)
         assertEquals(46, snapshot.schema.size)
-        assertEquals(3967, snapshot.totalRecords)
+        assertEquals(3970, snapshot.totalRecords)
         assertEquals(1957, snapshot.totalRelationPairs)
         assertEquals(1856, snapshot.relations["DetailEntity.members"]?.size)
         assertEquals(101, snapshot.relations["ItemTypeMemberMapEntity.members"]?.size)
 
         val mapped = LchMapper.map(snapshot, lchFile.name, decrypted.sourceVersion)
-        assertEquals(3967, mapped.totalRecords)
+        assertEquals(3970, mapped.totalRecords)
         assertEquals(1996, mapped.detailTotal)
         assertEquals(1888, mapped.detailActive)
         assertEquals(0, mapped.autoRuleRecords)

@@ -118,32 +118,37 @@ object ObjectBoxReader {
         val relationSets = LinkedHashMap<String, LinkedHashMap<Long, MutableSet<Long>>>()
 
         try {
-            // Pass 2: record keys (8 bytes, prefix = 0x18000000 | (eid << 2))
+            // Pass 2: record keys (8 bytes with 32-bit ID, or 12 bytes with 64-bit ID)
             // and ToMany relation keys (12 bytes, prefix = 0x08000000 | (relId << 2) | dir)
             for ((key, value) in entries) {
-                if (key.size == 8) {
+                if (key.size == 8 || key.size == 12) {
                     val prefix = u32be(key, 0)
-                    if ((prefix and 0xFF000000L) != 0x18000000L || prefix % 4L != 0L) continue
-                    val eid = ((prefix - 0x18000000L) / 4L).toInt()
-                    val entity = schema[eid] ?: error("Unknown entity id $eid")
-                    val row = decodeRecord(value, entity)
-                    val oid = u32be(key, 4)
-                    val idVal = (row["id"] as? JsonPrimitive)?.content?.toLongOrNull()
-                    require(idVal == oid) { "Record ID mismatch $eid:$oid (got $idVal)" }
-                    rowsByEid.getValue(eid).add(row)
-                } else if (key.size == 12) {
-                    val prefix = u32be(key, 0)
-                    if ((prefix and 0xFF000000L) != 0x08000000L) continue
-                    val flag = (prefix and 3L).toInt()
-                    if (flag != 0) continue // only collect forward owner -> target pairs
-                    val relationId = ((prefix and 0x00FFFFFCL) ushr 2).toInt()
-                    val relKey = KNOWN_RELATIONS[relationId] ?: continue
-                    val ownerId = u32be(key, 4)
-                    val targetId = u32be(key, 8)
-                    relationSets
-                        .getOrPut(relKey) { LinkedHashMap() }
-                        .getOrPut(ownerId) { LinkedHashSet() }
-                        .add(targetId)
+                    val top = prefix and 0xFF000000L
+                    if (top == 0x18000000L) {
+                        // ObjectBox uses 8-byte keys for 32-bit IDs (flag 0) and 12-byte keys
+                        // for 64-bit IDs such as timestamp-based IDs (flag 1).
+                        val flag = (prefix and 3L).toInt()
+                        if (key.size == 8 && flag != 0) continue
+                        if (key.size == 12 && flag != 1) continue
+                        val eid = ((prefix and 0x00FFFFFCL) ushr 2).toInt()
+                        val entity = schema[eid] ?: error("Unknown entity id $eid")
+                        val row = decodeRecord(value, entity)
+                        val oid = if (key.size == 8) u32be(key, 4) else i64be(key, 4)
+                        val idVal = (row["id"] as? JsonPrimitive)?.content?.toLongOrNull()
+                        require(idVal == oid) { "Record ID mismatch $eid:$oid (got $idVal)" }
+                        rowsByEid.getValue(eid).add(row)
+                    } else if (key.size == 12 && top == 0x08000000L) {
+                        val flag = (prefix and 3L).toInt()
+                        if (flag != 0) continue // only collect forward owner -> target pairs
+                        val relationId = ((prefix and 0x00FFFFFCL) ushr 2).toInt()
+                        val relKey = KNOWN_RELATIONS[relationId] ?: continue
+                        val ownerId = u32be(key, 4)
+                        val targetId = u32be(key, 8)
+                        relationSets
+                            .getOrPut(relKey) { LinkedHashMap() }
+                            .getOrPut(ownerId) { LinkedHashSet() }
+                            .add(targetId)
+                    }
                 }
             }
         } catch (e: Exception) {
@@ -229,6 +234,14 @@ object ObjectBoxReader {
             ((bytes[offset + 1].toLong() and 0xFFL) shl 16) or
             ((bytes[offset + 2].toLong() and 0xFFL) shl 8) or
             (bytes[offset + 3].toLong() and 0xFFL)
+
+    private fun i64be(bytes: ByteArray, offset: Int): Long {
+        var value = 0L
+        for (i in 0 until 8) {
+            value = (value shl 8) or (bytes[offset + i].toLong() and 0xFFL)
+        }
+        return value
+    }
 
     private class FbTable(private val data: ByteArray, posOverride: Int? = null) {
         private val buf = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
