@@ -73,7 +73,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RadioButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -180,13 +179,13 @@ internal fun AppLockSettingsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
                 ) {
-                    SmallTitle(tr("app_lock.section_security"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("app_lock.section_security"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("app_lock.title"),
@@ -245,7 +244,7 @@ internal fun AppLockSettingsPage(
                     }
 
                     if (settings.enabled) {
-                        SmallTitle(tr("app_lock.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                        SectionTitle(tr("app_lock.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             ArrowPreference(
                                 title = autoLockLabel(settings.autoLockSeconds),
@@ -255,7 +254,7 @@ internal fun AppLockSettingsPage(
                             )
                         }
 
-                        SmallTitle(tr("app_lock.section_biometric"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                        SectionTitle(tr("app_lock.section_biometric"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SwitchPreference(
                                 title = tr("app_lock.biometric"),
@@ -295,7 +294,7 @@ internal fun AppLockSettingsPage(
                             }
                         }
 
-                        SmallTitle(tr("app_lock.section_password"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                        SectionTitle(tr("app_lock.section_password"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             ArrowPreference(
                                 title = tr("app_lock.change_password"),
@@ -314,7 +313,7 @@ internal fun AppLockSettingsPage(
                     }
 
                     // Privacy section is ALWAYS visible regardless of whether AppLock is enabled.
-                    SmallTitle(tr("app_lock.section_privacy"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("app_lock.section_privacy"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("app_lock.allow_screenshots"),

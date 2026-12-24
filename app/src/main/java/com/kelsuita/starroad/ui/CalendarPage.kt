@@ -146,7 +146,11 @@ internal fun CalendarPage(
                 onSelect = { heatMode = it },
                 insideCard = true,
             )
-            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+            Card(
+                Modifier.fillMaxWidth(),
+                cornerRadius = AppCardRadius,
+                insideMargin = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(Modifier.fillMaxWidth()) {
                         weekLabels.forEach { label ->
@@ -321,7 +325,7 @@ internal fun CalendarPage(
                             .fillMaxSize()
                             .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                             .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item { gridCard() }

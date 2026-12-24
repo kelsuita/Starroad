@@ -199,7 +199,7 @@ internal fun CategoryManagePage(
                             },
                             expanded = false,
                             onExpandedChange = {},
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp),
                         ) {}
                     }
                     Row(
@@ -376,7 +376,7 @@ internal fun CategoryManagePage(
     ) { innerPadding ->
         val isSys = (editingBig?.isSystem ?: 0) != 0 || onlyIcon
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (isSys) {
@@ -439,7 +439,7 @@ internal fun CategoryManagePage(
     ) { innerPadding ->
         val isSys = (editingSmall?.isSystem ?: 0) != 0 || onlyIcon
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (isSys) {

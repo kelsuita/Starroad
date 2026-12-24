@@ -31,7 +31,7 @@ import androidx.compose.ui.zIndex
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Pure Compose long-press drag-to-reorder card container (no up/down move buttons per 搂5.5/搂5.6).
+ * Pure Compose long-press drag-to-reorder card container (no up/down move buttons per §5.5/§5.6).
  * Non-dragged rows spring into their new slots and the dragged row lifts with a shaped Miuix card
  * surface/shadow instead of a rectangular graphicsLayer shadow.
  */

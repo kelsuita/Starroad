@@ -815,10 +815,16 @@ internal fun StarroadApp(
                                         monthStart = monthStart,
                                         weekStart = weekStart,
                                         displaySettings = displaySettings,
+                                        configMap = configMap,
                                         amountsHidden = appearance.amountsHidden,
                                         onToggleAmountsHidden = onToggleAmountsHidden,
                                         onOpenAddAccount = { backStack.add(StarroadRoute.AccountEdit(null)) },
                                         onOpenChartSettings = { backStack.add(StarroadRoute.ChartSettings) },
+                                        onSaveChartSummary = { key, value ->
+                                            scope.launch {
+                                                database.appConfigDao().put(AppConfigEntity(key, value))
+                                            }
+                                        },
                                         onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
                                         onDrillDown = { req ->
                                             backStack.add(

@@ -40,7 +40,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -131,13 +130,13 @@ internal fun NotificationSettingsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
                 ) {
-                    SmallTitle(tr("notify.section_system"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("notify.section_system"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("notify.system_entry"),
@@ -153,7 +152,7 @@ internal fun NotificationSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("notify.section_reminders"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("notify.section_reminders"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ReminderRow(
                             title = tr("notify.daily_title"),

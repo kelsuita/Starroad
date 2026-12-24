@@ -22,7 +22,6 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -78,8 +77,8 @@ internal fun AccountSortPage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -107,7 +106,7 @@ internal fun AccountSortPage(
 
                     if (groups.isNotEmpty()) {
                         item {
-                            SmallTitle(tr("account.sort.groups_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                            SectionTitle(tr("account.sort.groups_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                             DragReorderCard(
                                 items = groups,
                                 itemKey = { it.id },
@@ -127,7 +126,7 @@ internal fun AccountSortPage(
 
                     if (settings.accountSortMode == 0 && accounts.isNotEmpty()) {
                         item {
-                            SmallTitle(tr("account.sort.accounts_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                            SectionTitle(tr("account.sort.accounts_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                             DragReorderCard(
                                 items = accounts,
                                 itemKey = { it.id },

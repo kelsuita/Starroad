@@ -80,8 +80,8 @@ internal fun MorePage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 24.dp,
                     ),

@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.TopAppBar
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassIconButton
@@ -49,6 +50,7 @@ internal fun StarroadTopAppBar(
     isContentScrolled: Boolean = false,
     scrollBehavior: ScrollBehavior? = null,
     centerObstructionStart: Dp = 0.dp,
+    titleAlpha: () -> Float = { 1f },
     navigationIcon: @Composable () -> Unit = {},
     actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -74,13 +76,32 @@ internal fun StarroadTopAppBar(
                 progressiveBlur = true,
                 bandBrush = bandBrush,
                 scrollBehavior = scrollBehavior,
+                titleAlpha = titleAlpha,
                 centerObstructionStart = centerObstructionStart,
                 contentModifier = contentModifier,
                 navigationIcon = resolvedNavigationIcon,
                 actions = actions,
             )
         }
+    } else if (!effectiveExpandable) {
+        val resolvedTitleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha())
+        CompositionLocalProvider(LocalTopBarGlass provides false) {
+            SmallTopAppBar(
+                title = title,
+                subtitle = subtitle,
+                modifier = Modifier
+                    .background(pageBackground)
+                    .then(contentModifier),
+                color = Color.Transparent,
+                titleColor = resolvedTitleColor,
+                scrollBehavior = scrollBehavior,
+                centerObstructionStart = centerObstructionStart,
+                navigationIcon = resolvedNavigationIcon,
+                actions = actions,
+            )
+        }
     } else {
+        val resolvedTitleColor = MiuixTheme.colorScheme.onSurface.copy(alpha = titleAlpha())
         CompositionLocalProvider(LocalTopBarGlass provides false) {
             TopAppBar(
                 title = title,
@@ -88,10 +109,10 @@ internal fun StarroadTopAppBar(
                 modifier = Modifier
                     .background(pageBackground)
                     .then(contentModifier),
-                expandable = effectiveExpandable,
+                expandable = true,
                 color = Color.Transparent,
-                titleColor = MiuixTheme.colorScheme.onSurface,
-                largeTitleColor = MiuixTheme.colorScheme.onSurface,
+                titleColor = resolvedTitleColor,
+                largeTitleColor = resolvedTitleColor,
                 scrollBehavior = scrollBehavior,
                 centerObstructionStart = centerObstructionStart,
                 navigationIcon = resolvedNavigationIcon,

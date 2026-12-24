@@ -61,8 +61,8 @@ internal fun AutoAccountingPage(
                 .padding(
                     top = innerPadding.calculateTopPadding() + 24.dp,
                     bottom = 24.dp,
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = 12.dp,
+                    end = 12.dp,
                 ),
             contentAlignment = Alignment.TopCenter,
         ) {

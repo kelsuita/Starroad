@@ -45,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -111,8 +110,8 @@ internal fun AccountingSettingsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -134,7 +133,7 @@ internal fun AccountingSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_set.section_accounting"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("acct_set.section_accounting"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("acct_set.preferences"),
@@ -154,7 +153,7 @@ internal fun AccountingSettingsPage(
                         ArrowPreference(title = tr("acct_set.currency_manage"), onClick = onOpenCurrencies)
                     }
 
-                    SmallTitle(tr("acct_set.section_voice"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("acct_set.section_voice"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_set.voice_remark"),
@@ -240,8 +239,8 @@ internal fun CreatePreferencesPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -279,7 +278,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_image"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("acct_pref.section_image"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("acct_pref.image_quality"),
@@ -295,7 +294,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_memory"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("acct_pref.section_memory"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.auto_remember_account"),
@@ -309,7 +308,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_keyboard"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("acct_pref.section_keyboard"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.keypad_haptic"),
@@ -334,7 +333,7 @@ internal fun CreatePreferencesPage(
                         )
                     }
 
-                    SmallTitle(tr("acct_pref.section_location"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("acct_pref.section_location"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("acct_pref.save_location"),
@@ -466,8 +465,8 @@ internal fun RemarkSettingsPage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -564,8 +563,8 @@ internal fun CommonRemarkManagePage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -690,8 +689,8 @@ internal fun ActionOptionsPage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -705,7 +704,7 @@ internal fun ActionOptionsPage(
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
                     }
-                    item { SmallTitle(tr("acct_action.row1"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
+                    item { SectionTitle(tr("acct_action.row1"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         ActionOptionsReorderCard(
                             options = settings.actionOptionsRow1,
@@ -718,7 +717,7 @@ internal fun ActionOptionsPage(
                             },
                         )
                     }
-                    item { SmallTitle(tr("acct_action.row2"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
+                    item { SectionTitle(tr("acct_action.row2"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         ActionOptionsReorderCard(
                             options = settings.actionOptionsRow2,
@@ -825,8 +824,8 @@ internal fun ReimbursementSettingsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -894,8 +893,8 @@ internal fun LinkSettingsPage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),

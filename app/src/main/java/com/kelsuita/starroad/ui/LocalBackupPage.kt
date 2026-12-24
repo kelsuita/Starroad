@@ -52,7 +52,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -222,8 +221,8 @@ internal fun LocalBackupPage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -260,7 +259,7 @@ internal fun LocalBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
+                    item { SectionTitle(tr("backup.section_auto"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SwitchPreference(
@@ -305,7 +304,7 @@ internal fun LocalBackupPage(
                         }
                     }
 
-                    item { SmallTitle(tr("backup.local_files_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
+                    item { SectionTitle(tr("backup.local_files_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             if (files.isEmpty()) {

@@ -393,7 +393,7 @@ internal fun DetailCreatePage(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                    .padding(top = innerPadding.calculateTopPadding() + 16.dp, start = 16.dp, end = 16.dp),
+                    .padding(top = innerPadding.calculateTopPadding() + 16.dp, start = 12.dp, end = 12.dp),
             ) {
                 CenteredContentBox {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

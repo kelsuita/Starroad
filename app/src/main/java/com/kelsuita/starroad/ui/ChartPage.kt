@@ -13,13 +13,18 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,11 +36,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.ChartCardIds
 import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.db.AccountEntity
@@ -62,7 +68,10 @@ import com.patrykandpatrick.vico.compose.cartesian.data.lineModel
 import com.patrykandpatrick.vico.compose.cartesian.layer.LineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
 import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
+import com.patrykandpatrick.vico.compose.cartesian.rememberVicoScrollState
+import com.patrykandpatrick.vico.compose.cartesian.rememberVicoZoomState
 import com.patrykandpatrick.vico.compose.common.Fill
+import com.patrykandpatrick.vico.compose.common.component.rememberLineComponent
 import com.patrykandpatrick.vico.compose.common.component.rememberTextComponent
 import com.patrykandpatrick.vico.compose.pie.PieChart
 import com.patrykandpatrick.vico.compose.pie.PieChartHost
@@ -80,10 +89,8 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.basic.TabRow
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -107,29 +114,44 @@ internal data class ChartDrillRequest(
 )
 
 @Composable
-private fun rememberChartPalette(): List<Color> {
-    val scheme = MiuixTheme.colorScheme
-    return remember(
-        scheme.primary,
-        scheme.error,
-        scheme.primaryContainer,
-        scheme.tertiaryContainer,
-        scheme.onTertiaryContainer,
-        scheme.secondary,
-        scheme.onPrimaryVariant,
-        scheme.onSurfaceVariantSummary,
-    ) {
-        listOf(
-            scheme.primary,
-            scheme.error,
-            scheme.primaryContainer,
-            scheme.tertiaryContainer,
-            scheme.onTertiaryContainer,
-            scheme.secondary,
-            scheme.onPrimaryVariant,
-            scheme.onSurfaceVariantSummary,
+private fun rememberChartPalette(isExpense: Boolean): List<Color> {
+    val expenseRed = LocalExpenseRedIncomeGreen.current
+    return remember(isExpense, expenseRed) {
+        val base = listOf(
+            Color(0xFFE55A42),
+            Color(0xFFE4B218),
+            Color(0xFFE49110),
+            Color(0xFF2AA6DA),
+            Color(0xFF237FD9),
+            Color(0xFFB4CD0E),
+            Color(0xFF0C8F85),
         )
+        val reverse = if (isExpense) !expenseRed else expenseRed
+        if (reverse) base.reversed() else base
     }
+}
+
+/** Original Xiaoxing chart line/bar colors (night variants use the softer translucent tones). */
+@Composable
+private fun chartLineColor(isExpense: Boolean, isBalance: Boolean = false): Color {
+    val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val expenseRed = LocalExpenseRedIncomeGreen.current
+    return when {
+        isBalance -> if (dark) Color(0xCC9CCAFF) else Color(0xE5237FD9)
+        isExpense == expenseRed -> if (dark) Color(0xCCFFB3B1) else Color(0xE5E55A42)
+        else -> if (dark) Color(0xCC50DE9E) else Color(0xE50C8F85)
+    }
+}
+
+@Composable
+private fun ChartDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .height(0.5.dp)
+            .background(MiuixTheme.colorScheme.surfaceContainerHighest),
+    )
 }
 
 /**
@@ -140,6 +162,7 @@ private fun rememberChartPalette(): List<Color> {
  * - Each breakdown card has dimension tabs, donut + legend, monthly trend line and a tappable
  *   textual summary row that drills into the detail list.
  */
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun ChartPage(
     books: List<BookEntity>,
@@ -151,10 +174,12 @@ internal fun ChartPage(
     monthStart: Int,
     weekStart: Int,
     displaySettings: DisplaySettings,
+    configMap: Map<String, String>,
     amountsHidden: Boolean,
     onToggleAmountsHidden: () -> Unit,
     onOpenAddAccount: () -> Unit,
     onOpenChartSettings: () -> Unit,
+    onSaveChartSummary: (String, String) -> Unit,
     onEditDetail: (Long) -> Unit,
     onDrillDown: (ChartDrillRequest) -> Unit,
     contentPadding: PaddingValues,
@@ -166,16 +191,16 @@ internal fun ChartPage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
-    val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
     var allBooksScope by remember { mutableStateOf(false) }
     var showScopeSheet by remember { mutableStateOf(false) }
     var showPeriodSheet by remember { mutableStateOf(false) }
+    var showSummarySheet by remember { mutableStateOf(false) }
     var periodMode by remember { mutableStateOf(ChartPeriodMode.MONTH) }
     var anchorDate by remember { mutableStateOf(today) }
     var expenseDim by remember { mutableStateOf(ChartDimension.SMALL_CATEGORY) }
     var incomeDim by remember { mutableStateOf(ChartDimension.SMALL_CATEGORY) }
+    val summaryInputState = rememberTextFieldState()
 
     val chartConfig = displaySettings.chart
     val features = displaySettings.features
@@ -280,6 +305,8 @@ internal fun ChartPage(
 
     val isCurrentPeriod = periodMode == ChartPeriodMode.ALL ||
         ChartEngine.activeRange(periodMode, today, monthStart, weekStart, zone) == activeRange
+    val summaryKey = "chart_summary:${if (allBooksScope) 0L else (currentBook?.id ?: 0L)}:$periodLabel"
+    val currentSummaryText = configMap[summaryKey].orEmpty()
 
     fun drillSlice(detailType: Int, dim: ChartDimension, slice: ChartSlice) {
         val req = when (dim) {
@@ -345,34 +372,18 @@ internal fun ChartPage(
         modifier = modifier.fillMaxSize(),
         containerColor = pageBackground,
         topBar = {
-            StarroadTopAppBar(
-                title = tr("chart.title"),
-                glass = blurActive,
+            ChartTopBar(
+                periodLabel = periodLabel,
+                arrowsEnabled = periodMode != ChartPeriodMode.ALL,
+                showScopeIcon = books.size > 1,
                 pageBackground = pageBackground,
-                backdrop = pageBackdrop,
-                isContentScrolled = isScrolled,
-                scrollBehavior = scrollBehavior,
-                navigationIcon = {
-                    if (books.size > 1) {
-                        TopBarIconButton(
-                            onClick = { showScopeSheet = true },
-                            icon = iconBook,
-                            contentDescription = tr("chart.scope_title"),
-                        )
-                    }
-                },
-                actions = {
-                    TopBarIconButton(
-                        onClick = onToggleAmountsHidden,
-                        icon = if (amountsHidden) iconHide else iconShow,
-                        contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                    )
-                    TopBarIconButton(
-                        onClick = onOpenChartSettings,
-                        icon = iconSettings,
-                        contentDescription = tr("settings.chart"),
-                    )
-                },
+                onPrev = { anchorDate = ChartEngine.shiftAnchor(periodMode, anchorDate, -1) },
+                onNext = { anchorDate = ChartEngine.shiftAnchor(periodMode, anchorDate, 1) },
+                onPeriodClick = { showPeriodSheet = true },
+                onOpenScope = { showScopeSheet = true },
+                amountsHidden = amountsHidden,
+                onToggleAmountsHidden = onToggleAmountsHidden,
+                onOpenSettings = onOpenChartSettings,
             )
         },
     ) { innerPadding ->
@@ -387,11 +398,10 @@ internal fun ChartPage(
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
-                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                        .overScrollVertical(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 28.dp,
                     ),
@@ -436,71 +446,31 @@ internal fun ChartPage(
                             }
                         }
                     } else {
-                        item(key = "chart_period_nav") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                IconButton(
-                                    onClick = { anchorDate = ChartEngine.shiftAnchor(periodMode, anchorDate, -1) },
-                                    enabled = periodMode != ChartPeriodMode.ALL,
-                                ) {
-                                    Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
-                                }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Surface(
-                                        shape = RoundedCornerShape(999.dp),
-                                        color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                                        modifier = Modifier.clickable { showPeriodSheet = true },
-                                    ) {
-                                        Text(
-                                            text = periodLabel,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                                            style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.SemiBold),
-                                            color = MiuixTheme.colorScheme.onSurface,
-                                        )
-                                    }
-                                    if (!isCurrentPeriod) {
-                                        TextButton(
-                                            text = tr("chart.back_today"),
-                                            onClick = { anchorDate = today },
-                                            colors = ButtonDefaults.textButtonColorsPrimary(),
-                                        )
-                                    }
-                                }
-                                IconButton(
-                                    onClick = { anchorDate = ChartEngine.shiftAnchor(periodMode, anchorDate, 1) },
-                                    enabled = periodMode != ChartPeriodMode.ALL,
-                                ) {
-                                    Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurface)
-                                }
-                            }
-                        }
-
                         if (books.size > 1) {
                             item(key = "chart_scope_card") {
                                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                    BasicComponent(
-                                        title = scopeTitle,
-                                        summary = tr("chart.scope_title"),
-                                        startAction = {
-                                            ColoredSymbolBadge(
-                                                icon = iconBook,
-                                                color = SettingsAccents.Blue,
-                                                sizeDp = 30,
-                                                iconSizeDp = 16,
-                                                cornerDp = 8,
-                                            )
-                                        },
-                                        endActions = {
-                                            Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                                        },
-                                        onClick = { showScopeSheet = true },
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { showScopeSheet = true }
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Box(
+                                            Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(MiuixTheme.colorScheme.primary),
+                                        )
+                                        Spacer(Modifier.width(8.dp))
+                                        Text(
+                                            text = scopeTitle,
+                                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                            color = MiuixTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                    }
                                 }
                             }
                         }
@@ -515,7 +485,6 @@ internal fun ChartPage(
                                         availableDims = availableDims,
                                         baseCode = baseCurrencyCode,
                                         amountsHidden = amountsHidden,
-                                        accentColor = expenseColor(),
                                         monthlyPoints = monthlyPoints,
                                         summary = summary,
                                         periodCount = expenseCount,
@@ -543,7 +512,6 @@ internal fun ChartPage(
                                         availableDims = availableDims,
                                         baseCode = baseCurrencyCode,
                                         amountsHidden = amountsHidden,
-                                        accentColor = incomeColor(),
                                         monthlyPoints = monthlyPoints,
                                         summary = summary,
                                         periodCount = incomeCount,
@@ -568,7 +536,6 @@ internal fun ChartPage(
                                         summary = summary,
                                         incomeTotalCents = summary.incomeCents,
                                         expenseTotalCents = summary.expenseCents,
-                                        periodCount = incomeCount + expenseCount,
                                         monthlyPoints = monthlyPoints,
                                         baseCode = baseCurrencyCode,
                                         amountsHidden = amountsHidden,
@@ -593,13 +560,14 @@ internal fun ChartPage(
                                         },
                                     )
                                 }
-                                ChartCardIds.SUMMARY -> if (chartConfig.showSummary) {
+                                ChartCardIds.SUMMARY -> if (chartConfig.showSummary && !allBooksScope) {
                                     item(key = "card_summary") {
                                         ChartSummaryCard(
-                                            summary = summary,
-                                            baseCode = baseCurrencyCode,
-                                            amountsHidden = amountsHidden,
-                                            onEditDetail = onEditDetail,
+                                            summaryText = currentSummaryText,
+                                            onEdit = {
+                                                summaryInputState.setTextAndPlaceCursorAtEnd(currentSummaryText)
+                                                showSummarySheet = true
+                                            },
                                         )
                                     }
                                 }
@@ -679,6 +647,148 @@ internal fun ChartPage(
                     },
                 )
             }
+            if (!isCurrentPeriod) {
+                BasicComponent(
+                    title = tr("chart.back_today"),
+                    onClick = {
+                        anchorDate = today
+                        showPeriodSheet = false
+                    },
+                )
+            }
+        }
+    }
+
+    // Chart summary editor (Xiaoxing-style free-form summary card)
+    AppBottomSheet(
+        show = showSummarySheet,
+        title = tr("chart.summary.title", periodLabel),
+        onDismissRequest = { showSummarySheet = false },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SheetTextField(
+                state = summaryInputState,
+                label = tr("chart.summary_hint"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 6),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(
+                    text = tr("common.cancel"),
+                    onClick = { showSummarySheet = false },
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = {
+                        onSaveChartSummary(summaryKey, summaryInputState.text.toString().trim())
+                        showSummarySheet = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ChartTopBar(
+    periodLabel: String,
+    arrowsEnabled: Boolean,
+    showScopeIcon: Boolean,
+    pageBackground: Color,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onPeriodClick: () -> Unit,
+    onOpenScope: () -> Unit,
+    amountsHidden: Boolean,
+    onToggleAmountsHidden: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(pageBackground)
+            .statusBarsPadding()
+            .height(56.dp)
+            .padding(horizontal = 8.dp),
+    ) {
+        if (showScopeIcon) {
+            IconButton(
+                onClick = onOpenScope,
+                modifier = Modifier.align(Alignment.CenterStart),
+            ) {
+                Icon(iconBook, tr("chart.scope_title"), tint = MiuixTheme.colorScheme.onSurface)
+            }
+        }
+        Row(
+            modifier = Modifier.align(Alignment.Center),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            IconButton(
+                onClick = onPrev,
+                enabled = arrowsEnabled,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    iconBack,
+                    tr("common.back"),
+                    tint = if (arrowsEnabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+                )
+            }
+            Surface(
+                shape = RoundedCornerShape(999.dp),
+                color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.clickable(onClick = onPeriodClick),
+            ) {
+                Text(
+                    text = periodLabel,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+            IconButton(
+                onClick = onNext,
+                enabled = arrowsEnabled,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    iconChevronForward,
+                    null,
+                    tint = if (arrowsEnabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onToggleAmountsHidden) {
+                Icon(
+                    if (amountsHidden) iconHide else iconShow,
+                    tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(iconSettings, tr("settings.chart"), tint = MiuixTheme.colorScheme.onSurface)
+            }
         }
     }
 }
@@ -691,7 +801,6 @@ private fun ReportBreakdownCard(
     availableDims: List<ChartDimension>,
     baseCode: String,
     amountsHidden: Boolean,
-    accentColor: Color,
     monthlyPoints: List<ChartTrendPoint>,
     summary: ChartSummary,
     periodCount: Int,
@@ -702,15 +811,16 @@ private fun ReportBreakdownCard(
     onDrillMonthly: (PeriodRange?) -> Unit,
 ) {
     val isExpense = detailType == 0
-    val chartPalette = rememberChartPalette()
+    val chartPalette = rememberChartPalette(isExpense)
+    val lineColor = chartLineColor(isExpense)
     val modelProducer = remember { PieChartModelProducer() }
     val otherLabel = tr("chart.bucket.other")
     val legendSlices = remember(breakdown.slices, otherLabel) {
-        if (breakdown.slices.size <= 6) {
+        if (breakdown.slices.size <= 5) {
             breakdown.slices
         } else {
-            val rest = breakdown.slices.drop(5)
-            breakdown.slices.take(5) + ChartSlice(
+            val rest = breakdown.slices.drop(4)
+            breakdown.slices.take(4) + ChartSlice(
                 key = "other",
                 label = otherLabel,
                 refId = 0L,
@@ -718,7 +828,7 @@ private fun ReportBreakdownCard(
                 amountCents = rest.sumOf { it.amountCents },
                 count = rest.sumOf { it.count },
                 fraction = rest.fold(0f) { acc, slice -> acc + slice.fraction },
-                colorIndex = 5,
+                colorIndex = 4,
             )
         }
     }
@@ -762,17 +872,16 @@ private fun ReportBreakdownCard(
 
     Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            TabRow(
+            ChartDimensionTabBar(
                 tabs = availableDims.map { tr(it.labelKey) },
-                selectedTabIndex = availableDims.indexOf(dimension).coerceAtLeast(0),
-                onTabSelected = { idx -> availableDims.getOrNull(idx)?.let(onDimensionChange) },
-                listState = rememberLazyListState(),
-                modifier = Modifier.fillMaxWidth(),
+                selectedIndex = availableDims.indexOf(dimension).coerceAtLeast(0),
+                accentColor = lineColor,
+                onSelect = { idx -> availableDims.getOrNull(idx)?.let(onDimensionChange) },
             )
 
             if (legendSlices.isEmpty()) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(150.dp),
+                    modifier = Modifier.fillMaxWidth().height(160.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -785,23 +894,22 @@ private fun ReportBreakdownCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .height(168.dp),
+                        .padding(horizontal = 16.dp)
+                        .height(160.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     val slices = remember(sliceColors) {
                         sliceColors.map { PieChart.Slice(fill = Fill(it)) }
                     }
                     val pieChart = rememberPieChart(
                         sliceProvider = PieChart.SliceProvider.series(slices),
-                        spacing = 2.dp,
+                        spacing = 0.dp,
                         outerSize = PieSize.Outer.Fill,
-                        innerSize = PieSize.Inner.fixed(48.dp),
+                        innerSize = PieSize.Inner.fixed(96.dp),
                     )
                     Box(
                         modifier = Modifier
-                            .size(150.dp)
+                            .size(120.dp)
                             .clip(CircleShape)
                             .clickable(onClick = onDrillAll),
                         contentAlignment = Alignment.Center,
@@ -819,16 +927,20 @@ private fun ReportBreakdownCard(
                             )
                             Text(
                                 text = Money.format(breakdown.visibleTotalCents, baseCode, hidden = amountsHidden),
-                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+                                style = MiuixTheme.textStyles.body2.copy(
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 13.5.sp,
+                                ),
                                 color = MiuixTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
+                    Spacer(Modifier.width(24.dp))
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.Center,
                     ) {
                         legendSlices.forEachIndexed { idx, slice ->
                             Row(
@@ -838,7 +950,7 @@ private fun ReportBreakdownCard(
                                     .clickable {
                                         if (slice.key == "other") onDrillAll() else onSliceClick(slice)
                                     }
-                                    .padding(vertical = 2.dp),
+                                    .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Box(
@@ -847,19 +959,25 @@ private fun ReportBreakdownCard(
                                         .clip(CircleShape)
                                         .background(sliceColors[idx % sliceColors.size]),
                                 )
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = slice.label,
-                                    style = MiuixTheme.textStyles.body2,
+                                    style = MiuixTheme.textStyles.body2.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.5.sp,
+                                    ),
                                     color = MiuixTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
-                                Spacer(Modifier.width(4.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = Money.format(slice.amountCents, baseCode, showSymbol = false, hidden = amountsHidden),
-                                    style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                                    style = MiuixTheme.textStyles.body2.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 13.5.sp,
+                                    ),
                                     color = MiuixTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                 )
@@ -868,6 +986,8 @@ private fun ReportBreakdownCard(
                     }
                 }
             }
+
+            ChartDivider()
 
             // Monthly trend section
             Column(
@@ -878,10 +998,12 @@ private fun ReportBreakdownCard(
                         val last = monthlyPoints.lastOrNull()?.range
                         onDrillMonthly(if (first != null && last != null) PeriodRange(first.startMs, last.endMs) else null)
                     }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(bottom = 8.dp),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -904,30 +1026,33 @@ private fun ReportBreakdownCard(
                 VicoMonthlyLineChart(
                     points = monthlyPoints,
                     values = trendValues,
-                    lineColor = accentColor,
-                    baseCode = baseCode,
+                    lineColor = lineColor,
                     amountsHidden = amountsHidden,
+                    modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
+
+            ChartDivider()
 
             // Summary text row
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 60.dp)
                     .clickable(onClick = onDrillAll)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(
                     Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(accentColor),
+                        .background(lineColor),
                 )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = summaryText,
-                    style = MiuixTheme.textStyles.body2,
+                    style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp, lineHeight = 19.sp),
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -942,7 +1067,6 @@ private fun BalanceReportCard(
     summary: ChartSummary,
     incomeTotalCents: Long,
     expenseTotalCents: Long,
-    periodCount: Int,
     monthlyPoints: List<ChartTrendPoint>,
     baseCode: String,
     amountsHidden: Boolean,
@@ -951,18 +1075,33 @@ private fun BalanceReportCard(
     onDrillMonthly: (PeriodRange?) -> Unit,
 ) {
     val balanceCents = incomeTotalCents - expenseTotalCents
-    val balanceColor = if (balanceCents >= 0L) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.error
+    val balanceBlue = chartLineColor(isExpense = false, isBalance = true)
+    val balanceColor = if (balanceCents >= 0L) balanceBlue else Color(0xFFE55A42)
     val balanceAvgCents = summary.dailyAvgIncomeCents - summary.dailyAvgExpenseCents
     val balanceText = when {
         incomeTotalCents == 0L && expenseTotalCents == 0L -> tr("chart.empty_balance")
-        else -> tr(
-            "chart.balance_text",
+        periodMode == ChartPeriodMode.ALL -> tr(
+            "chart.balance_text_no_avg",
             Money.format(balanceCents, baseCode, hidden = amountsHidden),
-            Money.format(balanceAvgCents, baseCode, hidden = amountsHidden),
-            periodCount,
         )
+        else -> {
+            val avgYuan = balanceAvgCents / 100.0
+            val balYuan = balanceCents / 100.0
+            val key = if (avgYuan < 0.0 || avgYuan >= 260.0) {
+                if (balYuan >= 260.0) "chart.balance_text2_avg" else "chart.balance_text3_avg"
+            } else {
+                "chart.balance_text1_avg"
+            }
+            tr(
+                key,
+                Money.format(balanceCents, baseCode, hidden = amountsHidden),
+                Money.format(balanceAvgCents, baseCode, hidden = amountsHidden),
+            )
+        }
     }
     val monthlyTotal = remember(monthlyPoints) { monthlyPoints.sumOf { it.balanceCents } }
+    val expenseBarColor = chartLineColor(isExpense = true)
+    val incomeBarColor = chartLineColor(isExpense = false)
 
     Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -970,18 +1109,21 @@ private fun BalanceReportCard(
                 text = tr("chart.balance"),
                 style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
                 color = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
             )
 
             val maxValue = maxOf(incomeTotalCents, expenseTotalCents, abs(balanceCents), 1L)
             val bars = listOf(
-                Triple(tr("detail.type.expense"), expenseTotalCents, expenseColor()),
-                Triple(tr("detail.type.income"), incomeTotalCents, incomeColor()),
+                Triple(tr("detail.type.expense"), expenseTotalCents, expenseBarColor),
+                Triple(tr("detail.type.income"), incomeTotalCents, incomeBarColor),
                 Triple(tr("detail.list.balance_label"), balanceCents, balanceColor),
             )
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(120.dp)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.SpaceEvenly,
             ) {
                 bars.forEach { (label, value, color) ->
                     val target = (abs(value).toFloat() / maxValue.toFloat()).coerceIn(0f, 1f)
@@ -993,7 +1135,7 @@ private fun BalanceReportCard(
                     ) {
                         Text(
                             text = label,
-                            style = MiuixTheme.textStyles.body2,
+                            style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp),
                             color = MiuixTheme.colorScheme.onSurface,
                             modifier = Modifier.width(40.dp),
                             maxLines = 1,
@@ -1028,6 +1170,8 @@ private fun BalanceReportCard(
                 }
             }
 
+            ChartDivider()
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1036,10 +1180,12 @@ private fun BalanceReportCard(
                         val last = monthlyPoints.lastOrNull()?.range
                         onDrillMonthly(if (first != null && last != null) PeriodRange(first.startMs, last.endMs) else null)
                     }
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(bottom = 8.dp),
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -1062,29 +1208,32 @@ private fun BalanceReportCard(
                 VicoMonthlyLineChart(
                     points = monthlyPoints,
                     values = { it.balanceCents },
-                    lineColor = MiuixTheme.colorScheme.primary,
-                    baseCode = baseCode,
+                    lineColor = balanceBlue,
                     amountsHidden = amountsHidden,
+                    modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
+
+            ChartDivider()
 
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 60.dp)
                     .clickable(onClick = onDrillAll)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Box(
                     Modifier
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(balanceColor),
+                        .background(balanceBlue),
                 )
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = balanceText,
-                    style = MiuixTheme.textStyles.body2,
+                    style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp, lineHeight = 19.sp),
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -1099,7 +1248,6 @@ private fun VicoMonthlyLineChart(
     points: List<ChartTrendPoint>,
     values: (ChartTrendPoint) -> Long,
     lineColor: Color,
-    baseCode: String,
     amountsHidden: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -1133,19 +1281,23 @@ private fun VicoMonthlyLineChart(
             chartPoints.getOrNull(i)?.label ?: ""
         }
     }
-    val yFormatter = remember {
+    val yFormatter = remember(amountsHidden) {
         CartesianValueFormatter { _, value, _ ->
-            when {
-                abs(value) >= 10000.0 -> "%.1fw".format(value / 10000.0)
-                abs(value) >= 1000.0 -> "%.1fk".format(value / 1000.0)
-                else -> "%.0f".format(value)
+            if (amountsHidden) {
+                "***"
+            } else {
+                when {
+                    abs(value) >= 10000.0 -> "%.1fw".format(value / 10000.0)
+                    abs(value) >= 1000.0 -> "%.1fk".format(value / 1000.0)
+                    else -> "%.0f".format(value)
+                }
             }
         }
     }
 
     if (!hasData) {
         Box(
-            modifier = modifier.fillMaxWidth().height(130.dp),
+            modifier = modifier.fillMaxWidth().height(160.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -1158,6 +1310,10 @@ private fun VicoMonthlyLineChart(
     }
 
     val axisText = rememberTextComponent(style = MiuixTheme.textStyles.footnote1.copy(color = axisLabelColor))
+    val gridLine = rememberLineComponent(
+        fill = Fill(MiuixTheme.colorScheme.surfaceContainerHighest),
+        thickness = 0.5.dp,
+    )
     val line = remember(lineColor) {
         LineCartesianLayer.Line(fill = LineCartesianLayer.LineFill.single(Fill(lineColor)))
     }
@@ -1166,144 +1322,139 @@ private fun VicoMonthlyLineChart(
     )
     val chart = rememberCartesianChart(
         layer,
-        startAxis = VerticalAxis.rememberStart(label = axisText, valueFormatter = yFormatter),
-        bottomAxis = HorizontalAxis.rememberBottom(label = axisText, valueFormatter = xFormatter),
+        startAxis = VerticalAxis.rememberStart(
+            label = axisText,
+            valueFormatter = yFormatter,
+            guideline = gridLine,
+            line = null,
+            tick = null,
+        ),
+        bottomAxis = HorizontalAxis.rememberBottom(
+            label = axisText,
+            valueFormatter = xFormatter,
+            guideline = null,
+            tick = null,
+            line = gridLine,
+        ),
     )
     CartesianChartHost(
         chart = chart,
         modelProducer = modelProducer,
-        modifier = modifier.fillMaxWidth().height(180.dp),
+        scrollState = rememberVicoScrollState(scrollEnabled = false),
+        zoomState = rememberVicoZoomState(zoomEnabled = false),
+        modifier = modifier.fillMaxWidth().height(160.dp),
     )
 }
 
 @Composable
-private fun ChartSummaryCard(
-    summary: ChartSummary,
-    baseCode: String,
-    amountsHidden: Boolean,
-    onEditDetail: (Long) -> Unit,
+private fun ChartDimensionTabBar(
+    tabs: List<String>,
+    selectedIndex: Int,
+    accentColor: Color,
+    onSelect: (Int) -> Unit,
 ) {
-    val expColor = expenseColor()
-    val incColor = incomeColor()
-    val deltaText = { current: Long, prev: Long ->
-        if (prev <= 0L) {
-            ""
-        } else {
-            val pct = (current - prev).toDouble() / prev.toDouble() * 100.0
-            val sign = if (pct >= 0.0) "+" else ""
-            tr("chart.summary.vs_prev", "$sign${"%.1f".format(pct)}%")
-        }
-    }
-    Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(42.dp)
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                tr("chart.card.summary"),
-                style = MiuixTheme.textStyles.headline2.copy(fontWeight = FontWeight.SemiBold),
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricTile(
-                    label = tr("detail.type.expense"),
-                    value = Money.format(summary.expenseCents, baseCode, hidden = amountsHidden),
-                    sub = deltaText(summary.expenseCents, summary.prevExpenseCents).takeIf { it.isNotBlank() },
-                    color = expColor,
-                    modifier = Modifier.weight(1f),
-                )
-                MetricTile(
-                    label = tr("detail.type.income"),
-                    value = Money.format(summary.incomeCents, baseCode, hidden = amountsHidden),
-                    sub = deltaText(summary.incomeCents, summary.prevIncomeCents).takeIf { it.isNotBlank() },
-                    color = incColor,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                MetricTile(
-                    label = tr("detail.list.balance_label"),
-                    value = Money.format(summary.balanceCents, baseCode, hidden = amountsHidden),
-                    sub = tr("chart.total_count", summary.recordCount),
-                    color = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                MetricTile(
-                    label = tr("chart.summary.daily_avg_expense"),
-                    value = Money.format(summary.dailyAvgExpenseCents, baseCode, hidden = amountsHidden),
-                    sub = tr(
-                        "chart.summary.daily_avg_income",
-                        Money.format(summary.dailyAvgIncomeCents, baseCode, hidden = amountsHidden),
-                    ),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            if (summary.topExpense != null || summary.topIncome != null) {
-                summary.topExpense?.let { d ->
-                    BasicComponent(
-                        title = tr("chart.summary.top_expense"),
-                        summary = listOfNotNull(d.smallTypeName ?: d.bigTypeName, d.remark).joinToString(" · "),
-                        endActions = {
-                            Text(
-                                Money.format(ChartEngine.netAmountCents(d), baseCode, hidden = amountsHidden),
-                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
-                                color = expColor,
-                            )
-                        },
-                        onClick = { onEditDetail(d.id) },
+            tabs.forEachIndexed { idx, label ->
+                val selected = idx == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onSelect(idx) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MiuixTheme.textStyles.body2.copy(
+                            fontSize = 13.5.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        ),
+                        color = if (selected) accentColor else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
-                }
-                summary.topIncome?.let { d ->
-                    BasicComponent(
-                        title = tr("chart.summary.top_income"),
-                        summary = listOfNotNull(d.smallTypeName ?: d.bigTypeName, d.remark).joinToString(" · "),
-                        endActions = {
-                            Text(
-                                Money.format(ChartEngine.netAmountCents(d), baseCode, hidden = amountsHidden),
-                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
-                                color = incColor,
-                            )
-                        },
-                        onClick = { onEditDetail(d.id) },
-                    )
+                    if (selected) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .width(20.dp)
+                                .height(2.5.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(accentColor),
+                        )
+                    }
                 }
             }
         }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(MiuixTheme.colorScheme.surfaceContainerHighest),
+        )
     }
 }
 
 @Composable
-private fun MetricTile(
-    label: String,
-    value: String,
-    sub: String?,
-    color: Color,
-    modifier: Modifier = Modifier,
+private fun ChartSummaryCard(
+    summaryText: String,
+    onEdit: () -> Unit,
 ) {
-    Column(
-        modifier = modifier
-            .clip(continuousCardShape(12.dp))
-            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        Text(label, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-        Text(
-            value,
-            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Bold),
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        if (!sub.isNullOrBlank()) {
-            Text(
-                sub,
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+        if (summaryText.isBlank()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .clickable(onClick = onEdit)
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = iconNotes,
+                    contentDescription = null,
+                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = tr("chart.summary_add"),
+                    style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 60.dp)
+                    .clickable(onClick = onEdit)
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    Modifier
+                        .padding(top = 4.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE49110)),
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = summaryText,
+                    style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp, lineHeight = 19.sp),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

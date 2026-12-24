@@ -29,7 +29,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -93,8 +92,8 @@ internal fun ChartSettingsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -112,7 +111,7 @@ internal fun ChartSettingsPage(
                         )
                     }
 
-                    SmallTitle(
+                    SectionTitle(
                         text = tr("chart.settings.section_period"),
                         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     )
@@ -261,8 +260,8 @@ internal fun CustomChartHomePage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -290,7 +289,7 @@ internal fun CustomChartHomePage(
                         )
                     }
 
-                    SmallTitle(
+                    SectionTitle(
                         text = tr("chart.settings.card_order"),
                         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     )

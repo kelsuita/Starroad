@@ -170,15 +170,19 @@ internal fun AccountDetailPage(
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .navigationBarsPadding(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 96.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item(key = "header") {
-                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(16.dp),
+                        ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = accountTypeLabel(account.type),
@@ -234,7 +238,11 @@ internal fun AccountDetailPage(
                     }
 
                     item(key = "month_sum") {
-                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,

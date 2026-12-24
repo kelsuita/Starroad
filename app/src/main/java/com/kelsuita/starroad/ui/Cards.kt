@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -40,6 +41,7 @@ import com.kyant.shapes.RoundedRectangle
 import top.yukonga.miuix.kmp.basic.CardColors
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassTextField
@@ -51,13 +53,44 @@ import top.yukonga.miuix.kmp.utils.SinkFeedback
 import top.yukonga.miuix.kmp.utils.TiltFeedback
 import top.yukonga.miuix.kmp.utils.pressable
 
-/** Starroad unified card corner radius per spec §4.3 (NOT screen corner radius). */
-internal val AppCardRadius = 16.dp
+/** Starroad unified card corner radius (matches Xingyuan / GlassCardDefaults 20dp G2 curve). */
+internal val AppCardRadius = 20.dp
 
 /** G2 continuous-curvature rounded rectangle used for every Starroad card. */
 @Composable
 internal fun continuousCardShape(cornerRadius: Dp): RoundedRectangle =
     remember(cornerRadius) { RoundedRectangle(cornerRadius, RoundedCornerStyle.Continuous) }
+
+/**
+ * Shrinks the measured height of a section header by [afterSpacing] so the parent
+ * `Arrangement.spacedBy(afterSpacing)` leaves only Miuix's 8dp bottom title padding between
+ * the title and the following card (matching Xingyuan's section spacing).
+ */
+internal fun Modifier.sectionSpacingReduction(afterSpacing: Dp): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val reduced = (placeable.height - afterSpacing.roundToPx()).coerceAtLeast(0)
+    layout(placeable.width, reduced) {
+        placeable.place(0, 0)
+    }
+}
+
+/**
+ * Section title above a large card group. Keeps Miuix [SmallTitle] typography/padding while
+ * making the title-to-card gap 8dp (instead of 8dp + parent 12dp spacing).
+ */
+@Composable
+internal fun SectionTitle(
+    text: String,
+    modifier: Modifier = Modifier,
+    insideMargin: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    afterSpacing: Dp = 12.dp,
+) {
+    SmallTitle(
+        text = text,
+        modifier = modifier.sectionSpacingReduction(afterSpacing),
+        insideMargin = insideMargin,
+    )
+}
 
 /**
  * Miuix-styled card whose corners use kyant0 shapes' G2 continuous curvature

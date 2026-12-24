@@ -71,7 +71,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -180,8 +179,8 @@ internal fun BudgetListPage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = innerPadding.calculateBottomPadding() + 96.dp,
                     ),
@@ -617,8 +616,8 @@ internal fun BudgetEditPage(
                         .verticalScroll(scrollController.scrollState)
                         .imePadding()
                         .padding(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = 12.dp,
+                            end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
                             bottom = innerPadding.calculateBottomPadding() + 32.dp,
                         ),
@@ -699,7 +698,7 @@ internal fun BudgetEditPage(
                         )
                     }
 
-                    SmallTitle(tr("budget.section_filters"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("budget.section_filters"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         BasicComponent(
                             title = tr("chart.dim.small"),

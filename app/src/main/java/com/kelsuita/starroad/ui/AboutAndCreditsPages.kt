@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -52,26 +53,23 @@ import com.kelsuita.starroad.data.AppUpdates
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.tr
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
 import top.yukonga.miuix.kmp.blur.BlurDefaults
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
-import top.yukonga.miuix.kmp.glass.GlassCardDefaults
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -97,7 +95,6 @@ internal fun AboutPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val aboutBackdrop = if (blurActive) rememberLayerBackdrop(backgroundColor = pageBackground) else null
     val scrollState = rememberScrollState()
-    val scrollBehavior = MiuixScrollBehavior()
     val isWide = isMiuixWideWindow()
     var headerHeight by remember { mutableIntStateOf(0) }
     var cardHeight by remember { mutableIntStateOf(0) }
@@ -143,11 +140,12 @@ internal fun AboutPage(
         topBar = {
             StarroadTopAppBar(
                 title = tr("about.title"),
+                expandable = false,
                 glass = blurActive,
                 pageBackground = topBarBackground,
                 backdrop = pageBackdrop,
                 isContentScrolled = titleAlpha > 0.05f,
-                scrollBehavior = scrollBehavior,
+                titleAlpha = { titleAlpha },
                 navigationIcon = {
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
@@ -184,10 +182,13 @@ internal fun AboutPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .overScrollVertical()
                         .verticalScroll(scrollState)
-                        .padding(top = innerPadding.calculateTopPadding()),
+                        .padding(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = innerPadding.calculateTopPadding(),
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Column(
@@ -349,10 +350,24 @@ private fun AboutSurfaceCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val shaderBg = remember { isRuntimeShaderSupported() }
+    val scheme = MiuixTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
+    val translucentColors = if (shaderBg) {
+        val fill = if (isDark) {
+            scheme.onSurfaceContainer.copy(alpha = 0.08f)
+        } else {
+            scheme.surfaceContainer.copy(alpha = 0.42f)
+        }
+        CardDefaults.defaultColors(color = fill)
+    } else {
+        CardDefaults.defaultColors()
+    }
     if (blurActive) {
         if (onClick != null) {
             GlassCard(
                 modifier = modifier.fillMaxWidth(),
+                cornerRadius = AppCardRadius,
                 pressFeedbackType = PressFeedbackType.Sink,
                 showIndication = true,
                 onClick = onClick,
@@ -361,6 +376,7 @@ private fun AboutSurfaceCard(
         } else {
             GlassCard(
                 modifier = modifier.fillMaxWidth(),
+                cornerRadius = AppCardRadius,
                 content = content,
             )
         }
@@ -370,6 +386,7 @@ private fun AboutSurfaceCard(
                 modifier = modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(0.dp),
+                colors = translucentColors,
                 pressFeedbackType = PressFeedbackType.Sink,
                 showIndication = true,
                 onClick = onClick,
@@ -377,12 +394,31 @@ private fun AboutSurfaceCard(
             )
         } else {
             Card(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
                 insideMargin = PaddingValues(0.dp),
+                colors = translucentColors,
                 content = content,
             )
         }
+    }
+}
+
+@Composable
+private fun AboutUpdateIcon() {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(continuousCardShape(15.dp))
+            .background(MiuixTheme.colorScheme.tertiaryContainer),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = iconSystemUpdate,
+            contentDescription = null,
+            modifier = Modifier.size(24.dp),
+            tint = MiuixTheme.colorScheme.primary,
+        )
     }
 }
 
@@ -406,7 +442,7 @@ private fun UpdateCheckCardRow(
     }
     val startTile: @Composable () -> Unit = {
         Box(Modifier.padding(end = 4.dp)) {
-            SettingsEntryIcon(SettingsAccents.Blue, iconRefresh)
+            AboutUpdateIcon()
         }
     }
     when {
@@ -640,18 +676,17 @@ internal fun CreditsPage(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .overScrollVertical()
                         .verticalScroll(scrollState)
                         .padding(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = 12.dp,
+                            end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
                             bottom = 28.dp,
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    SmallTitle(tr("about.credits_group_ui"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("about.credits_group_ui"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         CreditRow("Miuix", tr("about.credits_miuix"), "GitHub", "https://github.com/compose-miuix-ui/miuix")
                         CreditRow("AndroidLiquidGlass", tr("about.credits_liquid_glass"), "GitHub", "https://github.com/Kyant0/AndroidLiquidGlass")
@@ -661,7 +696,7 @@ internal fun CreditsPage(
                         CreditRow("HiddenApiBypass", tr("about.credits_hiddenapi"), "GitHub", "https://github.com/LSPosed/AndroidHiddenApiBypass")
                     }
 
-                    SmallTitle(tr("about.credits_group_data"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("about.credits_group_data"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         CreditRow("Room", tr("about.credits_room"), "Android", "https://developer.android.com/training/data-storage/room")
                         CreditRow("Vico", tr("about.credits_vico"), "GitHub", "https://github.com/patrykandpatrick/vico")
@@ -671,7 +706,7 @@ internal fun CreditsPage(
                         CreditRow("AndroidX WorkManager", tr("about.credits_workmanager"), "Android", "https://developer.android.com/topic/libraries/architecture/workmanager")
                     }
 
-                    SmallTitle(tr("about.credits_group_tribute"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("about.credits_group_tribute"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         BasicComponent(
                             title = tr("about.credits_xiaoxing_title"),

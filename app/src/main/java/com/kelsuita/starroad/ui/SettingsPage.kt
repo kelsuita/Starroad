@@ -35,7 +35,6 @@ import com.kelsuita.starroad.domain.SettingsSearchEntry
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -221,7 +220,7 @@ internal fun SettingsSearchOverlay(
             ) {
                 if (trimmed.isEmpty()) {
                     item(key = "quick_title") {
-                        SmallTitle(
+                        SectionTitle(
                             text = tr("settings.search_quick_title"),
                             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         )
@@ -358,8 +357,8 @@ internal fun SettingsPage(
                             .nestedScroll(scrollBehavior.nestedScrollConnection)
                             .navigationBarsPadding(),
                         contentPadding = PaddingValues(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = 12.dp,
+                            end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
                             bottom = 24.dp,
                         ),

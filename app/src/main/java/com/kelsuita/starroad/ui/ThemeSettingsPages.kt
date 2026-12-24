@@ -61,7 +61,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -124,8 +123,8 @@ internal fun ThemeSettingsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -137,7 +136,7 @@ internal fun ThemeSettingsPage(
                         onSelectMode = { mode -> onUpdateAppearance(appearance.copy(themeMode = mode)) },
                     )
 
-                    SmallTitle(tr("theme.section_appearance"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("theme.section_appearance"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         SwitchPreference(
                             title = tr("theme.monet"),
@@ -232,7 +231,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("settings.interaction"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("settings.interaction"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("settings.navigation"),
@@ -289,7 +288,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("theme.section_home_nav"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("theme.section_home_nav"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("custom_home.title"),
@@ -315,7 +314,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("theme.section_data_display"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("theme.section_data_display"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("detail_style.title"),
@@ -348,7 +347,7 @@ internal fun ThemeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("theme.section_features"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("theme.section_features"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("features.title"),
@@ -414,8 +413,8 @@ internal fun NavigationBarSettingsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -524,14 +523,15 @@ internal fun CustomHomeSettingsPage(
     val scrollController = rememberSettingsScrollController()
     val home = displaySettings.home
 
-    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        val book = currentBook ?: return@rememberLauncherForActivityResult
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val savedPath = copyCoverToPrivateStorage(context, uri, book.id)
-            if (savedPath != null) {
-                masterRepo.setBookCoverPath(book.id, savedPath)
-                onShowNotice(tr("common.saved"))
+    val coverPicker = rememberCoverCropPicker { uri ->
+        val book = currentBook
+        if (book != null) {
+            scope.launch {
+                val savedPath = copyCoverToPrivateStorage(context, uri, book.id)
+                if (savedPath != null) {
+                    masterRepo.setBookCoverPath(book.id, savedPath)
+                    onShowNotice(tr("common.saved"))
+                }
             }
         }
     }
@@ -581,13 +581,13 @@ internal fun CustomHomeSettingsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
                 ) {
-                    SmallTitle(tr("custom_home.section_cover"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("custom_home.section_cover"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         ArrowPreference(
                             title = tr("book.manage.cover_pick"),
@@ -618,7 +618,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_metrics"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("custom_home.section_metrics"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("custom_home.metric_1"),
@@ -641,7 +641,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_behavior"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("custom_home.section_behavior"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         AppDropdownPreference(
                             title = tr("custom_home.recent_count"),
@@ -674,7 +674,7 @@ internal fun CustomHomeSettingsPage(
                         )
                     }
 
-                    SmallTitle(tr("custom_home.section_module_order"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                    SectionTitle(tr("custom_home.section_module_order"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     val order = remember(home.moduleOrder) {
                         (home.moduleOrder + HomeModuleIds.defaultOrder).distinct()
                     }
@@ -779,8 +779,8 @@ internal fun DetailListStylePage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -891,8 +891,8 @@ internal fun FeatureSwitchesPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
@@ -985,8 +985,8 @@ internal fun DeveloperOptionsPage(
                     scrollState = scrollController.scrollState,
                     scrollBehavior = scrollController.scrollBehavior,
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),

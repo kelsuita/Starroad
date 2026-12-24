@@ -41,7 +41,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -193,8 +192,8 @@ internal fun BackupPage(
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .navigationBarsPadding(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 24.dp,
                     ),
@@ -240,7 +239,7 @@ internal fun BackupPage(
                     }
 
                     item(key = "backup_logs_title") {
-                        SmallTitle(
+                        SectionTitle(
                             text = tr("backup.last_import_section"),
                             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         )

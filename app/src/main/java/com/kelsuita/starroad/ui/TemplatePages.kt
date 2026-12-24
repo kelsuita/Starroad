@@ -121,8 +121,8 @@ internal fun TemplateListPage(
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
                         .verticalScroll(scrollController.scrollState)
                         .padding(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = 12.dp,
+                            end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
                             bottom = innerPadding.calculateBottomPadding() + 96.dp,
                         ),
@@ -373,8 +373,8 @@ internal fun TemplateEditPage(
                         .verticalScroll(scrollController.scrollState)
                         .imePadding()
                         .padding(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = 12.dp,
+                            end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
                             bottom = innerPadding.calculateBottomPadding() + 32.dp,
                         ),

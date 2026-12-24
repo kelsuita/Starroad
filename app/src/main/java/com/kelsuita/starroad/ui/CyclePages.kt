@@ -64,7 +64,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
@@ -155,8 +154,8 @@ internal fun CycleListPage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = innerPadding.calculateBottomPadding() + 96.dp,
                     ),
@@ -206,7 +205,7 @@ internal fun CycleListPage(
                     } else {
                         if (activePlans.isNotEmpty()) {
                             item(key = "cycle_active_title") {
-                                SmallTitle(
+                                SectionTitle(
                                     text = tr("cycle.section_active", activePlans.size),
                                     insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 )
@@ -718,8 +717,8 @@ internal fun CycleEditPage(
                         .verticalScroll(scrollController.scrollState)
                         .imePadding()
                         .padding(
-                            start = 16.dp,
-                            end = 16.dp,
+                            start = 12.dp,
+                            end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
                             bottom = innerPadding.calculateBottomPadding() + 32.dp,
                         ),
@@ -812,7 +811,7 @@ internal fun CycleEditPage(
                         )
                     }
 
-                    SmallTitle(
+                    SectionTitle(
                         text = tr("cycle.section_schedule"),
                         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     )
@@ -904,7 +903,7 @@ internal fun CycleEditPage(
                             }
                         }
                     } else {
-                        SmallTitle(
+                        SectionTitle(
                             text = tr("cycle.section_installment"),
                             insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                         )

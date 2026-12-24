@@ -41,6 +41,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Show
 import top.yukonga.miuix.kmp.icon.symbol.Sort1
 import top.yukonga.miuix.kmp.icon.symbol.Store
 import top.yukonga.miuix.kmp.icon.symbol.SystemPersonalization
+import top.yukonga.miuix.kmp.icon.symbol.SystemUpdate
 import top.yukonga.miuix.kmp.icon.symbol.Tags
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.icon.symbol.Wallet
@@ -89,3 +90,4 @@ internal val iconOk: ImageVector by lazy { MiuixIcons.Symbol.Ok.toImageVector() 
 internal val iconEdit: ImageVector by lazy { MiuixIcons.Symbol.Edit.toImageVector() }
 internal val iconSort: ImageVector by lazy { MiuixIcons.Symbol.Sort1.toImageVector() }
 internal val iconDragHandle: ImageVector by lazy { MiuixIcons.Symbol.DrawerListHandle.toImageVector() }
+internal val iconSystemUpdate: ImageVector by lazy { MiuixIcons.Symbol.SystemUpdate.toImageVector() }

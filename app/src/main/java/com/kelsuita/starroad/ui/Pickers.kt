@@ -579,7 +579,7 @@ private data class PickerAccountGroup(
 )
 
 /**
- * Full 搂5.3 Account Picker:
+ * Full §5.3 Account Picker:
  * - Search box (auto-switches back to STYLE_SINGLE) + eye toggle + single/group layout switcher.
  * - STYLE_SINGLE: expandable Miuix groups (`Card(insideMargin = 0)` + `BasicComponent` + no group total).
  * - STYLE_GROUP: 108dp left group rail + flat right account list (no fold arrows).
@@ -789,7 +789,7 @@ internal fun AccountPickerSheet(
                     Text(tr("picker.account.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             } else if (effectiveStyle == 0) {
-                // STYLE_SINGLE: Expandable Miuix groups (no group total inside picker per 搂5.3)
+                // STYLE_SINGLE: Expandable Miuix groups (no group total inside picker per §5.3)
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -1036,7 +1036,7 @@ private fun PickerAccountRow(
     onClick: () -> Unit,
 ) {
     val sub = listOfNotNull(account.remark?.takeIf { it.isNotBlank() }, account.cardNum?.takeIf { it.isNotBlank() })
-        .joinToString(" 路 ")
+        .joinToString(" · ")
     BasicComponent(
         title = account.name,
         summary = sub.ifEmpty { null },

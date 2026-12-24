@@ -203,8 +203,8 @@ internal fun ReimbursementPage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = innerPadding.calculateBottomPadding() + 24.dp,
                     ),
@@ -222,7 +222,11 @@ internal fun ReimbursementPage(
                     }
 
                     item(key = "bx_summary") {
-                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,

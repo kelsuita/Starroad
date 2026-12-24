@@ -317,8 +317,8 @@ internal fun DetailListPage(
                         .nestedScroll(scrollBehavior.nestedScrollConnection)
                         .navigationBarsPadding(),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 96.dp,
                     ),
@@ -366,7 +366,11 @@ internal fun DetailListPage(
 
                     // Three-column summary card
                     item(key = "summary_card") {
-                        Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(horizontal = 8.dp, vertical = 14.dp),
+                        ) {
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                                 SummaryCell(tr("detail.list.income_label"), Money.format(summary.incomeCents, baseCode, hidden = amountsHidden), incomeColor(), Modifier.weight(1f))
                                 SummaryCell(tr("detail.list.expense_label"), Money.format(summary.expenseCents, baseCode, hidden = amountsHidden), expenseColor(), Modifier.weight(1f))

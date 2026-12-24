@@ -279,8 +279,8 @@ internal fun HomePage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
                         .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 96.dp,
                     ),
@@ -487,7 +487,9 @@ internal fun HomePage(
                     } else {
                         item(key = "home_recent_title") {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .sectionSpacingReduction(12.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -555,7 +557,7 @@ internal fun HomePage(
                                     }
                                     BasicComponent(
                                         title = typeTitle,
-                                        summary = subParts.joinToString(" 路 "),
+                                        summary = subParts.joinToString(" · "),
                                         startAction = {
                                             ColoredSymbolBadge(
                                                 icon = if (item.detailType == 2) iconRefresh else iconAccounting,

@@ -45,7 +45,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -84,14 +83,15 @@ internal fun BookManagePage(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCurrencyChangeConfirm by remember { mutableStateOf(false) }
 
-    val coverPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        val book = editingBook ?: return@rememberLauncherForActivityResult
-        if (uri == null) return@rememberLauncherForActivityResult
-        scope.launch {
-            val savedPath = copyCoverToPrivateStorage(context, uri, book.id)
-            if (savedPath != null) {
-                masterRepo.setBookCoverPath(book.id, savedPath)
-                onShowNotice(tr("common.saved"))
+    val coverPicker = rememberCoverCropPicker { uri ->
+        val book = editingBook
+        if (book != null) {
+            scope.launch {
+                val savedPath = copyCoverToPrivateStorage(context, uri, book.id)
+                if (savedPath != null) {
+                    masterRepo.setBookCoverPath(book.id, savedPath)
+                    onShowNotice(tr("common.saved"))
+                }
             }
         }
     }
@@ -158,15 +158,15 @@ internal fun BookManagePage(
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
-                        start = 16.dp,
-                        end = 16.dp,
+                        start = 12.dp,
+                        end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        SmallTitle(tr("book.manage.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
+                        SectionTitle(tr("book.manage.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp)
                     }
                     item {
                         DragReorderCard(
@@ -336,9 +336,20 @@ internal suspend fun copyCoverToPrivateStorage(context: Context, uri: Uri, bookI
         runCatching {
             val dir = File(context.filesDir, "covers").apply { mkdirs() }
             val file = File(dir, "book_${bookId}_${System.currentTimeMillis()}.jpg")
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                file.outputStream().use { output -> input.copyTo(output) }
+            val input = if (uri.scheme == "file") {
+                uri.path?.let { File(it).inputStream() }
+            } else {
+                context.contentResolver.openInputStream(uri)
+            }
+            input?.use { stream ->
+                file.outputStream().use { output -> stream.copyTo(output) }
             } ?: return@withContext null
+            if (uri.scheme == "file") {
+                uri.path?.let { path ->
+                    val source = File(path)
+                    if (source.parentFile?.name == "cover_crop") source.delete()
+                }
+            }
             "covers/${file.name}"
         }.getOrNull()
     }

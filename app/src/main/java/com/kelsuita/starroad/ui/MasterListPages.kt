@@ -37,7 +37,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -100,13 +99,13 @@ internal fun TagManagePage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (tags.isEmpty()) {
                         item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
                     } else {
-                        item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
+                        item { SectionTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp) }
                         item {
                             DragReorderCard(tags, { it.id }, { ordered -> scope.launch { masterRepo.reorderTags(ordered.map { it.id }) } }) { tag, _ ->
                                 BasicComponent(
@@ -124,7 +123,7 @@ internal fun TagManagePage(
     }
 
     AppBottomSheet(showEditor, tr(if (editing == null) "master.tag.new" else "master.tag.edit"), { showEditor = false }) { p ->
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTextField(nameState, label = tr("master.tag.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             ColorSwatchRow(colorIdx) { colorIdx = it }
             SheetCard(insideMargin = PaddingValues(0.dp)) {
@@ -201,13 +200,13 @@ internal fun ShopManagePage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (shops.isEmpty()) {
                         item { Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) { Text(tr("picker.empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary) } }
                     } else {
-                        item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
+                        item { SectionTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp) }
                         item {
                             DragReorderCard(shops, { it.id }, { ordered -> scope.launch { masterRepo.reorderShops(ordered.map { it.id }) } }) { shop, _ ->
                                 BasicComponent(
@@ -225,7 +224,7 @@ internal fun ShopManagePage(
     }
 
     AppBottomSheet(showEditor, tr(if (editing == null) "master.shop.new" else "master.shop.edit"), { showEditor = false }) { p ->
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTextField(nameState, label = tr("master.shop.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (editing != null) {
@@ -294,10 +293,10 @@ internal fun MemberManagePage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    item { SmallTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) }
+                    item { SectionTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp) }
                     item {
                         DragReorderCard(members, { it.id }, { ordered -> scope.launch { masterRepo.reorderMembers(ordered.map { it.id }) } }) { member, _ ->
                             BasicComponent(
@@ -315,7 +314,7 @@ internal fun MemberManagePage(
     }
 
     AppBottomSheet(showEditor, tr(if (editing == null) "master.member.new" else "master.member.edit"), { showEditor = false }) { p ->
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTextField(nameState, label = tr("master.member.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val m = editing
@@ -388,7 +387,7 @@ internal fun CurrencyManagePage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
@@ -413,7 +412,7 @@ internal fun CurrencyManagePage(
     AppBottomSheet(showEditor, tr(if (editing == null) "master.currency.new" else "master.currency.edit"), { showEditor = false }) { p ->
         val builtIn = editing?.isCustom == 0
         val isCny = editing?.id == 0L
-        Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTextField(codeState, label = tr("master.currency.code"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             SheetTextField(nameState, label = tr("master.currency.name"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             SheetTextField(rateState, label = tr("master.currency.rate"), enabled = !isCny, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
