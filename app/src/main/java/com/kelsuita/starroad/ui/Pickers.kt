@@ -744,14 +744,23 @@ internal fun AccountPickerSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (canMulti) {
-                GlassTabRow(
-                    tabs = listOf(tr("picker.account.mode_single"), tr("picker.account.mode_multi")),
-                    selectedIndex = multiModeIndex,
-                    onSelect = { multiModeIndex = it; multiError = "" },
-                    backdrop = modalBackdrop,
-                    colors = GlassTabRowDefaults.primaryColors(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (blurActive) {
+                    SegmentedTypeRow(
+                        tabs = listOf(tr("picker.account.mode_single"), tr("picker.account.mode_multi")),
+                        selectedIndex = multiModeIndex,
+                        onSelect = { multiModeIndex = it; multiError = "" },
+                        insideCard = true,
+                    )
+                } else {
+                    GlassTabRow(
+                        tabs = listOf(tr("picker.account.mode_single"), tr("picker.account.mode_multi")),
+                        selectedIndex = multiModeIndex,
+                        onSelect = { multiModeIndex = it; multiError = "" },
+                        backdrop = null,
+                        colors = GlassTabRowDefaults.primaryColors(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
             if (canMulti && multiModeIndex == 1) {
                 Row(

@@ -159,7 +159,6 @@ internal fun CalendarPage(
                 ),
                 selectedIndex = heatMode,
                 onSelect = { heatMode = it },
-                insideCard = true,
             )
             Card(
                 Modifier.fillMaxWidth(),

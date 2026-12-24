@@ -46,9 +46,10 @@ import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * Page-level segmented switcher: uses [GlassSegmentedTabRow] sampling a sibling backdrop when
- * blur is active (never the outer modalBackdrop, avoiding RenderNode cycles), and falls back to
- * [TabRowWithContour] inside cards or when blur is off.
+ * Unified segmented switcher following Miuix 0.9.5-rc06:
+ * - Blur ON: always [GlassSegmentedTabRow] sampling a sibling [LayerBackdrop] (avoids self-sampling
+ *   or RenderNode cycles inside cards and bottom sheets).
+ * - Blur OFF: falls back to classic [TabRowWithContour].
  */
 @Composable
 internal fun SegmentedTypeRow(
@@ -59,9 +60,14 @@ internal fun SegmentedTypeRow(
     insideCard: Boolean = false,
 ) {
     val blurActive = LocalBlurActive.current
-    if (!insideCard && blurActive) {
+    if (blurActive) {
+        val backdropColor = if (insideCard) {
+            MiuixTheme.colorScheme.surfaceContainer
+        } else {
+            pageSurfaceColor()
+        }
         Box(modifier.fillMaxWidth()) {
-            val rowBackdrop = rememberLayerBackdrop(backgroundColor = pageSurfaceColor())
+            val rowBackdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
             Box(Modifier.matchParentSize().layerBackdrop(rowBackdrop))
             GlassSegmentedTabRow(
                 tabs = tabs,
@@ -80,7 +86,7 @@ internal fun SegmentedTypeRow(
             colors = TabRowDefaults.tabRowColors(
                 backgroundColor = MiuixTheme.colorScheme.surfaceContainerHigh,
                 selectedBackgroundColor = MiuixTheme.colorScheme.surfaceContainer,
-                selectedContentColor = MiuixTheme.colorScheme.onSurface,
+                selectedContentColor = MiuixTheme.colorScheme.onBackground,
             ),
             maxWidth = Dp.Infinity,
         )
