@@ -159,11 +159,10 @@ class ReminderWorker(
 
         if (settings.creditRepayEnabled && nowHour >= settings.creditRepayHour) {
             val accounts = db.accountDao().getActiveAccounts()
-            val details = db.detailDao().getActiveByBook(
-                db.appConfigDao().get("current_book_id")?.toLongOrNull() ?: 1L,
-            )
+            val details = db.detailDao().getAllActive()
+            val cyclePlans = db.cyclePlanDao().getActive()
             val currencies = db.currencyDao().getActive().associateBy { it.id.toInt() }
-            val balances = BalanceCalculator.computeBalances(accounts, details)
+            val balances = BalanceCalculator.computeBalances(accounts, details, cyclePlans)
             for (acc in accounts) {
                 if (acc.type != 2 || acc.isDeleted != 0 || acc.repayDate !in 1..31) continue
                 val daysLeft = ReminderPlanner.creditDaysUntilRepay(
@@ -200,7 +199,7 @@ class ReminderWorker(
                 val dedupeKey = "last_notified_day_borrow_${d.id}"
                 if (sp.getString(dedupeKey, null) == todayKey) continue
                 val name = d.remark?.takeIf { it.isNotBlank() } ?: d.smallTypeName ?: tr("detail.type.borrow")
-                val code = currencies[d.currencyId]?.code ?: "CNY"
+                val code = currencies[d.baseCurrencyId]?.code ?: currencies[d.currencyId]?.code ?: "CNY"
                 ReminderNotifications.post(
                     ctx,
                     ReminderNotifications.CHANNEL_BORROW,

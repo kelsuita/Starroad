@@ -443,11 +443,13 @@ object BackupArchive {
 
         payload.extras?.webDavBackup?.let { cfg ->
             if (cfg.url.isNotBlank() || cfg.account.isNotBlank()) {
+                val encPwd = runCatching { WebDavSettings.encryptPassword(cfg.password) }.getOrDefault("")
+                val encSec = runCatching { cfg.secret?.let(WebDavSettings::encryptPassword).orEmpty() }.getOrDefault("")
                 prefs.saveWebDavConfig(
                     url = cfg.url,
                     account = cfg.account,
-                    encryptedPassword = WebDavSettings.encryptPassword(cfg.password),
-                    encryptedSecret = cfg.secret?.let(WebDavSettings::encryptPassword).orEmpty(),
+                    encryptedPassword = encPwd,
+                    encryptedSecret = encSec,
                 )
             }
         }
