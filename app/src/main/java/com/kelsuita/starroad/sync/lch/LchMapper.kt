@@ -847,27 +847,18 @@ object LchMapper {
             commonRemarkRows = records["CommonRemarkEntity"].orEmpty(),
         )
 
-        // Residuals: all non-mapped entities (including AutoAccounting rules with relations attached) + raw ConfigEntity JSON
-        val autoTagRel = relations["AutoTagMapEntity.tags"].orEmpty()
-        val autoMemberRel = relations["AutoMemberMapEntity.members"].orEmpty()
+        // Residuals: non-mapped entities (skipping Xiaoxing AutoAccounting rules per Tally migration) + raw ConfigEntity JSON
         val residuals = mutableListOf<ImportResidualEntity>()
-        var autoRuleRecords = 0
+        val autoRuleRecords = 0
         for ((entityName, rows) in records) {
             if (entityName in MAPPED_ENTITIES && entityName != "ConfigEntity") continue
-            if (entityName in AUTO_ACCOUNTING_ENTITIES) {
-                autoRuleRecords += rows.size
-            }
+            if (entityName in AUTO_ACCOUNTING_ENTITIES) continue
             for (row in rows) {
                 val id = row.long("id")
-                val payload = when (entityName) {
-                    "AutoTagMapEntity" -> attachRelationIds(row, "_tagIds", autoTagRel[id])
-                    "AutoMemberMapEntity" -> attachRelationIds(row, "_memberIds", autoMemberRel[id])
-                    else -> row
-                }
                 residuals += ImportResidualEntity(
                     entityName = entityName,
                     recordId = id,
-                    payloadJson = payload.toString(),
+                    payloadJson = row.toString(),
                     importedAtMs = importedAtMs,
                 )
             }

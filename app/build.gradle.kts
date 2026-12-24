@@ -131,6 +131,13 @@ android {
         buildConfigField("String", "BUILD_CHANNEL", "\"$buildChannel\"")
         buildConfigField("String", "BUILD_COMMIT", "\"$buildCommit\"")
         buildConfigField("String", "BUILD_TIME", "\"$buildTime\"")
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
+    }
+
+    androidResources {
+        noCompress += listOf("onnx", "bin")
     }
 
     buildFeatures {
@@ -217,6 +224,9 @@ dependencies {
 
     // MPAndroidChart (PieChart & LineChart in ChartPage)
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
+
+    // ONNX Runtime Android (local BGE-small-zh-v1.5 vector classification)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
 
     // Liquid glass & smooth squircle shapes
     implementation("io.github.kyant0:backdrop:2.0.2")

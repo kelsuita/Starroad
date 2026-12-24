@@ -31,8 +31,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ImportResidualEntity::class,
         CyclePlanEntity::class,
         TemplateEntity::class,
+        CategoryVectorEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 abstract class StarroadDatabase : RoomDatabase() {
@@ -49,6 +50,7 @@ abstract class StarroadDatabase : RoomDatabase() {
     abstract fun importDao(): ImportDao
     abstract fun cyclePlanDao(): CyclePlanDao
     abstract fun templateDao(): TemplateDao
+    abstract fun categoryVectorDao(): CategoryVectorDao
 
     companion object {
         const val DATABASE_NAME = "starroad.db"
@@ -142,6 +144,36 @@ abstract class StarroadDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `category_vectors` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `text_hash` TEXT NOT NULL,
+                        `raw_text` TEXT NOT NULL,
+                        `core_text` TEXT NOT NULL,
+                        `type` INTEGER NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `sub_category` TEXT NOT NULL,
+                        `vector` BLOB NOT NULL,
+                        `weight` REAL NOT NULL,
+                        `hit_count` INTEGER NOT NULL,
+                        `source` INTEGER NOT NULL,
+                        `detail_id` INTEGER NOT NULL,
+                        `model_version` TEXT NOT NULL,
+                        `created_at` INTEGER NOT NULL,
+                        `last_hit_at` INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_category_vectors_type_category_sub_category` ON `category_vectors` (`type`, `category`, `sub_category`)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_category_vectors_text_hash_type_category_sub_category` ON `category_vectors` (`text_hash`, `type`, `category`, `sub_category`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_category_vectors_detail_id` ON `category_vectors` (`detail_id`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_category_vectors_model_version` ON `category_vectors` (`model_version`)")
+            }
+        }
+
         @Volatile
         private var instance: StarroadDatabase? = null
 
@@ -152,7 +184,7 @@ abstract class StarroadDatabase : RoomDatabase() {
                     StarroadDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .addCallback(
                         object : Callback() {
                             override fun onOpen(db: SupportSQLiteDatabase) {

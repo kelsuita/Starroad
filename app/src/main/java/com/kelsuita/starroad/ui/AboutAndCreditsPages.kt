@@ -697,6 +697,7 @@ internal fun CreditsPage(
                         CreditRow("kyant0:backdrop", tr("about.credits_backdrop"), "GitHub", "https://github.com/Kyant0/AndroidLiquidGlass")
                         CreditRow("kyant0:shapes", tr("about.credits_shapes"), "GitHub", "https://github.com/Kyant0/Shapes")
                         CreditRow("Jetpack Compose", tr("about.credits_compose"), "Android", "https://developer.android.com/jetpack/compose")
+                        CreditRow("MPAndroidChart", tr("about.credits_mpchart"), "GitHub", "https://github.com/PhilJay/MPAndroidChart")
                         CreditRow("HiddenApiBypass", tr("about.credits_hiddenapi"), "GitHub", "https://github.com/LSPosed/AndroidHiddenApiBypass")
                     }
 
@@ -707,10 +708,13 @@ internal fun CreditsPage(
                         CreditRow("OkHttp", tr("about.credits_okhttp"), "GitHub", "https://github.com/square/okhttp")
                         CreditRow("Zip4j", tr("about.credits_zip4j"), "GitHub", "https://github.com/srikanth-lingala/zip4j")
                         CreditRow("AndroidX WorkManager", tr("about.credits_workmanager"), "Android", "https://developer.android.com/topic/libraries/architecture/workmanager")
+                        CreditRow("ONNX Runtime", tr("about.credits_onnx"), "GitHub", "https://github.com/microsoft/onnxruntime")
+                        CreditRow("BGE-small-zh-v1.5", tr("about.credits_bge"), "HuggingFace", "https://huggingface.co/BAAI/bge-small-zh-v1.5")
                     }
 
                     SectionTitle(tr("about.credits_group_tribute"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        CreditRow("Tally（柏芸记账）", tr("about.credits_tally"), "GitHub", "https://github.com/cypressincloud/Tally")
                         BasicComponent(
                             title = tr("about.credits_xiaoxing_title"),
                             summary = tr("about.credits_xiaoxing"),

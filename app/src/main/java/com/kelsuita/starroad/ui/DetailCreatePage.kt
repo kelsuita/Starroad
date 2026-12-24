@@ -45,12 +45,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
+import com.kelsuita.starroad.auto.vector.VectorConfig
 import com.kelsuita.starroad.data.AccountingSettings
 import com.kelsuita.starroad.data.DetailActionIds
 import com.kelsuita.starroad.data.DetailActionOption
@@ -60,10 +63,12 @@ import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CategoryVectorEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
@@ -143,6 +148,7 @@ internal fun DetailCreatePage(
     modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
+    val appContext = LocalContext.current.applicationContext
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
@@ -400,6 +406,30 @@ internal fun DetailCreatePage(
                 is SaveDetailResult.ValidationFailed -> onShowNotice(tr(res.error.messageKey))
                 is SaveDetailResult.Success -> {
                     onShowNotice(tr("common.saved"))
+                    if (VectorConfig.isEnabled(appContext) && VectorConfig.learnLocalTx(appContext) && detailType in 0..1) {
+                        val bigName = bigCategories.firstOrNull { it.id == selectedBigId }?.name.orEmpty()
+                        val smallName = smallCategories.firstOrNull { it.id == selectedSmallId }?.name.orEmpty()
+                        val shopName = shops.firstOrNull { it.id == selectedShopId }?.name.orEmpty()
+                        val learnText = listOf(shopName, form.remark).filter { it.isNotBlank() }.joinToString(" ")
+                        if (learnText.isNotBlank() && bigName.isNotBlank()) {
+                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                                CategoryVectorEngine.learnSample(
+                                    context = appContext,
+                                    database = StarroadDatabase.getInstance(appContext),
+                                    rawText = learnText,
+                                    detailType = detailType,
+                                    bigName = bigName,
+                                    smallName = smallName,
+                                    source = if (editDetailId != null) {
+                                        CategoryVectorEntity.SOURCE_MANUAL_FIX
+                                    } else {
+                                        CategoryVectorEntity.SOURCE_LOCAL_TX
+                                    },
+                                    detailId = res.primaryId,
+                                )
+                            }
+                        }
+                    }
                     if (saveAndAgain && editDetailId == null) {
                         val resets = accountingSettings.restartResetItems
                         if (RestartResetKeys.AMOUNT in resets) {

@@ -1,0 +1,99 @@
+package com.kelsuita.starroad.auto
+
+import android.content.Context
+import androidx.core.content.edit
+import com.kelsuita.starroad.data.db.AccountEntity
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class AutoAssetRule(
+    val packageName: String,
+    val keyword: String,
+    val accountId: Long,
+)
+
+object AutoAssetManager {
+    private const val PREFS = "starroad_auto_asset_prefs"
+    private const val KEY_RULES = "asset_rules_json"
+
+    private fun prefs(ctx: Context) =
+        ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun getRules(ctx: Context): List<AutoAssetRule> {
+        val raw = prefs(ctx).getString(KEY_RULES, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val pkg = o.optString("pkg")
+                    val kw = o.optString("kw")
+                    val id = o.optLong("accountId", 0L)
+                    if (kw.isNotBlank() && id > 0L) add(AutoAssetRule(pkg, kw, id))
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun saveRules(ctx: Context, rules: List<AutoAssetRule>) {
+        val arr = JSONArray()
+        rules.forEach { r ->
+            arr.put(
+                JSONObject().apply {
+                    put("pkg", r.packageName)
+                    put("kw", r.keyword)
+                    put("accountId", r.accountId)
+                },
+            )
+        }
+        prefs(ctx).edit { putString(KEY_RULES, arr.toString()) }
+    }
+
+    fun addRule(ctx: Context, rule: AutoAssetRule) {
+        val cur = getRules(ctx).filterNot { it.packageName == rule.packageName && it.keyword == rule.keyword }
+        saveRules(ctx, cur + rule)
+    }
+
+    fun removeRule(ctx: Context, rule: AutoAssetRule) {
+        val cur = getRules(ctx).filterNot { it == rule }
+        saveRules(ctx, cur)
+    }
+
+    /**
+     * Match Starroad account ID from package name + extracted asset/screen text.
+     * Priority: 1. Custom exact rule -> 2. Account name / card last-4 fuzzy match -> 3. 0L (fallback default).
+     */
+    fun matchAccountId(
+        ctx: Context,
+        packageName: String,
+        text: String,
+        accounts: List<AccountEntity>,
+    ): Long {
+        if (!AutoTrackConfig.isAutoAssetEnabled(ctx)) return 0L
+        val clean = text.trim()
+        if (clean.isEmpty()) return 0L
+
+        val rules = getRules(ctx)
+        for (r in rules) {
+            val pkgOk = r.packageName.isBlank() || r.packageName == packageName
+            if (pkgOk && clean.contains(r.keyword, ignoreCase = true)) {
+                if (accounts.any { it.id == r.accountId && it.isDeleted == 0 }) {
+                    return r.accountId
+                }
+            }
+        }
+
+        val active = accounts.filter { it.isDeleted == 0 && it.isHidden == 0 }
+        // Match by card number tail (4 digits) first
+        for (acc in active) {
+            val card = acc.cardNum?.trim().orEmpty()
+            if (card.length >= 4 && clean.contains(card.takeLast(4))) return acc.id
+        }
+        // Match by account name (prefer longer exact name)
+        val sortedByNameLen = active.sortedByDescending { it.name.length }
+        for (acc in sortedByNameLen) {
+            if (acc.name.length >= 2 && clean.contains(acc.name, ignoreCase = true)) return acc.id
+        }
+        return 0L
+    }
+}

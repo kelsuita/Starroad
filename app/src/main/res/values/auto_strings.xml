@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starroad_a11y_description">用于自动识别微信、支付宝、云闪付等支付页面金额与商户，弹出星程记账确认弹窗。</string>
+</resources>

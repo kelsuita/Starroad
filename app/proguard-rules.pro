@@ -5,6 +5,8 @@
 }
 -keep class androidx.room.** { *; }
 -keep class com.github.mikephil.charting.** { *; }
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
 -dontwarn io.realm.**
 -dontwarn org.bouncycastle.**
 -dontwarn javax.annotation.**

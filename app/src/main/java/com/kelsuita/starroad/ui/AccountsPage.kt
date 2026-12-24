@@ -338,7 +338,7 @@ internal fun AccountsPage(
                     ),
                 ),
             ),
-            backdrop = if (blurActive) pageBackdrop else null,
+            backdrop = if (blurActive) (LocalModalBackdrop.current ?: pageBackdrop) else null,
             collapseOnSelection = true,
         )
     }
