@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -963,6 +964,7 @@ internal fun DetailCreatePage(
             }
         }
 
+        val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
         val rootContentModifier = Modifier
             .fillMaxSize()
             .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
@@ -976,19 +978,23 @@ internal fun DetailCreatePage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 formArea(Modifier.weight(1f).fillMaxHeight())
-                Box(
-                    modifier = Modifier
-                        .widthIn(min = 270.dp, max = 360.dp)
-                        .fillMaxHeight(),
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    keypadArea()
+                if (!imeVisible) {
+                    Box(
+                        modifier = Modifier
+                            .widthIn(min = 270.dp, max = 360.dp)
+                            .fillMaxHeight(),
+                        contentAlignment = Alignment.BottomCenter,
+                    ) {
+                        keypadArea()
+                    }
                 }
             }
         } else {
             Column(modifier = rootContentModifier) {
                 formArea(Modifier.weight(1f).fillMaxWidth())
-                keypadArea()
+                if (!imeVisible) {
+                    keypadArea()
+                }
             }
         }
     }

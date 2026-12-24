@@ -2,6 +2,7 @@ package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -124,51 +125,61 @@ internal fun AccountSortPage(
                     }
 
                     if (effectiveGroups.isNotEmpty()) {
-                        item {
-                            SectionTitle(tr("account.sort.groups_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                            DragReorderCard(
-                                items = effectiveGroups,
-                                itemKey = { it.id },
-                                onReorder = { ordered ->
-                                    scope.launch { masterRepo.reorderAccountGroups(ordered) }
-                                },
-                            ) { g, _ ->
-                                BasicComponent(
-                                    title = g.name,
-                                    endActions = {
-                                        Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                                    },
+                        item(key = "sort_groups") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SectionTitle(
+                                    tr("account.sort.groups_section"),
+                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 )
+                                DragReorderCard(
+                                    items = effectiveGroups,
+                                    itemKey = { it.id },
+                                    onReorder = { ordered ->
+                                        scope.launch { masterRepo.reorderAccountGroups(ordered) }
+                                    },
+                                ) { g, _ ->
+                                    BasicComponent(
+                                        title = g.name,
+                                        endActions = {
+                                            Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }
 
                     if (settings.accountSortMode == 0 && activeAccounts.isNotEmpty()) {
-                        item {
-                            SectionTitle(tr("account.sort.accounts_section"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
-                            DragReorderCard(
-                                items = activeAccounts,
-                                itemKey = { it.id },
-                                onReorder = { ordered ->
-                                    scope.launch { masterRepo.reorderAccounts(ordered.map { it.id }) }
-                                },
-                            ) { acc, _ ->
-                                BasicComponent(
-                                    title = acc.name,
-                                    summary = accountTypeLabel(acc.type),
-                                    startAction = {
-                                        ColoredSymbolBadge(
-                                            icon = if (acc.type == 2) iconBankCard else iconWallet,
-                                            color = SettingsAccents.Blue,
-                                            sizeDp = 30,
-                                            iconSizeDp = 16,
-                                            cornerDp = 8,
-                                        )
-                                    },
-                                    endActions = {
-                                        Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                                    },
+                        item(key = "sort_accounts") {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                SectionTitle(
+                                    tr("account.sort.accounts_section"),
+                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                                 )
+                                DragReorderCard(
+                                    items = activeAccounts,
+                                    itemKey = { it.id },
+                                    onReorder = { ordered ->
+                                        scope.launch { masterRepo.reorderAccounts(ordered.map { it.id }) }
+                                    },
+                                ) { acc, _ ->
+                                    BasicComponent(
+                                        title = acc.name,
+                                        summary = accountTypeLabel(acc.type),
+                                        startAction = {
+                                            ColoredSymbolBadge(
+                                                icon = if (acc.type == 2) iconBankCard else iconWallet,
+                                                color = SettingsAccents.Blue,
+                                                sizeDp = 30,
+                                                iconSizeDp = 16,
+                                                cornerDp = 8,
+                                            )
+                                        },
+                                        endActions = {
+                                            Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                        },
+                                    )
+                                }
                             }
                         }
                     }

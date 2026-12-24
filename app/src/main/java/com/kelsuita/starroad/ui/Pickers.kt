@@ -1345,7 +1345,7 @@ internal fun DateWheelPickerSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 NumberPicker(
@@ -1353,8 +1353,13 @@ internal fun DateWheelPickerSheet(
                     onValueChange = { year = it },
                     range = 1970..2099,
                     visibleItemCount = 5,
-                    label = { tr("picker.datetime.unit_year", it) },
+                    label = { it.toString() },
                     modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "/",
+                    style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Medium),
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
                 NumberPicker(
                     value = month.coerceIn(1, 12),
@@ -1362,8 +1367,13 @@ internal fun DateWheelPickerSheet(
                     range = 1..12,
                     visibleItemCount = 5,
                     wrapAround = true,
-                    label = { tr("picker.datetime.unit_month", it) },
+                    label = { it.toString().padStart(2, '0') },
                     modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "/",
+                    style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Medium),
+                    color = MiuixTheme.colorScheme.onSurface,
                 )
                 NumberPicker(
                     value = day.coerceIn(1, maxDay),
@@ -1371,7 +1381,7 @@ internal fun DateWheelPickerSheet(
                     range = 1..maxDay,
                     visibleItemCount = 5,
                     wrapAround = true,
-                    label = { tr("picker.datetime.unit_day", it) },
+                    label = { it.toString().padStart(2, '0') },
                     modifier = Modifier.weight(1f),
                 )
             }

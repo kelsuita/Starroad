@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.BuildConfig
 import com.kelsuita.starroad.PredictiveBack
 import com.kelsuita.starroad.data.Appearance
 import com.kelsuita.starroad.data.DisplaySettings
@@ -941,9 +942,10 @@ internal fun FeatureSwitchesPage(
 
 @Composable
 internal fun DeveloperOptionsPage(
+    developerMode: Boolean,
     appearance: Appearance,
     onUpdateAppearance: (Appearance) -> Unit,
-    onDisableDeveloperMode: () -> Unit,
+    onDeveloperModeChange: (Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
@@ -984,23 +986,80 @@ internal fun DeveloperOptionsPage(
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp + navBarBottomPadding(),
                     ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    LiquidBarBlurPreference(
-                        enabled = liquidEnabled,
-                        radius = appearance.liquidBarBlurRadius,
-                        onRadiusChange = { r -> onUpdateAppearance(appearance.copy(liquidBarBlurRadius = r)) },
-                        onRadiusChangeFinished = { },
-                    )
-                    Button(
-                        onClick = {
-                            onDisableDeveloperMode()
-                            onBack()
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(color = MiuixTheme.colorScheme.errorContainer),
+                    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        SwitchPreference(
+                            title = tr("settings.developer_options"),
+                            modifier = Modifier.preferenceFlashTarget("settings.developer"),
+                            summary = tr("settings.developer_options_summary"),
+                            checked = developerMode,
+                            onCheckedChange = onDeveloperModeChange,
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = developerMode,
+                        enter = fadeIn() + expandVertically(expandFrom = Alignment.Top),
+                        exit = fadeOut() + shrinkVertically(shrinkTowards = Alignment.Top),
                     ) {
-                        Text(tr("developer.disable"), color = MiuixTheme.colorScheme.error)
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            SectionTitle(
+                                tr("settings.developer_interface"),
+                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                            LiquidBarBlurPreference(
+                                enabled = liquidEnabled,
+                                radius = appearance.liquidBarBlurRadius,
+                                onRadiusChange = { r -> onUpdateAppearance(appearance.copy(liquidBarBlurRadius = r)) },
+                                onRadiusChangeFinished = { },
+                            )
+                            SectionTitle(
+                                tr("settings.developer_more_info"),
+                                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                BasicComponent(
+                                    title = tr("settings.developer_branch"),
+                                    endActions = {
+                                        Text(
+                                            BuildConfig.BUILD_CHANNEL,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                )
+                                BasicComponent(
+                                    title = tr("settings.developer_commit"),
+                                    endActions = {
+                                        Text(
+                                            BuildConfig.BUILD_COMMIT,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                )
+                                BasicComponent(
+                                    title = tr("settings.developer_build_time"),
+                                    endActions = {
+                                        Text(
+                                            BuildConfig.BUILD_TIME,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                )
+                                BasicComponent(
+                                    title = "Version code",
+                                    endActions = {
+                                        Text(
+                                            BuildConfig.VERSION_CODE.toString(),
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }

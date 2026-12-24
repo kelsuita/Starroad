@@ -1147,9 +1147,15 @@ internal fun SettingsDetailContent(
         )
 
         StarroadRoute.DeveloperOptions -> DeveloperOptionsPage(
+            developerMode = deps.developerMode,
             appearance = deps.appearance,
             onUpdateAppearance = deps.onUpdateAppearance,
-            onDisableDeveloperMode = { deps.onSetDeveloperMode(false) },
+            onDeveloperModeChange = { enabled ->
+                if (!enabled) {
+                    deps.onUpdateAppearance(deps.appearance.copy(liquidBarBlurRadius = Appearance().liquidBarBlurRadius))
+                }
+                deps.onSetDeveloperMode(enabled)
+            },
             onBack = onBack,
         )
 
