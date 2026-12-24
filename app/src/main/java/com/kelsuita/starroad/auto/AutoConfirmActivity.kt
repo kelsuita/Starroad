@@ -56,6 +56,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +108,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToLong
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -263,7 +265,7 @@ internal fun AutoConfirmSheetHost(
     var collapsed by remember { mutableStateOf(false) }
     var collapsing by remember { mutableStateOf(false) }
     var entered by remember { mutableStateOf(false) }
-    var pendingExpandFromCollapsed by remember { mutableStateOf(false) }
+    var expandTrigger by remember { mutableIntStateOf(0) }
     var sheetHeightPx by remember { mutableFloatStateOf(0f) }
     val sheetOffsetY = remember { Animatable(0f) }
     val dismissThresholdPx = with(density) { 96.dp.toPx() }
@@ -304,8 +306,8 @@ internal fun AutoConfirmSheetHost(
 
     fun requestExpand() {
         if (closing || !collapsed) return
-        pendingExpandFromCollapsed = true
         collapsed = false
+        expandTrigger += 1
     }
 
     fun settleAfterDrag(velocityY: Float) {
@@ -335,32 +337,33 @@ internal fun AutoConfirmSheetHost(
         }
     }
 
-    LaunchedEffect(sheetHeightPx, collapsed, pendingExpandFromCollapsed) {
-        if (!collapsed && sheetHeightPx > 0f) {
-            if (!entered) {
-                sheetOffsetY.snapTo(sheetHeightPx)
-                withFrameNanos { }
-                entered = true
-                sheetOffsetY.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.86f,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                )
-            } else if (pendingExpandFromCollapsed) {
-                pendingExpandFromCollapsed = false
-                val startY = (sheetHeightPx - peekHeightPx).coerceAtLeast(0f)
-                sheetOffsetY.snapTo(startY)
-                withFrameNanos { }
-                sheetOffsetY.animateTo(
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.86f,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                )
-            }
+    LaunchedEffect(Unit) {
+        val h = snapshotFlow { sheetHeightPx }.first { it > 0f }
+        sheetOffsetY.snapTo(h)
+        withFrameNanos { }
+        entered = true
+        sheetOffsetY.animateTo(
+            targetValue = 0f,
+            animationSpec = spring(
+                dampingRatio = 0.86f,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        )
+    }
+
+    LaunchedEffect(expandTrigger) {
+        if (expandTrigger > 0) {
+            val h = snapshotFlow { sheetHeightPx }.first { it > 0f }
+            val startY = (h - peekHeightPx).coerceAtLeast(0f)
+            sheetOffsetY.snapTo(startY)
+            withFrameNanos { }
+            sheetOffsetY.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = 0.86f,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+            )
         }
     }
 
@@ -547,7 +550,7 @@ internal fun AutoConfirmSheetHost(
                 )
                 .clickable { requestExpand() }
                 .navigationBarsPadding()
-                .padding(vertical = 10.dp),
+                .padding(top = 12.dp, bottom = 20.dp),
             contentAlignment = Alignment.Center,
         ) {
             Column(
