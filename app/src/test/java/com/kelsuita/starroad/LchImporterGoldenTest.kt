@@ -13,6 +13,8 @@ import com.kelsuita.starroad.domain.ChartDimension
 import com.kelsuita.starroad.domain.ChartEngine
 import com.kelsuita.starroad.domain.NetAssetsCalculator
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import net.lingala.zip4j.ZipFile
@@ -153,6 +155,30 @@ class LchImporterGoldenTest {
         val cfg = mapped.configEntries.associate { it.key to it.value }
         assertNotNull(cfg[DatabaseSeeder.KEY_SEARCH_HISTORY])
         assertNotNull(cfg[DatabaseSeeder.KEY_CATEGORY_DEFAULTS])
+
+        // 64-bit-ID CycleEntity records (12-byte LMDB keys) are decoded and mapped
+        assertEquals(3, mapped.cyclePlans.size)
+        val interestPlan = mapped.cyclePlans.first { it.id == 1784002040356L }
+        assertEquals(0, interestPlan.frequencyType) // daily
+        assertEquals(0, interestPlan.isPaused)
+        assertEquals(0, interestPlan.isNotInclude)
+        assertEquals(5L, interestPlan.amountCents)
+        assertTrue(interestPlan.executedCount > 100)
+        val zone = ZoneId.systemDefault()
+        val startZdt = Instant.ofEpochMilli(interestPlan.startTimeMs).atZone(zone)
+        assertEquals(2026, startZdt.year)
+        assertEquals(7, startZdt.monthValue)
+        assertEquals(14, startZdt.dayOfMonth)
+        assertEquals(3, startZdt.hour)
+        assertEquals(0, startZdt.minute)
+        val nextZdt = Instant.ofEpochMilli(interestPlan.nextRunTimeMs).atZone(zone)
+        assertEquals(3, nextZdt.hour)
+        assertEquals(0, nextZdt.minute)
+        val phonePlan = mapped.cyclePlans.first { it.id == 1788679382863L }
+        assertEquals(1, phonePlan.isPaused)
+        assertEquals(1, phonePlan.isNotInclude)
+        assertEquals(2, phonePlan.executedCount)
+        assertEquals(500L, phonePlan.amountCents)
 
         // Currency IDs are remapped onto Starroad's built-in 0..10 scheme (CNY=0, ...)
         val currencyById = mapped.currencies.associateBy { it.id.toInt() }

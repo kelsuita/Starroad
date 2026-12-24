@@ -41,6 +41,11 @@ import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.Money
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -300,6 +305,12 @@ object LchMapper {
         "KRW" to 0.0052,
     )
 
+    private val CYCLE_TIME_FORMATTERS = listOf(
+        DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"),
+        DateTimeFormatter.ofPattern("MMM dd, yyyy hh:mm:ss a", Locale.US),
+        DateTimeFormatter.ofPattern("MMM dd, yyyy HH:mm:ss", Locale.US),
+    )
+
     private fun normalizeCurrencyCode(raw: String?): String {
         val code = raw.orEmpty().trim().uppercase()
         return if (code == "KER") "KRW" else code
@@ -318,6 +329,31 @@ object LchMapper {
         "CAD" -> tr("currency.cad")
         "KRW" -> tr("currency.krw")
         else -> code
+    }
+
+    private data class CycleTimeOfDay(val hour: Int, val minute: Int, val second: Int)
+
+    private fun parseCycleTimeOfDay(raw: String?): CycleTimeOfDay? {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return null
+        for (formatter in CYCLE_TIME_FORMATTERS) {
+            val dt = runCatching { LocalDateTime.parse(text, formatter) }.getOrNull()
+            if (dt != null) return CycleTimeOfDay(dt.hour, dt.minute, dt.second)
+        }
+        return null
+    }
+
+    private fun applyCycleTimeOfDay(epochMs: Long, time: CycleTimeOfDay?): Long {
+        if (epochMs <= 0L || time == null) return epochMs
+        return runCatching {
+            Instant.ofEpochMilli(epochMs).atZone(ZoneId.systemDefault())
+                .withHour(time.hour)
+                .withMinute(time.minute)
+                .withSecond(time.second)
+                .withNano(0)
+                .toInstant()
+                .toEpochMilli()
+        }.getOrDefault(epochMs)
     }
 
     fun map(
@@ -834,6 +870,10 @@ object LchMapper {
                 .ifBlank { null }
             val amountYuan = dataObj?.double("q")?.takeIf { it != 0.0 } ?: (dataObj?.double("g") ?: 0.0)
             val remark = dataObj?.str("l")
+            val timeOfDay = parseCycleTimeOfDay(dataObj?.str("a"))
+            val startTimeMs = applyCycleTimeOfDay(r.long("startTime"), timeOfDay)
+            val nextRunTimeMs = applyCycleTimeOfDay(r.long("nextCreateTime"), timeOfDay)
+                .takeIf { it > 0L } ?: startTimeMs
             val bookId = r.long("bookId").takeIf { it > 0L }
                 ?: dataObj?.long("m")?.takeIf { it > 0L }
                 ?: (activeBookIds.minOrNull() ?: 1L)
@@ -847,6 +887,7 @@ object LchMapper {
                 cycleType = r.int("cycleType").coerceIn(0, 3),
                 name = planName,
                 detailType = detailType.coerceIn(0, 3),
+                isNotInclude = dataObj?.boolInt("t") ?: 0,
                 amountCents = Money.yuanToCents(amountYuan),
                 currencyId = remapCurrencyId(dataObj?.int("h") ?: 0),
                 bigTypeId = bigId,
@@ -862,8 +903,8 @@ object LchMapper {
                 remark = remark,
                 frequencyType = r.int("type", default = 2),
                 customIntervalDays = r.int("num", default = 1).coerceAtLeast(1),
-                startTimeMs = r.long("startTime"),
-                nextRunTimeMs = r.long("nextCreateTime"),
+                startTimeMs = startTimeMs,
+                nextRunTimeMs = nextRunTimeMs,
                 endMode = r.int("endMode"),
                 endTimeMs = r.long("endTime"),
                 totalCount = r.int("executeCount"),

@@ -552,6 +552,7 @@ internal fun CycleEditPage(
     var remainderMode by remember { mutableIntStateOf(existing?.remainderMode ?: 0) }
     var feeInCreditLimit by remember { mutableStateOf((existing?.feeInCreditLimit ?: 1) != 0) }
     var includeRemainingInAccount by remember { mutableStateOf((existing?.includeRemainingInAccount ?: 1) != 0) }
+    var isNotInclude by remember { mutableStateOf((existing?.isNotInclude ?: 0) != 0) }
 
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showAccountPicker by remember { mutableStateOf(false) }
@@ -646,6 +647,7 @@ internal fun CycleEditPage(
                 CycleEngine.CYCLE_CONSUME_INSTALLMENT -> 0
                 else -> detailType
             },
+            isNotInclude = if (isNotInclude) 1 else 0,
             amountCents = amt!!,
             currencyId = currencyId,
             bigTypeId = if (isFamily) 0L else selectedBigId,
@@ -963,6 +965,11 @@ internal fun CycleEditPage(
                             cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(0.dp),
                         ) {
+                            SwitchPreference(
+                                title = tr("detail.create.chip_not_include"),
+                                checked = isNotInclude,
+                                onCheckedChange = { isNotInclude = it },
+                            )
                             SwitchPreference(
                                 title = tr("cycle.switch.fee_in_limit"),
                                 summary = tr("cycle.switch.fee_in_limit_summary"),

@@ -607,6 +607,8 @@ data class CyclePlanEntity(
     val name: String,
     @ColumnInfo(name = "detail_type")
     val detailType: Int = 0,
+    @ColumnInfo(name = "is_not_include")
+    val isNotInclude: Int = 0,
     @ColumnInfo(name = "amount_cents")
     val amountCents: Long = 0,
     @ColumnInfo(name = "currency_id")

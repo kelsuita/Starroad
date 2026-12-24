@@ -33,7 +33,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TemplateEntity::class,
         CategoryVectorEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = true,
 )
 abstract class StarroadDatabase : RoomDatabase() {
@@ -174,6 +174,12 @@ abstract class StarroadDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `is_not_include` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile
         private var instance: StarroadDatabase? = null
 
@@ -184,7 +190,7 @@ abstract class StarroadDatabase : RoomDatabase() {
                     StarroadDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .addCallback(
                         object : Callback() {
                             override fun onOpen(db: SupportSQLiteDatabase) {
