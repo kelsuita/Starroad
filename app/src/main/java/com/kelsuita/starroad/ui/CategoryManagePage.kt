@@ -1,6 +1,5 @@
 package com.kelsuita.starroad.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -387,7 +386,7 @@ internal fun CategoryManagePage(
     ) { innerPadding ->
         val isSys = (editingBig?.isSystem ?: 0) != 0 || onlyIcon
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.68f).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (isSys) {
@@ -423,7 +422,7 @@ internal fun CategoryManagePage(
                     onClick = {
                         val name = nameState.text.toString().trim()
                         val currentBig = editingBig
-                        if (name.isEmpty() && currentBig == null) return@Button
+                        if (name.isEmpty() && (!isSys || currentBig == null)) return@Button
                         val entity = (currentBig ?: CategoryBigEntity(bookId = bookId, name = name, detailType = detailType))
                             .copy(name = if (isSys && currentBig != null) currentBig.name else name, tint = pickedTint, icon = pickedIcon)
                         scope.launch {
@@ -450,7 +449,7 @@ internal fun CategoryManagePage(
     ) { innerPadding ->
         val isSys = (editingSmall?.isSystem ?: 0) != 0 || onlyIcon
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.68f).verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (isSys) {
@@ -481,7 +480,7 @@ internal fun CategoryManagePage(
                     onClick = {
                         val name = nameState.text.toString().trim()
                         val currentSmall = editingSmall
-                        if (name.isEmpty() && currentSmall == null) return@Button
+                        if (name.isEmpty() && (!isSys || currentSmall == null)) return@Button
                         val entity = (currentSmall ?: CategorySmallEntity(bookId = bookId, bigTypeId = activeBigId, name = name, detailType = detailType))
                             .copy(name = if (isSys && currentSmall != null) currentSmall.name else name, tint = pickedTint, icon = pickedIcon)
                         scope.launch {

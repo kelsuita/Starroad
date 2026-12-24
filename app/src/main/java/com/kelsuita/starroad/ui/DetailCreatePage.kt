@@ -230,9 +230,14 @@ internal fun DetailCreatePage(
         isNotInclude = tpl.isNotInclude != 0
     }
 
+    var appliedInitialTemplate by remember(templateId) { mutableStateOf(false) }
     LaunchedEffect(templateId, templates) {
-        if (editDetailId == null && templateId != null) {
-            templates.firstOrNull { it.id == templateId }?.let(::applyTemplate)
+        if (!appliedInitialTemplate && editDetailId == null && templateId != null) {
+            val tpl = templates.firstOrNull { it.id == templateId }
+            if (tpl != null) {
+                appliedInitialTemplate = true
+                applyTemplate(tpl)
+            }
         }
     }
 
@@ -940,11 +945,7 @@ internal fun DetailCreatePage(
                                             )
                                         }
                                     }
-                                    DetailActionIds.INSTALLMENT -> ActionCapsule(
-                                        label = tr("acct_action.installment"),
-                                        selected = false,
-                                        onClick = { onShowNotice(tr("acct_action.installment")) },
-                                    )
+                                    DetailActionIds.INSTALLMENT -> Unit
                                 }
                             }
                         }
@@ -1202,6 +1203,8 @@ internal fun DetailCreatePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.65f)
+                .verticalScroll(rememberScrollState())
                 .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
         ) {
             BasicComponent(

@@ -137,7 +137,8 @@ internal fun TagManagePage(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (editing != null) {
                     TextButton(tr("common.delete"), {
-                        scope.launch { masterRepo.softDeleteTag(editing!!.id); showEditor = false; onShowNotice(tr("common.deleted")) }
+                        val target = editing ?: return@TextButton
+                        scope.launch { masterRepo.softDeleteTag(target.id); showEditor = false; onShowNotice(tr("common.deleted")) }
                     }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error))
                 }
                 Button(onClick = {
@@ -231,7 +232,8 @@ internal fun ShopManagePage(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (editing != null) {
                     TextButton(tr("common.delete"), {
-                        scope.launch { masterRepo.softDeleteShop(editing!!.id); showEditor = false; onShowNotice(tr("common.deleted")) }
+                        val target = editing ?: return@TextButton
+                        scope.launch { masterRepo.softDeleteShop(target.id); showEditor = false; onShowNotice(tr("common.deleted")) }
                     }, Modifier.weight(1f), colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error))
                 }
                 Button(onClick = {
