@@ -15,12 +15,21 @@ import kotlin.math.abs
 object Money {
     const val MASKED = "****"
 
+    private val MIN_LONG_BD = BigDecimal.valueOf(Long.MIN_VALUE)
+    private val MAX_LONG_BD = BigDecimal.valueOf(Long.MAX_VALUE)
+
+    private fun BigDecimal.toClampedLong(): Long = when {
+        this > MAX_LONG_BD -> Long.MAX_VALUE
+        this < MIN_LONG_BD -> Long.MIN_VALUE
+        else -> longValueExact()
+    }
+
     fun yuanToCents(yuan: Double?): Long {
         if (yuan == null || !yuan.isFinite()) return 0L
         return BigDecimal(yuan.toString())
             .setScale(2, RoundingMode.HALF_UP)
             .movePointRight(2)
-            .longValueExact()
+            .toClampedLong()
     }
 
     fun yuanStringToCents(text: String?): Long? {
@@ -40,7 +49,7 @@ object Money {
         return BigDecimal.valueOf(amountCents)
             .multiply(BigDecimal(rateToCny.toString()))
             .setScale(0, RoundingMode.HALF_UP)
-            .longValueExact()
+            .toClampedLong()
     }
 
     /** Converts [amountCents] between two currencies via CNY reference rates. */
@@ -50,7 +59,7 @@ object Money {
         return BigDecimal.valueOf(amountCents)
             .multiply(BigDecimal(fromRate.toString()))
             .divide(BigDecimal(toRate.toString()), 0, RoundingMode.HALF_UP)
-            .longValueExact()
+            .toClampedLong()
     }
 
     fun currencySymbol(code: String?): String = when (code?.uppercase(Locale.ROOT)) {
