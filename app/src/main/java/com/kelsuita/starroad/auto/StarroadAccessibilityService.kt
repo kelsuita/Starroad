@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
 import com.kelsuita.starroad.auto.vector.VectorConfig
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
@@ -45,10 +46,13 @@ class StarroadAccessibilityService : AccessibilityService() {
     private var lastWindowDismissTime: Long = 0L
 
     @Volatile
-    private var lastRecordTime: Long = 0L
+    private var lastPackageName: String = ""
 
     @Volatile
-    private var lastContentSignature: String = ""
+    private var lastHandledPageKey: String = ""
+
+    @Volatile
+    private var lastDuplicateToastTime: Long = 0L
 
     private val scanRunnable = Runnable {
         pendingScanFirstEventMs = 0L
@@ -65,6 +69,12 @@ class StarroadAccessibilityService : AccessibilityService() {
         if (event == null) return
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
+
+        // Reset same-page lock as soon as the user switches to another app (like Xiaoxing).
+        if (pkg != lastPackageName) {
+            lastPackageName = pkg
+            lastHandledPageKey = ""
+        }
 
         val logEnabled = AutoTrackConfig.isLogEnabled(this)
         val assistantEnabled = AutoTrackConfig.isEnabled(this)
@@ -150,28 +160,45 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         if (!assistantEnabled || !hasRule) return
 
-        val rules = A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
-        val match = A11yRuleEngine.matchAndExtract(snapshot, rules) { rule, amount ->
-            val key = "${rule.id}|${(amount * 100.0).roundToLong()}"
-            val last = ruleCooldownMap[key]
-            last != null && (now - last) < (rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
-        } ?: return
-
-        // 1) 2.5s guard after dismissing overlay
-        if (now - lastWindowDismissTime < 2_500L) return
-
-        // 2) 5min full-page content fingerprint guard (prevents re-popping same static screen)
         val pageFingerprint = buildString {
             for (n in snapshot.nodes) {
                 val dt = n.displayText
                 if (dt.isNotEmpty()) append(dt).append('|')
             }
         }.hashCode()
-        val signature = "${match.amount}-${match.txType}-$pageFingerprint"
-        if (now - lastRecordTime < 300_000L && signature == lastContentSignature) return
+        val currentPageKey = "$pkg|$pageFingerprint"
 
-        lastRecordTime = now
-        lastContentSignature = signature
+        val rules = A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
+        val match = A11yRuleEngine.matchAndExtract(snapshot, rules) { rule, amount ->
+            val key = "${rule.id}|${(amount * 100.0).roundToLong()}"
+            val last = ruleCooldownMap[key]
+            val blocked = last != null && (now - last) < (rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
+            if (blocked) {
+                AutoTrackLogManager.log(this, "Cooldown", "规则冷却跳过「${rule.name}」 ¥${"%.2f".format(amount)}")
+            }
+            blocked
+        }
+        if (match == null) {
+            // User navigated to a non-matching page inside the same app -> unlock previous page.
+            if (lastHandledPageKey.isNotEmpty() && lastHandledPageKey != currentPageKey) {
+                lastHandledPageKey = ""
+            }
+            return
+        }
+
+        // 1) 1.5s guard after dismissing overlay so closing doesn't immediately re-pop on the same frame
+        if (now - lastWindowDismissTime < 1_500L) {
+            AutoTrackLogManager.log(this, "Guard", "关闭后保护期内跳过「${match.rule.name}」")
+            return
+        }
+
+        // 2) Same-screen lock: only suppresses re-popping while staying on the exact same screen.
+        // Leaving to another screen or app clears `lastHandledPageKey` automatically.
+        if (currentPageKey == lastHandledPageKey) {
+            return
+        }
+
+        lastHandledPageKey = currentPageKey
         ruleCooldownMap["${match.rule.id}|${(match.amount * 100.0).roundToLong()}"] = now
 
         val amountCents = (match.amount * 100.0).roundToLong()
@@ -205,6 +232,13 @@ class StarroadAccessibilityService : AccessibilityService() {
         val db = StarroadDatabase.getInstance(applicationContext)
         if (AutoDedupEngine.isDuplicate(applicationContext, db, detailType, amountCents, txTime)) {
             AutoTrackLogManager.log(applicationContext, "Dedup", "拦截重复账单 ¥${"%.2f".format(match.amount)}", "WARN")
+            val nowMs = System.currentTimeMillis()
+            if (nowMs - lastDuplicateToastTime > 3_000L) {
+                lastDuplicateToastTime = nowMs
+                mainHandler.post {
+                    Toast.makeText(applicationContext, "该笔账单已记录", Toast.LENGTH_SHORT).show()
+                }
+            }
             return
         }
 

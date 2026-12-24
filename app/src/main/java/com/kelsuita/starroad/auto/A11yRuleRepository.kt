@@ -13,7 +13,7 @@ object A11yRuleRepository {
     private const val KEY_RULE_ENGINE_ENABLED = "a11y_rule_engine_enabled"
     private const val KEY_LEGACY_FALLBACK_ENABLED = "a11y_legacy_fallback_enabled"
     private const val KEY_RULES_SCHEMA_VER = "a11y_rules_builtin_ver"
-    private const val CURRENT_BUILTIN_VER = 2
+    private const val CURRENT_BUILTIN_VER = 3
     private const val RULES_FILE_NAME = "a11y_rules_v1.json"
 
     @Volatile
@@ -130,6 +130,36 @@ object A11yRuleRepository {
             cooldownSeconds = 6
         ),
         A11yRule(
+            id = "builtin_wechat_bill_status_pay",
+            name = "微信 · 账单状态页（支付）",
+            enabled = true,
+            priority = 87,
+            isBuiltIn = true,
+            packageName = "com.tencent.mm",
+            mustContainTexts = listOf("当前状态", "支付时间"),
+            txTypeMode = A11yRule.TX_TYPE_AUTO,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[-+]?\\s*[¥￥]?\\s*([0-9]+\\.[0-9]{2})"),
+            remarkSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "商品", 1),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
+            timeSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付时间", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_wechat_bill_status_transfer",
+            name = "微信 · 账单状态页（转账）",
+            enabled = true,
+            priority = 87,
+            isBuiltIn = true,
+            packageName = "com.tencent.mm",
+            mustContainTexts = listOf("当前状态", "转账时间"),
+            txTypeMode = A11yRule.TX_TYPE_AUTO,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[-+]?\\s*[¥￥]?\\s*([0-9]+\\.[0-9]{2})"),
+            remarkSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "转账说明", 1),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "支付方式", 1),
+            timeSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "转账时间", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
             id = "builtin_wechat_red_packet",
             name = "微信 · 红包领取页（收入）",
             enabled = true,
@@ -241,6 +271,36 @@ object A11yRuleRepository {
             mustContainTexts = listOf("账单详情", "创建时间"),
             txTypeMode = A11yRule.TX_TYPE_AUTO,
             amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[-+]?\\s*([0-9]+\\.[0-9]{2})"),
+            remarkSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "商品说明", 1),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "付款方式", 1),
+            timeSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "创建时间", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_alipay_trade_success_detail",
+            name = "支付宝 · 交易成功账单页",
+            enabled = true,
+            priority = 87,
+            isBuiltIn = true,
+            packageName = "com.eg.android.AlipayGphone",
+            mustContainTexts = listOf("交易成功", "创建时间"),
+            txTypeMode = A11yRule.TX_TYPE_AUTO,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[-+]?\\s*[¥￥]?\\s*([0-9]+\\.[0-9]{2})"),
+            remarkSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "商品说明", 1),
+            assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "付款方式", 1),
+            timeSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "创建时间", 1),
+            cooldownSeconds = 6
+        ),
+        A11yRule(
+            id = "builtin_alipay_pay_success_detail",
+            name = "支付宝 · 支付成功账单页",
+            enabled = true,
+            priority = 86,
+            isBuiltIn = true,
+            packageName = "com.eg.android.AlipayGphone",
+            mustContainTexts = listOf("支付成功", "创建时间"),
+            txTypeMode = A11yRule.TX_TYPE_AUTO,
+            amountSelector = FieldSelector(FieldSelector.MODE_REGEX, "[-+]?\\s*[¥￥]?\\s*([0-9]+\\.[0-9]{2})"),
             remarkSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "商品说明", 1),
             assetSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "付款方式", 1),
             timeSelector = FieldSelector(FieldSelector.MODE_ANCHOR_NEXT, "创建时间", 1),

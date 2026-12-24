@@ -14,7 +14,7 @@ import kotlin.math.max
  */
 object A11yRuleEngine {
 
-    private const val MAX_CAPTURED_NODES = 180
+    private const val MAX_CAPTURED_NODES = 260
     private val AMOUNT_CLEAN_REGEX = Pattern.compile("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
 
     data class MatchResult(
