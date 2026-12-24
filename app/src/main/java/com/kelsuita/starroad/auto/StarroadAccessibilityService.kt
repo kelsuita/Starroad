@@ -74,15 +74,25 @@ class StarroadAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
 
-        // Auto-dismiss overlay when user pulls down SystemUI Control Center / Notification Shade
+        // Auto-dismiss overlay ONLY when user pulls down SystemUI Control Center / Notification Shade
+        // (never on heads-up notification banners, volume sliders, or Fluid Cloud capsules).
         if (pkg == "com.android.systemui" &&
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
             ::overlayHost.isInitialized &&
             overlayHost.isShowing
         ) {
-            AutoTrackLogManager.log(this, "Overlay", "检测到控制中心/通知栏拉下，自动关闭悬浮窗")
-            overlayHost.dismiss {
-                lastWindowDismissTime = System.currentTimeMillis()
+            val cls = event.className?.toString().orEmpty()
+            val isShadeOrControlCenter = (
+                cls.contains("ControlCenter", ignoreCase = true) ||
+                    cls.contains("NotificationShade", ignoreCase = true) ||
+                    cls.contains("QuickSettings", ignoreCase = true)
+                ) && !cls.contains("HeadsUp", ignoreCase = true) &&
+                !cls.contains("Banner", ignoreCase = true)
+            if (isShadeOrControlCenter) {
+                AutoTrackLogManager.log(this, "Overlay", "检测到控制中心/通知栏拉下 ($cls)，自动关闭悬浮窗")
+                overlayHost.dismiss {
+                    lastWindowDismissTime = System.currentTimeMillis()
+                }
             }
             return
         }
