@@ -1,6 +1,16 @@
 package com.kelsuita.starroad.sync.lch
 
+import com.kelsuita.starroad.data.AccountingSettings
+import com.kelsuita.starroad.data.ChartCardIds
+import com.kelsuita.starroad.data.DisplaySettings
+import com.kelsuita.starroad.data.ExtensionSettings
+import com.kelsuita.starroad.data.HomeModuleIds
+import com.kelsuita.starroad.data.ReminderSettings
+import com.kelsuita.starroad.data.RestartResetKeys
+import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.domain.BalanceCalculator
+import com.kelsuita.starroad.domain.ChartDimension
+import com.kelsuita.starroad.domain.ChartEngine
 import com.kelsuita.starroad.domain.NetAssetsCalculator
 import java.io.File
 import kotlinx.serialization.json.JsonObject
@@ -11,6 +21,7 @@ import net.lingala.zip4j.model.enums.AesKeyStrength
 import net.lingala.zip4j.model.enums.EncryptionMethod
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -45,11 +56,14 @@ class LchImporterGoldenTest {
         val snapshot = ObjectBoxReader.read(decrypted.databaseBytes)
         assertEquals(46, snapshot.schema.size)
         assertEquals(3438, snapshot.totalRecords)
+        assertTrue("Expected ObjectBox ToMany relation pairs", snapshot.totalRelationPairs > 1000)
 
         val mapped = LchMapper.map(snapshot, lchFile.name, decrypted.sourceVersion)
         assertEquals(3438, mapped.totalRecords)
-        assertEquals(2306, mapped.mappedRecords)
-        assertEquals(1133, mapped.residualRecords)
+        assertEquals(2544, mapped.mappedRecords)
+        assertEquals(895, mapped.residualRecords)
+        assertTrue(mapped.autoRuleRecords > 800)
+        assertTrue(mapped.importedSettings.syncedSettingCount >= 10)
         assertEquals(2, mapped.books.size)
         assertEquals(35, mapped.accounts.size)
         assertEquals(23, mapped.accounts.count { it.isDeleted == 0 })
@@ -76,6 +90,8 @@ class LchImporterGoldenTest {
 
         val cfg = mapped.configEntries.associate { it.key to it.value }
         assertEquals("1", cfg["week_start"]) // Xiaoxing weekStart=0 (Mon) -> Starroad 1
+        assertNotNull(cfg[DatabaseSeeder.KEY_CATEGORY_DEFAULTS])
+        assertNotNull(cfg[DatabaseSeeder.KEY_SEARCH_HISTORY])
 
         val balances = BalanceCalculator.computeBalances(mapped.accounts, mapped.details)
         val byCur = BalanceCalculator.sumByCurrency(mapped.accounts, balances)
@@ -87,34 +103,198 @@ class LchImporterGoldenTest {
     }
 
     @Test
-    fun parsesSample1219EndToEndAndMatchesGoldenNumbers() {
-        val lchFile = File("""C:\Users\28644\AppData\Local\Temp\opencode\xxjz\bk\latest_1219.lch""")
-        assumeTrue("12-19 .lch sample missing", lchFile.exists())
+    fun parsesRealDownloads1219EndToEndWithRelationsAndSettings() {
+        val lchFile = File("""C:\Users\28644\Downloads\v4.0.8_一加15t_2026-12-19_192831_d1888b2.lch""")
+        assumeTrue("Downloads 12-19 .lch sample missing", lchFile.exists())
 
         val decrypted = LchDecryptor.decrypt(lchFile)
         assertEquals("4.0.8", decrypted.sourceVersion)
 
         val snapshot = ObjectBoxReader.read(decrypted.databaseBytes)
         assertEquals(46, snapshot.schema.size)
-        assertEquals(3962, snapshot.totalRecords)
+        assertEquals(3967, snapshot.totalRecords)
+        assertEquals(1957, snapshot.totalRelationPairs)
+        assertEquals(1856, snapshot.relations["DetailEntity.members"]?.size)
+        assertEquals(101, snapshot.relations["ItemTypeMemberMapEntity.members"]?.size)
 
         val mapped = LchMapper.map(snapshot, lchFile.name, decrypted.sourceVersion)
-        assertEquals(2705, mapped.mappedRecords)
-        assertEquals(1258, mapped.residualRecords)
-        assertEquals(1992, mapped.detailTotal)
-        assertEquals(1884, mapped.detailActive)
+        assertEquals(3967, mapped.totalRecords)
+        assertEquals(1996, mapped.detailTotal)
+        assertEquals(1888, mapped.detailActive)
+        assertEquals(986, mapped.autoRuleRecords)
+        assertEquals(1957, mapped.relationPairCount)
+        assertTrue(mapped.importedSettings.syncedSettingCount >= 18)
 
-        val activeTypes = mapped.details.filter { it.isDeleted == 0 }
-            .groupingBy { it.detailType }.eachCount()
-        assertEquals(mapOf(0 to 1037, 1 to 474, 2 to 232, 3 to 4, 4 to 137), activeTypes)
+        val mergedDisplay = mapped.importedSettings.mergeIntoDisplay(DisplaySettings())
+        assertEquals(0, mergedDisplay.home.metric1Id) // h1 = 0 in book 1 dataConfig
+        assertEquals(4, mergedDisplay.home.metric2Id) // h2 = 4
+        assertEquals(3, mergedDisplay.home.metric3Id) // h3 = 3
+        assertEquals(2, mergedDisplay.home.pullRefreshAction)
+        assertEquals(HomeModuleIds.BUDGET, mergedDisplay.home.moduleOrder.first())
+        assertEquals(listOf(ChartCardIds.EXPENSE, ChartCardIds.INCOME, ChartCardIds.COMPARE, ChartCardIds.SUMMARY), mergedDisplay.chart.cardOrder)
+        assertTrue(mergedDisplay.dataDisplay.detailStyle.showMember)
+        assertTrue(mergedDisplay.dataDisplay.detailStyle.showBigCategory)
+        assertTrue(mergedDisplay.dataDisplay.detailStyle.remarkSingleLine)
+        assertTrue(mergedDisplay.dataDisplay.shortDate)
+        assertFalse(mergedDisplay.features.incomeBigCategory)
 
-        val balances = BalanceCalculator.computeBalances(mapped.accounts, mapped.details)
-        val byCur = BalanceCalculator.sumByCurrency(mapped.accounts, balances)
-        assertEquals(1698553L, byCur[0])
-        assertEquals(190L, byCur[1])
+        val mergedAcct = mapped.importedSettings.mergeIntoAccounting(AccountingSettings())
+        assertTrue(mergedAcct.keypadShowOperatorsByDefault)
+        assertTrue(mergedAcct.showCommonRemark)
+        assertEquals(setOf(RestartResetKeys.AMOUNT, RestartResetKeys.REMARK, RestartResetKeys.IMAGE), mergedAcct.restartResetItems)
 
-        val net = NetAssetsCalculator.compute(mapped.accounts, balances)
-        assertEquals(2000L, net.netAssetsCents)
+        val mergedReminder = mapped.importedSettings.mergeIntoReminder(ReminderSettings())
+        assertTrue(mergedReminder.creditRepayEnabled)
+
+        val mergedExt = mapped.importedSettings.mergeIntoExtension(ExtensionSettings())
+        assertTrue(mergedExt.excludeFromRecents)
+
+        val cfg = mapped.configEntries.associate { it.key to it.value }
+        assertNotNull(cfg[DatabaseSeeder.KEY_SEARCH_HISTORY])
+        assertNotNull(cfg[DatabaseSeeder.KEY_CATEGORY_DEFAULTS])
+    }
+
+    @Test
+    fun mapsTemplatesCyclesSummariesRemarksAndRelations() {
+        val records = mapOf(
+            "AccountBookEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(1L), "name" to JsonPrimitive("主账本"), "isDelete" to JsonPrimitive(false))),
+            ),
+            "TypeEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(10L), "bookId" to JsonPrimitive(1L), "name" to JsonPrimitive("餐饮"), "detailType" to JsonPrimitive(0))),
+            ),
+            "ItemTypeEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(100L), "bookId" to JsonPrimitive(1L), "typeId" to JsonPrimitive(10L), "name" to JsonPrimitive("午餐"), "detailType" to JsonPrimitive(0))),
+            ),
+            "MemberEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(1L), "bookId" to JsonPrimitive(1L), "name" to JsonPrimitive("我"), "isDefault" to JsonPrimitive(true))),
+                JsonObject(mapOf("id" to JsonPrimitive(2L), "bookId" to JsonPrimitive(1L), "name" to JsonPrimitive("家人"), "isDefault" to JsonPrimitive(false))),
+            ),
+            "TagGroupEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(50L), "bookId" to JsonPrimitive(1L), "name" to JsonPrimitive("出行"))),
+            ),
+            "TagEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(7L), "bookId" to JsonPrimitive(1L), "groupId" to JsonPrimitive(0L), "name" to JsonPrimitive("出差"))),
+                JsonObject(mapOf("id" to JsonPrimitive(8L), "bookId" to JsonPrimitive(1L), "groupId" to JsonPrimitive(0L), "name" to JsonPrimitive("报销"))),
+            ),
+            "ShopEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(9L), "bookId" to JsonPrimitive(1L), "name" to JsonPrimitive("星巴克"))),
+            ),
+            "DetailEntity" to listOf(
+                JsonObject(
+                    mapOf(
+                        "id" to JsonPrimitive(500L),
+                        "accountBookId" to JsonPrimitive(1L),
+                        "time" to JsonPrimitive(1700000000000L),
+                        "detailType" to JsonPrimitive(0),
+                        "amount" to JsonPrimitive(100.0),
+                        "isDelete" to JsonPrimitive(false),
+                    ),
+                ),
+            ),
+            "TemplateEntity" to listOf(
+                JsonObject(
+                    mapOf(
+                        "id" to JsonPrimitive(20L),
+                        "bookId" to JsonPrimitive(1L),
+                        "name" to JsonPrimitive("日常咖啡"),
+                        "detailType" to JsonPrimitive(0),
+                        "currencyAmount" to JsonPrimitive(32.5),
+                        "itemTypeId" to JsonPrimitive(100L),
+                        "accountId" to JsonPrimitive(12L),
+                        "shopId" to JsonPrimitive(9L),
+                        "isAuto" to JsonPrimitive(true),
+                    ),
+                ),
+            ),
+            "CycleEntity" to listOf(
+                JsonObject(
+                    mapOf(
+                        "id" to JsonPrimitive(30L),
+                        "bookId" to JsonPrimitive(1L),
+                        "cycleType" to JsonPrimitive(0),
+                        "type" to JsonPrimitive(2),
+                        "num" to JsonPrimitive(1),
+                        "startTime" to JsonPrimitive(1700000000000L),
+                        "nextCreateTime" to JsonPrimitive(1702592000000L),
+                        "executeCount" to JsonPrimitive(12),
+                        "addCount" to JsonPrimitive(3),
+                        "handleFee" to JsonPrimitive(5.5),
+                        "data" to JsonPrimitive("""{"b":0,"c":10,"d":100,"e":12,"g":1500.0,"q":1500.0,"l":"房租","u":9,"p":[7]}"""),
+                    ),
+                ),
+            ),
+            "ChartSummaryEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(40L), "bookId" to JsonPrimitive(1L), "key" to JsonPrimitive("2026年12月"), "value" to JsonPrimitive("本月控制餐饮开销"))),
+            ),
+            "CommonRemarkEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(1L), "remark" to JsonPrimitive("通勤地铁"), "order" to JsonPrimitive(2L))),
+                JsonObject(mapOf("id" to JsonPrimitive(2L), "remark" to JsonPrimitive("工作午餐"), "order" to JsonPrimitive(1L))),
+            ),
+        )
+        val relations = mapOf(
+            "TagGroupEntity.tags" to mapOf(50L to listOf(7L)),
+            "DetailEntity.tags" to mapOf(500L to listOf(7L, 8L)),
+            "DetailEntity.members" to mapOf(500L to listOf(1L, 2L)),
+            "TemplateEntity.tags" to mapOf(20L to listOf(7L)),
+            "TemplateEntity.members" to mapOf(20L to listOf(2L)),
+        )
+        val snapshot = ObjectBoxSnapshot(emptyMap(), records, records.values.sumOf { it.size }, relations, 7)
+        val mapped = LchMapper.map(snapshot, "full.lch", "4.0.8")
+
+        // Tag group backfilled via Relation 15
+        assertEquals(50L, mapped.tags.first { it.id == 7L }.groupId)
+
+        // Detail multi-tag & multi-member resolved via Relations 1 & 5
+        val d = mapped.details.single()
+        assertEquals(7L, d.tagId)
+        assertEquals("出差、报销", d.tagName)
+        assertNotNull(d.memberAmount)
+
+        // ChartEngine member breakdown splits 100.00 equally between "我" and "家人"
+        val breakdown = ChartEngine.computeBreakdown(
+            details = mapped.details,
+            detailType = 0,
+            dimension = ChartDimension.MEMBER,
+            range = null,
+            memberNames = mapOf(1L to "我", 2L to "家人"),
+            defaultMemberName = "我",
+        )
+        assertEquals(2, breakdown.slices.size)
+        assertEquals(mapOf("我" to 5000L, "家人" to 5000L), breakdown.slices.associate { it.label to it.amountCents })
+
+        // Template mapped with relations
+        val tpl = mapped.templates.single()
+        assertEquals("日常咖啡", tpl.name)
+        assertEquals(3250L, tpl.amountCents)
+        assertEquals(10L, tpl.bigTypeId)
+        assertEquals("餐饮", tpl.bigTypeName)
+        assertEquals("午餐", tpl.smallTypeName)
+        assertEquals("星巴克", tpl.shopName)
+        assertEquals(7L, tpl.tagId)
+        assertEquals("出差", tpl.tagName)
+        assertEquals(2L, tpl.memberId)
+        assertEquals(1, tpl.isAutoSave)
+
+        // Cycle plan mapped with CycleDetailModel JSON
+        val plan = mapped.cyclePlans.single()
+        assertEquals("房租", plan.name)
+        assertEquals(150000L, plan.amountCents)
+        assertEquals(12L, plan.accountId)
+        assertEquals(100L, plan.smallTypeId)
+        assertEquals("星巴克", plan.shopName)
+        assertEquals(7L, plan.tagId)
+        assertEquals(550L, plan.handlingFeeCents)
+        assertEquals(12, plan.totalCount)
+        assertEquals(3, plan.executedCount)
+
+        // Chart summary persisted in app_config
+        val cfg = mapped.configEntries.associate { it.key to it.value }
+        assertEquals("本月控制餐饮开销", cfg["chart_summary:1:2026年12月"])
+        assertEquals(1, mapped.chartSummaryCount)
+
+        // Common remarks ordered into importedSettings
+        assertEquals(listOf("工作午餐", "通勤地铁"), mapped.importedSettings.commonRemarks)
     }
 
     @Test

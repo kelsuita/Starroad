@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 internal fun BackupPage(
     importRepository: LchImportRepository,
     importLogs: List<ImportLogEntity>,
+    onImported: () -> Unit = {},
     onBack: () -> Unit,
     onOpenLocalBackup: () -> Unit,
     onOpenWebDavBackup: () -> Unit,
@@ -122,16 +123,22 @@ internal fun BackupPage(
                         }
                     },
                 )
+                onImported()
                 resultTitle = tr("backup.import_success_title")
                 resultBody = tr(
                     "backup.import_success_body",
-                    "4.0.8",
+                    mapped.importLog.sourceVersion ?: "4.0.8",
                     name,
                     mapped.totalRecords,
                     mapped.mappedRecords,
                     mapped.detailTotal,
                     mapped.detailActive,
-                    mapped.residualRecords,
+                    mapped.relationPairCount,
+                    mapped.templates.size,
+                    mapped.cyclePlans.size,
+                    mapped.chartSummaryCount,
+                    mapped.importedSettings.syncedSettingCount,
+                    mapped.autoRuleRecords,
                     mapped.warningCount,
                 )
                 showResult = true

@@ -6,6 +6,12 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
 
 enum class ChartPeriodMode { WEEK, MONTH, YEAR, ALL }
 
@@ -106,6 +112,7 @@ object ChartEngine {
         dimension: ChartDimension,
         range: PeriodRange?,
         accountNames: Map<Long, String> = emptyMap(),
+        memberNames: Map<Long, String> = emptyMap(),
         defaultMemberName: String = "默认",
         noTagLabel: String = "无标签",
         noShopLabel: String = "无商家",
@@ -128,6 +135,18 @@ object ChartEngine {
             val net = netAmountCents(d)
             if (net <= 0L) continue
 
+            if (dimension == ChartDimension.MEMBER) {
+                val shares = extractMemberShares(d.memberAmount, net, memberNames, defaultMemberName)
+                for ((memberId, label, shareCents) in shares) {
+                    if (shareCents <= 0L) continue
+                    val key = if (memberId > 0L) "member:$memberId" else "member:$label"
+                    val acc = buckets.getOrPut(key) { Acc(label, memberId, false) }
+                    acc.amount += shareCents
+                    acc.count += 1
+                }
+                continue
+            }
+
             val (key, label, refId, isNone) = when (dimension) {
                 ChartDimension.SMALL_CATEGORY -> {
                     val big = d.bigTypeName?.takeIf { it.isNotBlank() } ?: unknownLabel
@@ -139,17 +158,14 @@ object ChartEngine {
                     BucketKey(big, big, d.bigTypeId, false)
                 }
                 ChartDimension.TAG -> {
-                    if (d.tagId == 0L) {
+                    if (d.tagId == 0L && d.tagName.isNullOrBlank()) {
                         BucketKey("tag:0", noTagLabel, 0L, true)
                     } else {
                         val name = d.tagName?.takeIf { it.isNotBlank() } ?: "#${d.tagId}"
-                        BucketKey("tag:${d.tagId}", name, d.tagId, false)
+                        BucketKey("tag:${if (d.tagId > 0L) d.tagId else name}", name, d.tagId, false)
                     }
                 }
-                ChartDimension.MEMBER -> {
-                    val memberLabel = extractMemberLabel(d.memberAmount, defaultMemberName)
-                    BucketKey("member:$memberLabel", memberLabel, 0L, false)
-                }
+                ChartDimension.MEMBER -> error("handled above")
                 ChartDimension.SHOP -> {
                     if (d.shopId == 0L) {
                         BucketKey("shop:0", noShopLabel, 0L, true)
@@ -414,10 +430,44 @@ object ChartEngine {
         )
     }
 
-    private fun extractMemberLabel(raw: String?, defaultMemberName: String): String {
+    private fun extractMemberShares(
+        raw: String?,
+        netCents: Long,
+        memberNames: Map<Long, String>,
+        defaultMemberName: String,
+    ): List<Triple<Long, String, Long>> {
         val text = raw?.trim().orEmpty()
-        if (text.isEmpty() || text.startsWith("[") || text.startsWith("{")) return defaultMemberName
-        return text.substringBefore(":").trim().ifEmpty { defaultMemberName }
+        if (text.isEmpty()) return listOf(Triple(0L, defaultMemberName, netCents))
+        if (text.startsWith("{")) {
+            val parsed = runCatching {
+                val root = Json.parseToJsonElement(text) as? JsonObject ?: return@runCatching null
+                val arr = root["data"] as? JsonArray ?: return@runCatching null
+                val items = arr.mapNotNull { el ->
+                    val obj = el as? JsonObject ?: return@mapNotNull null
+                    val mid = (obj["memberId"] as? JsonPrimitive)?.longOrNull ?: return@mapNotNull null
+                    val amt = (obj["amount"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
+                    mid to Money.yuanToCents(amt)
+                }
+                if (items.isEmpty()) return@runCatching null
+                val positiveTotal = items.sumOf { it.second.coerceAtLeast(0L) }
+                if (positiveTotal > 0L) {
+                    items.map { (mid, cents) ->
+                        val share = if (positiveTotal == netCents) cents else (cents * netCents) / positiveTotal
+                        Triple(mid, memberNames[mid] ?: defaultMemberName, share)
+                    }
+                } else {
+                    val each = netCents / items.size
+                    val rem = netCents - each * items.size
+                    items.mapIndexed { idx, (mid, _) ->
+                        Triple(mid, memberNames[mid] ?: defaultMemberName, each + if (idx == 0) rem else 0L)
+                    }
+                }
+            }.getOrNull()
+            if (!parsed.isNullOrEmpty()) return parsed
+            return listOf(Triple(0L, defaultMemberName, netCents))
+        }
+        val label = text.substringBefore(":").trim().ifEmpty { defaultMemberName }
+        return listOf(Triple(0L, label, netCents))
     }
 
     private data class BucketKey(

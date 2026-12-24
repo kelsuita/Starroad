@@ -1172,7 +1172,15 @@ internal fun SettingsDetailContent(
             onShowNotice = deps.onShowNotice,
         )
 
-        StarroadRoute.AutoAccounting -> AutoAccountingPage(onBack = onBack)
+        StarroadRoute.AutoAccounting -> AutoAccountingPage(
+            database = deps.database,
+            books = deps.books,
+            accounts = deps.database.accountDao().observeActiveAccounts(),
+            smallCategories = deps.smallCategories,
+            shops = deps.shops,
+            onBack = onBack,
+            onShowNotice = deps.onShowNotice,
+        )
 
         StarroadRoute.RecycleBin -> RecycleBinPage(
             deletedDetails = deps.deletedDetails,
@@ -1223,6 +1231,7 @@ internal fun SettingsDetailContent(
         StarroadRoute.Backup -> BackupPage(
             importRepository = deps.importRepository,
             importLogs = deps.importLogs,
+            onImported = deps.onReloadAllSettings,
             onBack = onBack,
             onOpenLocalBackup = { onNavigate(StarroadRoute.LocalBackup) },
             onOpenWebDavBackup = { onNavigate(StarroadRoute.WebDavBackup) },

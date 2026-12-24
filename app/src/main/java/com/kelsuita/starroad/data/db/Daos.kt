@@ -613,7 +613,13 @@ interface ImportDao {
     suspend fun getAllLogs(): List<ImportLogEntity>
 
     @Query("SELECT * FROM import_residual ORDER BY id ASC")
+    fun observeResiduals(): Flow<List<ImportResidualEntity>>
+
+    @Query("SELECT * FROM import_residual ORDER BY id ASC")
     suspend fun getAllResiduals(): List<ImportResidualEntity>
+
+    @Query("DELETE FROM import_residual WHERE entity_name = :entityName")
+    suspend fun deleteResidualsByEntity(entityName: String)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLog(log: ImportLogEntity)

@@ -116,6 +116,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
@@ -918,6 +919,7 @@ internal fun StarroadApp(
                             shops = shops,
                             members = members,
                             defaultAccountId = defaultAccountId,
+                            categoryDefaultsJson = configMap[DatabaseSeeder.KEY_CATEGORY_DEFAULTS],
                             amountsHidden = appearance.amountsHidden,
                             onToggleAmountsHidden = onToggleAmountsHidden,
                             onSwitchBook = { bookId ->
@@ -1195,6 +1197,11 @@ internal fun StarroadApp(
                     }
 
                     entry<StarroadRoute.DetailSearch> {
+                        val persistedHistory = remember(configMap[DatabaseSeeder.KEY_SEARCH_HISTORY]) {
+                            configMap[DatabaseSeeder.KEY_SEARCH_HISTORY]?.let { raw ->
+                                runCatching { Json.decodeFromString<List<String>>(raw) }.getOrNull()
+                            }.orEmpty()
+                        }
                         DetailSearchPage(
                             currentBook = currentBook,
                             details = bookDetails,
@@ -1204,6 +1211,17 @@ internal fun StarroadApp(
                             shops = shops,
                             currencies = currencies,
                             amountsHidden = appearance.amountsHidden,
+                            initialHistory = persistedHistory,
+                            onSaveHistory = { terms ->
+                                scope.launch {
+                                    database.appConfigDao().put(
+                                        AppConfigEntity(
+                                            DatabaseSeeder.KEY_SEARCH_HISTORY,
+                                            Json.encodeToString(terms),
+                                        ),
+                                    )
+                                }
+                            },
                             onBack = { backStack.removeLastOrNull() },
                             onEditDetail = { id -> backStack.add(StarroadRoute.DetailCreate(editDetailId = id)) },
                         )

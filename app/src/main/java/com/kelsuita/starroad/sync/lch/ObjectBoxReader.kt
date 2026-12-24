@@ -27,15 +27,30 @@ data class ObjectBoxSnapshot(
     val schema: Map<Int, ObjectBoxEntitySchema>,
     val recordsByEntity: Map<String, List<JsonObject>>,
     val totalRecords: Int,
+    val relations: Map<String, Map<Long, List<Long>>> = emptyMap(),
+    val totalRelationPairs: Int = 0,
 )
 
 /**
- * Pure Kotlin decoder for ObjectBox / FlatBuffers records inside an LMDB snapshot,
- * faithfully matching `export_objectbox.py`.
+ * Pure Kotlin decoder for ObjectBox / FlatBuffers records and ToMany relations inside an LMDB
+ * snapshot, faithfully matching `export_objectbox.py`.
  */
 object ObjectBoxReader {
-    private const val EXPECTED_ENTITY_COUNT = 46
+    private const val MIN_ENTITY_COUNT = 10
     private val REQUIRED_ENTITIES = setOf("DetailEntity", "AccountEntity", "ConfigEntity")
+
+    // Relation IDs from generated com.cxincx.xxjz.entity.*_ RelationInfo definitions.
+    // LMDB 12-byte key prefix = 0x08000000 | (relationId << 2) | direction (0=forward, 2=reverse).
+    private val KNOWN_RELATIONS: Map<Int, String> = mapOf(
+        1 to "DetailEntity.members",
+        4 to "ItemTypeMemberMapEntity.members",
+        5 to "DetailEntity.tags",
+        10 to "TemplateEntity.members",
+        11 to "TemplateEntity.tags",
+        13 to "AutoTagMapEntity.tags",
+        14 to "AutoMemberMapEntity.members",
+        15 to "TagGroupEntity.tags",
+    )
 
     fun read(databaseBytes: ByteArray): ObjectBoxSnapshot {
         val entries = try {
@@ -89,7 +104,7 @@ object ObjectBoxReader {
         }
 
         val entityNames = schema.values.map { it.name }.toSet()
-        if (schema.size != EXPECTED_ENTITY_COUNT || !entityNames.containsAll(REQUIRED_ENTITIES)) {
+        if (schema.size < MIN_ENTITY_COUNT || !entityNames.containsAll(REQUIRED_ENTITIES)) {
             throw LchImportException(
                 stage = LchImportStage.VALIDATE,
                 detail = "Unexpected schema: count=${schema.size}, missing=${REQUIRED_ENTITIES - entityNames}",
@@ -100,20 +115,36 @@ object ObjectBoxReader {
 
         val rowsByEid = LinkedHashMap<Int, MutableList<JsonObject>>()
         for (eid in schema.keys) rowsByEid[eid] = ArrayList()
+        val relationSets = LinkedHashMap<String, LinkedHashMap<Long, MutableSet<Long>>>()
 
         try {
             // Pass 2: record keys (8 bytes, prefix = 0x18000000 | (eid << 2))
+            // and ToMany relation keys (12 bytes, prefix = 0x08000000 | (relId << 2) | dir)
             for ((key, value) in entries) {
-                if (key.size != 8) continue
-                val prefix = u32be(key, 0)
-                if ((prefix and 0xFF000000L) != 0x18000000L || prefix % 4L != 0L) continue
-                val eid = ((prefix - 0x18000000L) / 4L).toInt()
-                val entity = schema[eid] ?: error("Unknown entity id $eid")
-                val row = decodeRecord(value, entity)
-                val oid = u32be(key, 4)
-                val idVal = (row["id"] as? JsonPrimitive)?.content?.toLongOrNull()
-                require(idVal == oid) { "Record ID mismatch $eid:$oid (got $idVal)" }
-                rowsByEid.getValue(eid).add(row)
+                if (key.size == 8) {
+                    val prefix = u32be(key, 0)
+                    if ((prefix and 0xFF000000L) != 0x18000000L || prefix % 4L != 0L) continue
+                    val eid = ((prefix - 0x18000000L) / 4L).toInt()
+                    val entity = schema[eid] ?: error("Unknown entity id $eid")
+                    val row = decodeRecord(value, entity)
+                    val oid = u32be(key, 4)
+                    val idVal = (row["id"] as? JsonPrimitive)?.content?.toLongOrNull()
+                    require(idVal == oid) { "Record ID mismatch $eid:$oid (got $idVal)" }
+                    rowsByEid.getValue(eid).add(row)
+                } else if (key.size == 12) {
+                    val prefix = u32be(key, 0)
+                    if ((prefix and 0xFF000000L) != 0x08000000L) continue
+                    val flag = (prefix and 3L).toInt()
+                    if (flag != 0) continue // only collect forward owner -> target pairs
+                    val relationId = ((prefix and 0x00FFFFFCL) ushr 2).toInt()
+                    val relKey = KNOWN_RELATIONS[relationId] ?: continue
+                    val ownerId = u32be(key, 4)
+                    val targetId = u32be(key, 8)
+                    relationSets
+                        .getOrPut(relKey) { LinkedHashMap() }
+                        .getOrPut(ownerId) { LinkedHashSet() }
+                        .add(targetId)
+                }
             }
         } catch (e: Exception) {
             throw LchImportException(
@@ -133,10 +164,24 @@ object ObjectBoxReader {
             total += list.size
         }
 
+        var relationPairCount = 0
+        val relations = LinkedHashMap<String, Map<Long, List<Long>>>(relationSets.size)
+        for ((relKey, owners) in relationSets) {
+            val mappedOwners = LinkedHashMap<Long, List<Long>>(owners.size)
+            for ((ownerId, targets) in owners) {
+                val sorted = targets.sorted()
+                mappedOwners[ownerId] = sorted
+                relationPairCount += sorted.size
+            }
+            relations[relKey] = mappedOwners
+        }
+
         return ObjectBoxSnapshot(
             schema = schema,
             recordsByEntity = recordsByEntity,
             totalRecords = total,
+            relations = relations,
+            totalRelationPairs = relationPairCount,
         )
     }
 

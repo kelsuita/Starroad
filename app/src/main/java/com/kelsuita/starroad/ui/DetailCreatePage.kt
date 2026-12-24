@@ -70,6 +70,11 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -114,6 +119,7 @@ internal fun DetailCreatePage(
     shops: List<ShopEntity>,
     members: List<MemberEntity>,
     defaultAccountId: Long,
+    categoryDefaultsJson: String? = null,
     amountsHidden: Boolean,
     onToggleAmountsHidden: () -> Unit,
     onSwitchBook: (Long) -> Unit,
@@ -269,6 +275,25 @@ internal fun DetailCreatePage(
     val quickSmalls = remember(typedSmalls, accountingSettings.commonCategoryCount) {
         val cap = (accountingSettings.commonCategoryCount - 1).coerceIn(7, 15)
         typedSmalls.sortedWith(compareByDescending<CategorySmallEntity> { it.commonlyOrder }.thenByDescending { it.useCount }.thenBy { it.sortOrder }).take(cap)
+    }
+
+    val categoryDefaults = remember(categoryDefaultsJson) {
+        parseCategoryDefaultsMap(categoryDefaultsJson)
+    }
+
+    fun applyCategoryDefaults(smallId: Long) {
+        if (editDetailId != null || smallId <= 0L) return
+        val def = categoryDefaults[smallId] ?: return
+        if (accountingSettings.autoRememberAccount && def.accountId > 0L && accounts.any { it.id == def.accountId }) {
+            selectedAccountId = def.accountId
+            multiAccounts = emptyList()
+        }
+        if (accountingSettings.autoRememberMember && def.memberId > 0L && members.any { it.id == def.memberId }) {
+            selectedMemberId = def.memberId
+        }
+        if (def.shopId > 0L && selectedShopId == 0L && shops.any { it.id == def.shopId }) {
+            selectedShopId = def.shopId
+        }
     }
 
     LaunchedEffect(detailType, typedSmalls, editDetailId) {
@@ -602,6 +627,7 @@ internal fun DetailCreatePage(
                                                     .clickable {
                                                         selectedSmallId = sm.id
                                                         selectedBigId = sm.bigTypeId
+                                                        applyCategoryDefaults(sm.id)
                                                     }
                                                     .padding(vertical = 8.dp, horizontal = 4.dp),
                                                 contentAlignment = Alignment.Center,
@@ -869,6 +895,7 @@ internal fun DetailCreatePage(
         onSelect = { big, small ->
             selectedBigId = big.id
             selectedSmallId = small.id
+            applyCategoryDefaults(small.id)
         },
         onManageCategories = onOpenCategoryManage?.let { open -> { open(detailType) } },
         onShowNotice = onShowNotice,
@@ -1234,4 +1261,32 @@ private fun AmountInputDialog(
             }
         }
     }
+}
+
+private data class CategoryDefaultEntry(
+    val accountId: Long = 0L,
+    val memberId: Long = 0L,
+    val shopId: Long = 0L,
+)
+
+private val CategoryDefaultsJson = Json { ignoreUnknownKeys = true }
+
+private fun parseCategoryDefaultsMap(raw: String?): Map<Long, CategoryDefaultEntry> {
+    if (raw.isNullOrBlank()) return emptyMap()
+    return runCatching {
+        val root = CategoryDefaultsJson.parseToJsonElement(raw) as? JsonObject ?: return emptyMap()
+        val out = LinkedHashMap<Long, CategoryDefaultEntry>(root.size)
+        for ((k, v) in root) {
+            val catId = k.toLongOrNull() ?: continue
+            val obj = v as? JsonObject ?: continue
+            val accId = (obj["accountId"] as? JsonPrimitive)?.longOrNull ?: 0L
+            val shopId = (obj["shopId"] as? JsonPrimitive)?.longOrNull ?: 0L
+            val memberId = (obj["memberIds"] as? JsonArray)
+                ?.firstOrNull()
+                ?.let { (it as? JsonPrimitive)?.longOrNull }
+                ?: 0L
+            out[catId] = CategoryDefaultEntry(accountId = accId, memberId = memberId, shopId = shopId)
+        }
+        out
+    }.getOrDefault(emptyMap())
 }

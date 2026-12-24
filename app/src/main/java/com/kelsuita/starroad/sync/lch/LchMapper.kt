@@ -1,5 +1,21 @@
 package com.kelsuita.starroad.sync.lch
 
+import com.kelsuita.starroad.data.AccountingSettings
+import com.kelsuita.starroad.data.ChartCardIds
+import com.kelsuita.starroad.data.ChartHomeConfig
+import com.kelsuita.starroad.data.DataDisplayConfig
+import com.kelsuita.starroad.data.DetailActionIds
+import com.kelsuita.starroad.data.DetailActionOption
+import com.kelsuita.starroad.data.DetailListStyleConfig
+import com.kelsuita.starroad.data.DisplaySettings
+import com.kelsuita.starroad.data.ExtensionSettings
+import com.kelsuita.starroad.data.FeatureSwitches
+import com.kelsuita.starroad.data.HomeCustomConfig
+import com.kelsuita.starroad.data.HomeModuleIds
+import com.kelsuita.starroad.data.HomeQuickEntryIds
+import com.kelsuita.starroad.data.PreferencesStore
+import com.kelsuita.starroad.data.ReminderSettings
+import com.kelsuita.starroad.data.RestartResetKeys
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.AppConfigEntity
@@ -10,6 +26,7 @@ import com.kelsuita.starroad.data.db.BudgetItemFilterEntity
 import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.DetailLinkEntity
@@ -21,7 +38,10 @@ import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.ShopGroupEntity
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TagGroupEntity
+import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.domain.Money
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -31,6 +51,146 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
+
+/**
+ * Partial user preference patch extracted from Xiaoxing's `ConfigEntity`, `AppConfigEntity`,
+ * `DetailRestartConfig`, `CommonRemarkEntity`, and default book `dataConfig`.
+ * Applied onto [PreferencesStore] after an atomic DB import without touching device-local
+ * security/WebDAV/theme settings.
+ */
+data class ImportedLchSettings(
+    val metric1Id: Int? = null,
+    val metric2Id: Int? = null,
+    val metric3Id: Int? = null,
+    val pullRefreshAction: Int? = null,
+    val showBudgetCard: Boolean? = null,
+    val hideBudgetMore: Boolean? = null,
+    val showQuickEntry: Boolean? = null,
+    val homeModuleOrder: List<String>? = null,
+    val homeQuickEntries: List<String>? = null,
+    val chartCardOrder: List<String>? = null,
+    val chartShowSummary: Boolean? = null,
+    val showCheckState: Boolean? = null,
+    val showMember: Boolean? = null,
+    val showShop: Boolean? = null,
+    val remarkSingleLine: Boolean? = null,
+    val showBigCategory: Boolean? = null,
+    val shortDate: Boolean? = null,
+    val navOrderPreset: Int? = null,
+    val incomeBigCategory: Boolean? = null,
+    val accountSortMode: Int? = null,
+    val reimburseShowOnAccount: Boolean? = null,
+    val reimburseIncludeInNetAssets: Boolean? = null,
+    val keypadShowOperatorsByDefault: Boolean? = null,
+    val showCommonRemark: Boolean? = null,
+    val commonRemarks: List<String>? = null,
+    val restartResetItems: Set<String>? = null,
+    val actionOptionsRow1: List<DetailActionOption>? = null,
+    val actionOptionsRow2: List<DetailActionOption>? = null,
+    val creditRepayReminderEnabled: Boolean? = null,
+    val excludeFromRecents: Boolean? = null,
+) {
+    val syncedSettingCount: Int
+        get() = listOfNotNull(
+            metric1Id,
+            metric2Id,
+            metric3Id,
+            pullRefreshAction,
+            showBudgetCard,
+            hideBudgetMore,
+            showQuickEntry,
+            homeModuleOrder,
+            homeQuickEntries,
+            chartCardOrder,
+            chartShowSummary,
+            showCheckState,
+            showMember,
+            showShop,
+            remarkSingleLine,
+            showBigCategory,
+            shortDate,
+            navOrderPreset,
+            incomeBigCategory,
+            accountSortMode,
+            reimburseShowOnAccount,
+            reimburseIncludeInNetAssets,
+            keypadShowOperatorsByDefault,
+            showCommonRemark,
+            commonRemarks?.takeIf { it.isNotEmpty() },
+            restartResetItems,
+            actionOptionsRow1,
+            actionOptionsRow2,
+            creditRepayReminderEnabled,
+            excludeFromRecents,
+        ).size
+
+    fun mergeIntoDisplay(current: DisplaySettings): DisplaySettings {
+        val nextHome: HomeCustomConfig = current.home.copy(
+            metric1Id = metric1Id ?: current.home.metric1Id,
+            metric2Id = metric2Id ?: current.home.metric2Id,
+            metric3Id = metric3Id ?: current.home.metric3Id,
+            pullRefreshAction = pullRefreshAction ?: current.home.pullRefreshAction,
+            showBudgetCard = showBudgetCard ?: current.home.showBudgetCard,
+            hideBudgetMore = hideBudgetMore ?: current.home.hideBudgetMore,
+            showQuickEntry = showQuickEntry ?: current.home.showQuickEntry,
+            moduleOrder = homeModuleOrder ?: current.home.moduleOrder,
+            quickEntries = homeQuickEntries ?: current.home.quickEntries,
+        )
+        val nextStyle: DetailListStyleConfig = current.dataDisplay.detailStyle.copy(
+            showCheckState = showCheckState ?: current.dataDisplay.detailStyle.showCheckState,
+            showMember = showMember ?: current.dataDisplay.detailStyle.showMember,
+            showShop = showShop ?: current.dataDisplay.detailStyle.showShop,
+            remarkSingleLine = remarkSingleLine ?: current.dataDisplay.detailStyle.remarkSingleLine,
+            showBigCategory = showBigCategory ?: current.dataDisplay.detailStyle.showBigCategory,
+        )
+        val nextDataDisplay: DataDisplayConfig = current.dataDisplay.copy(
+            detailStyle = nextStyle,
+            shortDate = shortDate ?: current.dataDisplay.shortDate,
+            navOrderPreset = navOrderPreset ?: current.dataDisplay.navOrderPreset,
+        )
+        val nextFeatures: FeatureSwitches = current.features.copy(
+            incomeBigCategory = incomeBigCategory ?: current.features.incomeBigCategory,
+        )
+        val nextChart: ChartHomeConfig = current.chart.copy(
+            showSummary = chartShowSummary ?: current.chart.showSummary,
+            cardOrder = chartCardOrder ?: current.chart.cardOrder,
+        )
+        return current.copy(
+            home = nextHome,
+            dataDisplay = nextDataDisplay,
+            features = nextFeatures,
+            chart = nextChart,
+        )
+    }
+
+    fun mergeIntoAccounting(current: AccountingSettings): AccountingSettings = current.copy(
+        accountSortMode = accountSortMode ?: current.accountSortMode,
+        reimburseShowOnAccount = reimburseShowOnAccount ?: current.reimburseShowOnAccount,
+        reimburseIncludeInNetAssets = reimburseIncludeInNetAssets ?: current.reimburseIncludeInNetAssets,
+        keypadShowOperatorsByDefault = keypadShowOperatorsByDefault ?: current.keypadShowOperatorsByDefault,
+        showCommonRemark = showCommonRemark ?: current.showCommonRemark,
+        commonRemarks = commonRemarks?.takeIf { it.isNotEmpty() } ?: current.commonRemarks,
+        restartResetItems = restartResetItems ?: current.restartResetItems,
+        actionOptionsRow1 = actionOptionsRow1 ?: current.actionOptionsRow1,
+        actionOptionsRow2 = actionOptionsRow2 ?: current.actionOptionsRow2,
+    )
+
+    fun mergeIntoReminder(current: ReminderSettings): ReminderSettings = current.copy(
+        creditRepayEnabled = creditRepayReminderEnabled ?: current.creditRepayEnabled,
+    )
+
+    fun mergeIntoExtension(current: ExtensionSettings): ExtensionSettings = current.copy(
+        excludeFromRecents = excludeFromRecents ?: current.excludeFromRecents,
+    )
+
+    fun applyTo(prefs: PreferencesStore) {
+        if (syncedSettingCount == 0) return
+        prefs.setDisplaySettings(mergeIntoDisplay(prefs.displaySettings()))
+        prefs.setAccountingSettings(mergeIntoAccounting(prefs.accountingSettings()))
+        prefs.setReminderSettings(mergeIntoReminder(prefs.reminderSettings()))
+        prefs.setExtensionSettings(mergeIntoExtension(prefs.extensionSettings()))
+    }
+}
 
 data class MappedLchData(
     val configEntries: List<AppConfigEntity>,
@@ -51,21 +211,27 @@ data class MappedLchData(
     val budgetGroups: List<BudgetGroupEntity>,
     val budgetItems: List<BudgetItemEntity>,
     val budgetFilters: List<BudgetItemFilterEntity>,
+    val templates: List<TemplateEntity>,
+    val cyclePlans: List<CyclePlanEntity>,
     val residuals: List<ImportResidualEntity>,
+    val importedSettings: ImportedLchSettings,
     val importLog: ImportLogEntity,
     val totalRecords: Int,
     val mappedRecords: Int,
     val residualRecords: Int,
     val detailTotal: Int,
     val detailActive: Int,
+    val relationPairCount: Int,
+    val chartSummaryCount: Int,
+    val autoRuleRecords: Int,
     val warningCount: Int,
     val warnings: List<String>,
     val legacyLockDiscarded: Boolean,
 )
 
 /**
- * Maps an [ObjectBoxSnapshot] (Xiaoxing 4.0.8) onto Starroad Room entities,
- * strictly following `replica/04_导入映射_小星到新库.md`.
+ * Maps an [ObjectBoxSnapshot] (Xiaoxing 4.0.x) onto Starroad Room entities, relations,
+ * app_config entries, and user preference patches.
  */
 object LchMapper {
     val MAPPED_ENTITIES: Set<String> = setOf(
@@ -86,10 +252,33 @@ object LchMapper {
         "DetailLinkEntity",
         "LocationEntity",
         "BudgetGroupEntity",
+        "TemplateEntity",
+        "CycleEntity",
+        "ChartSummaryEntity",
+        "CommonRemarkEntity",
+        "DetailRestartConfig",
+        "AppConfigEntity",
+        "SearchHistoryEntity",
+        "ItemTypeAccountMapEntity",
+        "ItemTypeMemberMapEntity",
+        "ItemTypeShopMapEntity",
+    )
+
+    val AUTO_ACCOUNTING_ENTITIES: Set<String> = setOf(
+        "AutoAccountMapEntity",
+        "AutoTypeMapEntity",
+        "AutoRemarkMapEntity",
+        "AutoBookMapEntity",
+        "AutoShopMapEntity",
+        "AutoTagMapEntity",
+        "AutoMemberMapEntity",
+        "AutoDraftEntity",
+        "SmsEntity",
     )
 
     private val SYSTEM_SMALL_NAMES = setOf("账户互转", "信用还款")
     private val LEGACY_LOCK_KEY_PATTERN = Regex("""(lock|gesture|pattern|fingerprint|biometric)""", RegexOption.IGNORE_CASE)
+    private val JSON = Json { ignoreUnknownKeys = true }
 
     fun map(
         snapshot: ObjectBoxSnapshot,
@@ -98,6 +287,7 @@ object LchMapper {
         importedAtMs: Long = System.currentTimeMillis(),
     ): MappedLchData {
         val records = snapshot.recordsByEntity
+        val relations = snapshot.relations
         val warnings = mutableListOf<String>()
 
         val books = records["AccountBookEntity"].orEmpty().map { r ->
@@ -194,6 +384,7 @@ object LchMapper {
                 isDeleted = r.boolInt("isDelete"),
             )
         }
+        val bigById = categoryBigs.associateBy { it.id }
 
         val categorySmalls = records["ItemTypeEntity"].orEmpty().map { r ->
             val name = r.str("name").orEmpty()
@@ -213,6 +404,7 @@ object LchMapper {
                 isDeleted = r.boolInt("isDelete"),
             )
         }
+        val smallById = categorySmalls.associateBy { it.id }
 
         val tagGroups = records["TagGroupEntity"].orEmpty().map { r ->
             TagGroupEntity(
@@ -224,11 +416,21 @@ object LchMapper {
             )
         }
 
+        // Backfill TagEntity.groupId from TagGroupEntity.tags (Relation 15) when groupId == 0.
+        val tagToGroupFromRel = LinkedHashMap<Long, Long>()
+        for ((groupId, tagIds) in relations["TagGroupEntity.tags"].orEmpty()) {
+            for (tagId in tagIds) {
+                tagToGroupFromRel.putIfAbsent(tagId, groupId)
+            }
+        }
+
         val tags = records["TagEntity"].orEmpty().map { r ->
+            val id = r.long("id")
+            val rawGroupId = r.long("groupId")
             TagEntity(
-                id = r.long("id"),
+                id = id,
                 bookId = r.long("bookId"),
-                groupId = r.long("groupId"),
+                groupId = if (rawGroupId != 0L) rawGroupId else (tagToGroupFromRel[id] ?: 0L),
                 name = r.str("name").orEmpty(),
                 color = r.int("color"),
                 isMark = r.boolInt("isMark"),
@@ -237,6 +439,7 @@ object LchMapper {
                 isDeleted = r.boolInt("isDelete"),
             )
         }
+        val tagById = tags.associateBy { it.id }
 
         // Best-effort single tag_id lookup: unique active tag name per book.
         val tagLookup: Map<Pair<Long, String>, Long> = tags
@@ -266,6 +469,7 @@ object LchMapper {
                 isDeleted = r.boolInt("isDelete"),
             )
         }
+        val shopById = shops.associateBy { it.id }
 
         val members = records["MemberEntity"].orEmpty().map { r ->
             MemberEntity(
@@ -278,6 +482,9 @@ object LchMapper {
                 isDeleted = r.boolInt("isDelete"),
             )
         }
+        val defaultMemberIdByBook: Map<Long, Long> = members
+            .filter { it.isDeleted == 0 && it.isDefault != 0 }
+            .associate { it.bookId to it.id }
 
         val detailLinks = records["DetailLinkEntity"].orEmpty().map { r ->
             DetailLinkEntity(
@@ -296,17 +503,42 @@ object LchMapper {
             )
         }
 
+        val detailTagRel = relations["DetailEntity.tags"].orEmpty()
+        val detailMemberRel = relations["DetailEntity.members"].orEmpty()
         val activeBookIds = books.filter { it.isDeleted == 0 }.map { it.id }.toSet()
         var deletedBookDetailWarned = 0
 
         val details = records["DetailEntity"].orEmpty().map { r ->
+            val id = r.long("id")
             val bookId = r.long("accountBookId")
             if (bookId !in activeBookIds) deletedBookDetailWarned++
-            val tagName = r.str("tagName")
-            val resolvedTagId = if (!tagName.isNullOrBlank()) tagLookup[bookId to tagName] ?: 0L else 0L
+
+            val relTagIds = detailTagRel[id].orEmpty()
+            val rawTagName = r.str("tagName")
+            val resolvedTagId = relTagIds.firstOrNull()
+                ?: if (!rawTagName.isNullOrBlank()) tagLookup[bookId to rawTagName] ?: 0L else 0L
+            val resolvedTagName = when {
+                !rawTagName.isNullOrBlank() -> rawTagName
+                relTagIds.isNotEmpty() -> relTagIds
+                    .mapNotNull { tid -> tagById[tid]?.name?.takeIf { it.isNotBlank() } }
+                    .joinToString("、")
+                    .ifBlank { null }
+                else -> null
+            }
+
+            val rawMemberAmount = r.str("memberAmount")
+            val relMemberIds = detailMemberRel[id].orEmpty()
+            val defaultMemberId = defaultMemberIdByBook[bookId]
+            val resolvedMemberAmount = when {
+                !rawMemberAmount.isNullOrBlank() -> rawMemberAmount
+                relMemberIds.size > 1 -> buildEqualMemberAmountJson(relMemberIds)
+                relMemberIds.size == 1 && relMemberIds[0] != defaultMemberId -> buildEqualMemberAmountJson(relMemberIds)
+                else -> null
+            }
+
             val dt = r.int("detailType").coerceIn(0, 4)
             DetailEntity(
-                id = r.long("id"),
+                id = id,
                 bookId = bookId,
                 timeMs = r.long("time"),
                 detailType = dt,
@@ -330,7 +562,7 @@ object LchMapper {
                 smallTypeId = r.long("itemTypeId"),
                 smallTypeName = r.str("itemTypeName"),
                 tagId = resolvedTagId,
-                tagName = tagName,
+                tagName = resolvedTagName,
                 shopId = r.long("shopId"),
                 shopName = r.str("shopName"),
                 accountId = r.long("accountId"),
@@ -348,7 +580,7 @@ object LchMapper {
                 bxCurrencyAmountCents = r.cents("bxCurrencyAmount"),
                 borrowDateMs = r.long("borrowDate"),
                 lastUpdateTimeMs = r.long("lastUpdateTime"),
-                memberAmount = r.str("memberAmount"),
+                memberAmount = resolvedMemberAmount,
                 linkId = r.long("linkId"),
                 locationId = r.long("locationId"),
                 createdAtMs = 0L,
@@ -420,15 +652,133 @@ object LchMapper {
             )
         }
 
+        // TemplateEntity -> template (with ToMany members & tags relations)
+        val templateMemberRel = relations["TemplateEntity.members"].orEmpty()
+        val templateTagRel = relations["TemplateEntity.tags"].orEmpty()
+        val templates = records["TemplateEntity"].orEmpty().map { r ->
+            val id = r.long("id")
+            val smallId = r.long("itemTypeId")
+            val small = smallById[smallId]
+            val bigId = small?.bigTypeId ?: 0L
+            val big = bigById[bigId]
+            val shopId = r.long("shopId")
+            val relTagIds = templateTagRel[id].orEmpty()
+            val tagId = relTagIds.firstOrNull() ?: 0L
+            val tagName = relTagIds
+                .mapNotNull { tid -> tagById[tid]?.name?.takeIf { it.isNotBlank() } }
+                .joinToString("、")
+                .ifBlank { null }
+            val memberId = templateMemberRel[id].orEmpty().firstOrNull() ?: 0L
+            TemplateEntity(
+                id = id,
+                bookId = r.long("bookId").takeIf { it > 0L } ?: (activeBookIds.minOrNull() ?: 1L),
+                name = r.str("name")?.takeIf { it.isNotBlank() } ?: small?.name ?: "模板",
+                detailType = r.int("detailType").coerceIn(0, 3),
+                amountCents = r.cents("currencyAmount"),
+                currencyId = r.int("currency"),
+                bigTypeId = bigId,
+                bigTypeName = big?.name,
+                smallTypeId = smallId,
+                smallTypeName = small?.name,
+                accountId = r.long("accountId"),
+                account2Id = r.long("account2Id"),
+                tagId = tagId,
+                tagName = tagName,
+                shopId = shopId,
+                shopName = shopById[shopId]?.name,
+                memberId = memberId,
+                remark = r.str("remark"),
+                preferentialCents = r.cents("preferentialAmount"),
+                isPre = r.boolInt("isPre"),
+                bx = r.int("bx"),
+                isReimbursement = r.boolInt("isReimbursement"),
+                isNotInclude = r.boolInt("isNotInclude"),
+                isAutoSave = r.boolInt("isAuto"),
+                sortOrder = r.long("order"),
+                createdAtMs = 0L,
+            )
+        }
+
+        // CycleEntity -> cycle_plan (parsing Gson CycleDetailModel `data` JSON)
+        val cyclePlans = records["CycleEntity"].orEmpty().map { r ->
+            val id = r.long("id")
+            val dataObj = r.str("data")?.let { raw ->
+                runCatching { JSON.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+            }
+            val detailType = dataObj?.int("b") ?: 0
+            val smallId = dataObj?.long("d") ?: 0L
+            val small = smallById[smallId]
+            val bigId = small?.bigTypeId ?: (dataObj?.long("c") ?: 0L)
+            val big = bigById[bigId]
+            val accountId = dataObj?.long("e")?.takeIf { it > 0L } ?: r.long("accountId")
+            val account2Id = dataObj?.long("f") ?: 0L
+            val shopId = dataObj?.long("u") ?: 0L
+            val tagIds = (dataObj?.get("p") as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.longOrNull }
+                .orEmpty()
+            val tagId = tagIds.firstOrNull() ?: 0L
+            val tagName = tagIds
+                .mapNotNull { tid -> tagById[tid]?.name?.takeIf { it.isNotBlank() } }
+                .joinToString("、")
+                .ifBlank { null }
+            val amountYuan = dataObj?.double("q")?.takeIf { it != 0.0 } ?: (dataObj?.double("g") ?: 0.0)
+            val remark = dataObj?.str("l")
+            val bookId = r.long("bookId").takeIf { it > 0L }
+                ?: dataObj?.long("m")?.takeIf { it > 0L }
+                ?: (activeBookIds.minOrNull() ?: 1L)
+            val planName = remark?.takeIf { it.isNotBlank() }
+                ?: small?.name?.takeIf { it.isNotBlank() }
+                ?: big?.name?.takeIf { it.isNotBlank() }
+                ?: "周期计划 #$id"
+            CyclePlanEntity(
+                id = id,
+                bookId = bookId,
+                cycleType = r.int("cycleType").coerceIn(0, 3),
+                name = planName,
+                detailType = detailType.coerceIn(0, 3),
+                amountCents = Money.yuanToCents(amountYuan),
+                currencyId = dataObj?.int("h") ?: 0,
+                bigTypeId = bigId,
+                bigTypeName = big?.name,
+                smallTypeId = smallId,
+                smallTypeName = small?.name,
+                accountId = accountId,
+                account2Id = account2Id,
+                tagId = tagId,
+                tagName = tagName,
+                shopId = shopId,
+                shopName = shopById[shopId]?.name,
+                remark = remark,
+                frequencyType = r.int("type", default = 2),
+                customIntervalDays = r.int("num", default = 1).coerceAtLeast(1),
+                startTimeMs = r.long("startTime"),
+                nextRunTimeMs = r.long("nextCreateTime"),
+                endMode = r.int("endMode"),
+                endTimeMs = r.long("endTime"),
+                totalCount = r.int("executeCount"),
+                executedCount = r.int("addCount"),
+                handlingFeeCents = r.cents("handleFee"),
+                handlingFeeMode = r.int("handleFeeType"),
+                feeInCreditLimit = r.boolInt("handleFeeInLimit"),
+                includeRemainingInAccount = if (r.boolInt("notIncludeSum") != 0) 0 else 1,
+                remainderMode = r.int("recentType"),
+                isPaused = r.boolInt("isPause"),
+                isDeleted = 0,
+                createdAtMs = 0L,
+                updatedAtMs = 0L,
+            )
+        }
+
         // ConfigEntity -> app_config (+ legacy lock detection)
         val configRow = records["ConfigEntity"].orEmpty().firstOrNull()
         val configMap = DatabaseSeeder.defaultConfigEntries()
             .associate { it.key to it.value }
             .toMutableMap()
 
+        var validBookId = activeBookIds.minOrNull() ?: 1L
         if (configRow != null) {
             val defaultBook = configRow.long("defaultBookId")
-            val validBookId = if (defaultBook > 0L && defaultBook in activeBookIds) {
+            validBookId = if (defaultBook > 0L && defaultBook in activeBookIds) {
                 defaultBook
             } else {
                 activeBookIds.minOrNull() ?: 1L
@@ -443,21 +793,81 @@ object LchMapper {
             configMap[DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID] = configRow.long("defaultAccountId").toString()
         }
 
+        // ChartSummaryEntity -> app_config (`chart_summary:<bookId>:<key>`)
+        var chartSummaryCount = 0
+        for (r in records["ChartSummaryEntity"].orEmpty()) {
+            val periodKey = r.str("key")?.trim().orEmpty()
+            val text = r.str("value")?.trim().orEmpty()
+            val bookId = r.long("bookId").takeIf { it > 0L } ?: validBookId
+            if (periodKey.isNotEmpty() && text.isNotEmpty()) {
+                configMap["chart_summary:$bookId:$periodKey"] = text
+                chartSummaryCount++
+            }
+        }
+
+        // SearchHistoryEntity -> app_config (`search_history_json`)
+        val searchHistoryTerms = records["SearchHistoryEntity"].orEmpty()
+            .sortedByDescending { it.long("time").takeIf { t -> t > 0L } ?: it.long("id") }
+            .mapNotNull { r ->
+                (r.str("text") ?: r.str("name") ?: r.str("key") ?: r.str("content"))
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+            }
+            .distinct()
+            .take(20)
+        if (searchHistoryTerms.isNotEmpty()) {
+            configMap[DatabaseSeeder.KEY_SEARCH_HISTORY] = JSON.encodeToString(searchHistoryTerms)
+        }
+
+        // ItemTypeAccountMapEntity / ItemTypeMemberMapEntity / ItemTypeShopMapEntity -> app_config (`category_defaults_json`)
+        val catDefaultsMap = buildCategoryDefaultsJson(
+            accountMaps = records["ItemTypeAccountMapEntity"].orEmpty(),
+            memberMaps = records["ItemTypeMemberMapEntity"].orEmpty(),
+            memberRels = relations["ItemTypeMemberMapEntity.members"].orEmpty(),
+            shopMaps = records["ItemTypeShopMapEntity"].orEmpty(),
+        )
+        if (catDefaultsMap.isNotEmpty()) {
+            configMap[DatabaseSeeder.KEY_CATEGORY_DEFAULTS] = JsonObject(catDefaultsMap).toString()
+        }
+
         // Detect and discard any legacy gesture-lock / fingerprint settings from ConfigEntity or AppConfigEntity.
-        val legacyLockDiscarded = detectLegacyLock(configRow, records["AppConfigEntity"].orEmpty())
+        val appConfigRows = records["AppConfigEntity"].orEmpty()
+        val legacyLockDiscarded = detectLegacyLock(configRow, appConfigRows)
         if (legacyLockDiscarded) {
             warnings += "检测到旧版九宫格应用锁/指纹配置，已丢弃且未启用"
         }
 
-        // Residuals: all non-mapped entities + raw ConfigEntity JSON
+        // Extract Xiaoxing settings patch for PreferencesStore
+        val defaultBookEntity = books.firstOrNull { it.id == validBookId }
+        val importedSettings = extractImportedSettings(
+            configRow = configRow,
+            defaultBook = defaultBookEntity,
+            appConfigRows = appConfigRows,
+            restartRow = records["DetailRestartConfig"].orEmpty().firstOrNull(),
+            commonRemarkRows = records["CommonRemarkEntity"].orEmpty(),
+        )
+
+        // Residuals: all non-mapped entities (including AutoAccounting rules with relations attached) + raw ConfigEntity JSON
+        val autoTagRel = relations["AutoTagMapEntity.tags"].orEmpty()
+        val autoMemberRel = relations["AutoMemberMapEntity.members"].orEmpty()
         val residuals = mutableListOf<ImportResidualEntity>()
+        var autoRuleRecords = 0
         for ((entityName, rows) in records) {
             if (entityName in MAPPED_ENTITIES && entityName != "ConfigEntity") continue
+            if (entityName in AUTO_ACCOUNTING_ENTITIES) {
+                autoRuleRecords += rows.size
+            }
             for (row in rows) {
+                val id = row.long("id")
+                val payload = when (entityName) {
+                    "AutoTagMapEntity" -> attachRelationIds(row, "_tagIds", autoTagRel[id])
+                    "AutoMemberMapEntity" -> attachRelationIds(row, "_memberIds", autoMemberRel[id])
+                    else -> row
+                }
                 residuals += ImportResidualEntity(
                     entityName = entityName,
-                    recordId = row.long("id"),
-                    payloadJson = row.toString(),
+                    recordId = id,
+                    payloadJson = payload.toString(),
                     importedAtMs = importedAtMs,
                 )
             }
@@ -471,6 +881,12 @@ object LchMapper {
             append('{')
             val parts = mutableListOf<String>()
             records.forEach { (k, v) -> parts += "\"${escapeJson(k)}\":${v.size}" }
+            parts += "\"_relation_pairs\":${snapshot.totalRelationPairs}"
+            parts += "\"_templates\":${templates.size}"
+            parts += "\"_cycle_plans\":${cyclePlans.size}"
+            parts += "\"_chart_summaries\":$chartSummaryCount"
+            parts += "\"_synced_settings\":${importedSettings.syncedSettingCount}"
+            parts += "\"_auto_rules\":$autoRuleRecords"
             parts += "\"_residual_rows\":${residuals.size}"
             parts += "\"_warnings\":${warnings.size}"
             parts += "\"_legacy_lock_discarded\":$legacyLockDiscarded"
@@ -504,18 +920,284 @@ object LchMapper {
             budgetGroups = budgetGroups,
             budgetItems = budgetItems,
             budgetFilters = budgetFilters,
+            templates = templates,
+            cyclePlans = cyclePlans,
             residuals = residuals,
+            importedSettings = importedSettings,
             importLog = importLog,
             totalRecords = snapshot.totalRecords,
             mappedRecords = mappedCount,
             residualRecords = residuals.size,
             detailTotal = details.size,
             detailActive = details.count { it.isDeleted == 0 },
+            relationPairCount = snapshot.totalRelationPairs,
+            chartSummaryCount = chartSummaryCount,
+            autoRuleRecords = autoRuleRecords,
             warningCount = warnings.size,
             warnings = warnings,
             legacyLockDiscarded = legacyLockDiscarded,
         )
     }
+
+    private fun buildEqualMemberAmountJson(memberIds: List<Long>): String {
+        val items = memberIds.map { mid ->
+            JsonObject(
+                mapOf(
+                    "memberId" to JsonPrimitive(mid),
+                    "amount" to JsonPrimitive(0.0),
+                    "custom" to JsonPrimitive(false),
+                ),
+            )
+        }
+        return JsonObject(mapOf("data" to JsonArray(items))).toString()
+    }
+
+    private fun attachRelationIds(row: JsonObject, key: String, ids: List<Long>?): JsonObject {
+        if (ids.isNullOrEmpty()) return row
+        val merged = LinkedHashMap<String, JsonElement>(row.size + 1)
+        merged.putAll(row)
+        merged[key] = JsonArray(ids.map { JsonPrimitive(it) })
+        return JsonObject(merged)
+    }
+
+    private fun buildCategoryDefaultsJson(
+        accountMaps: List<JsonObject>,
+        memberMaps: List<JsonObject>,
+        memberRels: Map<Long, List<Long>>,
+        shopMaps: List<JsonObject>,
+    ): Map<String, JsonElement> {
+        val byCat = LinkedHashMap<Long, LinkedHashMap<String, JsonElement>>()
+        for (r in accountMaps) {
+            val catId = r.long("id")
+            val accId = r.long("accountId")
+            if (catId > 0L && accId > 0L) {
+                byCat.getOrPut(catId) { LinkedHashMap() }["accountId"] = JsonPrimitive(accId)
+            }
+        }
+        for (r in memberMaps) {
+            val catId = r.long("id")
+            val mids = memberRels[catId].orEmpty()
+            if (catId > 0L && mids.isNotEmpty()) {
+                byCat.getOrPut(catId) { LinkedHashMap() }["memberIds"] = JsonArray(mids.map { JsonPrimitive(it) })
+            }
+        }
+        for ((catId, mids) in memberRels) {
+            if (catId > 0L && mids.isNotEmpty()) {
+                byCat.getOrPut(catId) { LinkedHashMap() }
+                    .putIfAbsent("memberIds", JsonArray(mids.map { JsonPrimitive(it) }))
+            }
+        }
+        for (r in shopMaps) {
+            val catId = r.long("id")
+            val shopId = r.long("shopId")
+            if (catId > 0L && shopId > 0L) {
+                byCat.getOrPut(catId) { LinkedHashMap() }["shopId"] = JsonPrimitive(shopId)
+            }
+        }
+        return byCat.entries.associate { (catId, obj) -> catId.toString() to JsonObject(obj) }
+    }
+
+    private fun extractImportedSettings(
+        configRow: JsonObject?,
+        defaultBook: BookEntity?,
+        appConfigRows: List<JsonObject>,
+        restartRow: JsonObject?,
+        commonRemarkRows: List<JsonObject>,
+    ): ImportedLchSettings {
+        val kv = LinkedHashMap<String, String>()
+        for (r in appConfigRows) {
+            val k = r.str("key")?.trim().orEmpty()
+            val v = r.str("value")?.trim()
+            if (k.isNotEmpty() && v != null && !LEGACY_LOCK_KEY_PATTERN.containsMatchIn(k)) {
+                kv[k] = v
+            }
+        }
+
+        fun kvBool(key: String): Boolean? = when (kv[key]?.lowercase()) {
+            "true", "1" -> true
+            "false", "0" -> false
+            else -> null
+        }
+
+        fun kvInt(key: String): Int? = kv[key]?.toIntOrNull()
+
+        // Book dataConfig or fallback ConfigEntity.voiceMapData -> h1/h2/h3
+        val dataConfigObj = (defaultBook?.dataConfig ?: configRow?.str("voiceMapData"))?.let { raw ->
+            runCatching { JSON.parseToJsonElement(raw) as? JsonObject }.getOrNull()
+        }
+        val m1 = dataConfigObj?.get("h1")?.let { (it as? JsonPrimitive)?.intOrNull }?.takeIf { it in 0..23 }
+        val m2 = dataConfigObj?.get("h2")?.let { (it as? JsonPrimitive)?.intOrNull }?.takeIf { it in 0..23 }
+        val m3 = dataConfigObj?.get("h3")?.let { (it as? JsonPrimitive)?.intOrNull }?.takeIf { it in 0..23 }
+
+        val homeOrder = configRow?.str("homeOrder")?.let(::parseHomeModuleOrder)
+        val chartOrder = configRow?.str("chartOrder")?.let(::parseChartCardOrder)
+        val quickEntries = kv["home_quick_entry"]?.let(::parseHomeQuickEntries)
+        val actionPair = configRow?.str("detailAction")?.let(::parseDetailActions)
+
+        val restartSet = restartRow?.let { r ->
+            buildSet {
+                if (r.boolInt("clearAmount") != 0) add(RestartResetKeys.AMOUNT)
+                if (r.boolInt("clearRemark") != 0) add(RestartResetKeys.REMARK)
+                if (r.boolInt("clearImage") != 0) add(RestartResetKeys.IMAGE)
+                if (r.boolInt("clearDate") != 0) add(RestartResetKeys.DATE)
+                if (r.boolInt("clearTag") != 0) add(RestartResetKeys.TAG)
+                if (r.boolInt("clearMember") != 0) add(RestartResetKeys.MEMBER)
+                if (r.boolInt("clearShop") != 0) add(RestartResetKeys.SHOP)
+            }
+        }
+
+        val commonRemarks = commonRemarkRows
+            .sortedBy { it.long("order") }
+            .mapNotNull { it.str("remark")?.trim()?.takeIf { s -> s.isNotEmpty() } }
+            .distinct()
+            .takeIf { it.isNotEmpty() }
+
+        return ImportedLchSettings(
+            metric1Id = m1,
+            metric2Id = m2,
+            metric3Id = m3,
+            pullRefreshAction = configRow?.get("homeRefresh")
+                ?.let { (it as? JsonPrimitive)?.intOrNull }
+                ?.takeIf { it in 0..4 },
+            showBudgetCard = configRow?.get("hideBudget")?.let { configRow.boolInt("hideBudget") == 0 },
+            hideBudgetMore = configRow?.get("hideBudgetItem")?.let { configRow.boolInt("hideBudgetItem") != 0 },
+            showQuickEntry = configRow?.get("hideQuickEntry")?.let { configRow.boolInt("hideQuickEntry") == 0 },
+            homeModuleOrder = homeOrder,
+            homeQuickEntries = quickEntries,
+            chartCardOrder = chartOrder,
+            chartShowSummary = kvBool("chart_summary"),
+            showCheckState = kvBool("item_show_rec"),
+            showMember = kvBool("item_show_member"),
+            showShop = kvBool("item_show_shop"),
+            remarkSingleLine = kvBool("item_remark_single"),
+            showBigCategory = kvBool("item_show_type"),
+            shortDate = kvBool("date_format"),
+            navOrderPreset = kvInt("bottom_bar_style")?.takeIf { it in 0..2 },
+            incomeBigCategory = kvBool("income_type"),
+            accountSortMode = configRow?.get("accountSort")
+                ?.let { (it as? JsonPrimitive)?.intOrNull }
+                ?.takeIf { it in 0..2 },
+            reimburseShowOnAccount = configRow?.get("bxNotShow")?.let { configRow.boolInt("bxNotShow") == 0 },
+            reimburseIncludeInNetAssets = configRow?.get("bxNotInclude")?.let { configRow.boolInt("bxNotInclude") == 0 },
+            keypadShowOperatorsByDefault = kvBool("keyboard_show_calculate"),
+            showCommonRemark = kvBool("remark_common"),
+            commonRemarks = commonRemarks,
+            restartResetItems = restartSet,
+            actionOptionsRow1 = actionPair?.first,
+            actionOptionsRow2 = actionPair?.second,
+            creditRepayReminderEnabled = kvBool("notify_credit"),
+            excludeFromRecents = kvBool("remove_recent"),
+        )
+    }
+
+    private fun parseHomeModuleOrder(raw: String): List<String>? = runCatching {
+        val root = JSON.parseToJsonElement(raw) as? JsonObject ?: return null
+        val arr = root["list"] as? JsonArray ?: return null
+        val mapped = arr
+            .mapNotNull { el ->
+                val obj = el as? JsonObject ?: return@mapNotNull null
+                val type = obj.int("type", default = -1)
+                val order = obj.int("order", default = 0)
+                val id = when (type) {
+                    0 -> HomeModuleIds.DETAIL_LIST
+                    2 -> HomeModuleIds.BUDGET
+                    3 -> HomeModuleIds.QUICK_ENTRY
+                    4 -> HomeModuleIds.EXPENSE_CHART
+                    5 -> HomeModuleIds.INCOME_CHART
+                    6 -> HomeModuleIds.COMPARE_CHART
+                    7 -> HomeModuleIds.REPORT_SUMMARY
+                    8 -> HomeModuleIds.TODAY_CALENDAR
+                    else -> null
+                } ?: return@mapNotNull null
+                order to id
+            }
+            .sortedBy { it.first }
+            .map { it.second }
+            .distinct()
+        if (mapped.isEmpty()) null else (mapped + HomeModuleIds.defaultOrder).distinct()
+    }.getOrNull()
+
+    private fun parseChartCardOrder(raw: String): List<String>? = runCatching {
+        val root = JSON.parseToJsonElement(raw) as? JsonObject ?: return null
+        val arr = root["list"] as? JsonArray ?: return null
+        val mapped = arr
+            .mapNotNull { el ->
+                val obj = el as? JsonObject ?: return@mapNotNull null
+                val type = obj.int("type", default = -1)
+                val order = obj.int("order", default = 0)
+                val id = when (type) {
+                    4 -> ChartCardIds.EXPENSE
+                    5 -> ChartCardIds.INCOME
+                    6 -> ChartCardIds.COMPARE
+                    7 -> ChartCardIds.SUMMARY
+                    else -> null
+                } ?: return@mapNotNull null
+                order to id
+            }
+            .sortedBy { it.first }
+            .map { it.second }
+            .distinct()
+        if (mapped.isEmpty()) null else (mapped + ChartCardIds.defaultOrder).distinct()
+    }.getOrNull()
+
+    private fun parseHomeQuickEntries(raw: String): List<String>? = runCatching {
+        val root = JSON.parseToJsonElement(raw) as? JsonObject ?: return null
+        val arr = root["list"] as? JsonArray ?: return null
+        val mapped = arr.mapNotNull { el ->
+            when ((el as? JsonPrimitive)?.intOrNull) {
+                4 -> HomeQuickEntryIds.CYCLE
+                5, 6 -> HomeQuickEntryIds.PRE
+                7 -> HomeQuickEntryIds.REIMBURSE
+                3 -> HomeQuickEntryIds.TEMPLATE
+                2 -> HomeQuickEntryIds.BUDGET
+                8 -> HomeQuickEntryIds.SEARCH
+                9 -> HomeQuickEntryIds.CALENDAR
+                313 -> HomeQuickEntryIds.BUDGET
+                else -> null
+            }
+        }.distinct()
+        mapped.takeIf { it.isNotEmpty() }
+    }.getOrNull()
+
+    private fun parseDetailActions(raw: String): Pair<List<DetailActionOption>, List<DetailActionOption>>? = runCatching {
+        val root = JSON.parseToJsonElement(raw) as? JsonObject ?: return null
+        val groups = root["list"] as? JsonArray ?: return null
+        fun mapActionId(type: Int): String? = when (type) {
+            0 -> DetailActionIds.DATE
+            1 -> DetailActionIds.TIME
+            2 -> DetailActionIds.MEMBER
+            3 -> DetailActionIds.TAG
+            4 -> DetailActionIds.SHOP
+            5 -> DetailActionIds.DISCOUNT
+            6 -> DetailActionIds.BORROW_DATE
+            7 -> DetailActionIds.CURRENCY
+            8 -> DetailActionIds.REIMBURSE
+            9 -> DetailActionIds.REFUND
+            10 -> DetailActionIds.INSTALLMENT
+            11 -> DetailActionIds.RECEIVABLE
+            12 -> DetailActionIds.NOT_INCLUDE
+            else -> null
+        }
+
+        fun parseGroup(idx: Int, defaults: List<DetailActionOption>): List<DetailActionOption> {
+            val g = groups.getOrNull(idx) as? JsonObject ?: return defaults
+            val items = g["items"] as? JsonArray ?: return defaults
+            val parsed = items.mapNotNull { el ->
+                val obj = el as? JsonObject ?: return@mapNotNull null
+                val id = mapActionId(obj.int("type", default = -1)) ?: return@mapNotNull null
+                val order = obj.int("order", default = 0)
+                val visible = obj.boolInt("hide") == 0
+                order to DetailActionOption(id, visible)
+            }.sortedBy { it.first }.map { it.second }
+            if (parsed.isEmpty()) return defaults
+            val present = parsed.map { it.id }.toSet()
+            return parsed + defaults.filter { it.id !in present }
+        }
+
+        val row1 = parseGroup(0, DetailActionIds.defaultRow1)
+        val row2 = parseGroup(1, DetailActionIds.defaultRow2)
+        row1 to row2
+    }.getOrNull()
 
     /**
      * Parses ObjectBox `IdListConvert` format (`"[12]#[45]"`).

@@ -1,16 +1,21 @@
 package com.kelsuita.starroad.sync.lch
 
 import androidx.room.withTransaction
+import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Coordinates end-to-end `.lch` import into Room inside a single atomic transaction.
+ * Coordinates end-to-end `.lch` import into Room inside a single atomic transaction,
+ * then synchronizes imported user preferences into [PreferencesStore] (when provided).
  * Any failure at read/decrypt/parse/validate/write leaves the existing database untouched.
  */
-class LchImportRepository(private val database: StarroadDatabase) {
+class LchImportRepository(
+    private val database: StarroadDatabase,
+    private val prefs: PreferencesStore? = null,
+) {
     suspend fun importFromFile(
         file: File,
         displayName: String = file.name,
@@ -40,6 +45,10 @@ class LchImportRepository(private val database: StarroadDatabase) {
         onStage(LchImportStage.WRITE)
         try {
             replaceAllAtomic(mapped)
+            prefs?.let { store ->
+                mapped.importedSettings.applyTo(store)
+                store.touchLocalDataChange()
+            }
         } catch (e: Exception) {
             throw LchImportException(
                 stage = LchImportStage.WRITE,
@@ -94,6 +103,8 @@ class LchImportRepository(private val database: StarroadDatabase) {
             database.budgetDao().insertGroups(data.budgetGroups)
             database.budgetDao().insertItems(data.budgetItems)
             database.budgetDao().insertFilters(data.budgetFilters)
+            database.templateDao().insertAll(data.templates)
+            database.cyclePlanDao().insertAll(data.cyclePlans)
             database.importDao().insertResiduals(data.residuals)
             database.appConfigDao().putAll(data.configEntries)
             database.importDao().insertLog(data.importLog)

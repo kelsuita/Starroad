@@ -42,7 +42,7 @@ class StarroadApplication : Application() {
         Languages.set(preferences.language())
         PredictiveBack.apply(applicationInfo, preferences.appearance().predictiveBackEnabled)
         database = StarroadDatabase.getInstance(this)
-        importRepository = LchImportRepository(database)
+        importRepository = LchImportRepository(database, preferences)
         detailRepository = DetailRepository(database)
         cycleRepository = CycleRepository(database)
         budgetRepository = BudgetRepository(database)

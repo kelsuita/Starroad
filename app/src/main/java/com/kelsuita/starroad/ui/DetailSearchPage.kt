@@ -65,6 +65,8 @@ internal fun DetailSearchPage(
     shops: List<ShopEntity>,
     currencies: Map<Int, CurrencyEntity>,
     amountsHidden: Boolean,
+    initialHistory: List<String> = emptyList(),
+    onSaveHistory: (List<String>) -> Unit = {},
     onBack: () -> Unit,
     onEditDetail: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -92,7 +94,7 @@ internal fun DetailSearchPage(
     }
 
     var query by remember { mutableStateOf("") }
-    var searchHistory by remember { mutableStateOf(listOf<String>()) }
+    var searchHistory by remember(initialHistory) { mutableStateOf(initialHistory) }
     var criteria by remember { mutableStateOf(DetailFilterCriteria(hideSystem = false)) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
@@ -156,7 +158,9 @@ internal fun DetailSearchPage(
                                 onSearch = {
                                     val q = query.trim()
                                     if (q.isNotEmpty()) {
-                                        searchHistory = (listOf(q) + searchHistory.filterNot { it == q }).take(10)
+                                        val next = (listOf(q) + searchHistory.filterNot { it == q }).take(20)
+                                        searchHistory = next
+                                        onSaveHistory(next)
                                     }
                                 },
                                 expanded = false,

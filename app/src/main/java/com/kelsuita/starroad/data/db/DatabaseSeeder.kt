@@ -19,6 +19,8 @@ object DatabaseSeeder {
     const val KEY_DEFAULT_ACCOUNT_ID = "default_account_id"
     const val KEY_TAG_MULTI = "tag_multi"
     const val KEY_BUDGET_USE_FILTER = "budget_use_filter"
+    const val KEY_SEARCH_HISTORY = "search_history_json"
+    const val KEY_CATEGORY_DEFAULTS = "category_defaults_json"
 
     fun defaultConfigEntries(): List<AppConfigEntity> = listOf(
         AppConfigEntity(KEY_SCHEMA_VERSION, "1"),

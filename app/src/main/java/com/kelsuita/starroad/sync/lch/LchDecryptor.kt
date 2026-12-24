@@ -36,7 +36,7 @@ object LchDecryptor {
         'E', 'u', 'I', 'D', 'l', '^', 'F', 'F', 's', '2', '9', 'x', '1', 's', 'w', '@',
     )
     private val VERSION_PATTERN = Regex("""^v(\d+\.\d+\.\d+)_""")
-    private const val SUPPORTED_VERSION = "4.0.8"
+    private val SUPPORTED_VERSION_PATTERN = Regex("""^4\.0\.\d+$""")
     private const val MAX_DB_BYTES = 256 * 1024 * 1024L
 
     fun decrypt(file: File, passwordOverride: CharArray? = null): DecryptedLchPayload {
@@ -79,7 +79,10 @@ object LchDecryptor {
             )
         }
 
-        val dbHeader = headers.firstOrNull { !it.isDirectory }
+        val dbHeader = headers
+            .filter { !it.isDirectory }
+            .firstOrNull { VERSION_PATTERN.containsMatchIn(it.fileName) }
+            ?: headers.firstOrNull { !it.isDirectory }
             ?: throw LchImportException(
                 stage = LchImportStage.READ,
                 detail = "Archive contains no entries",
@@ -88,7 +91,7 @@ object LchDecryptor {
 
         val versionMatch = VERSION_PATTERN.find(dbHeader.fileName)
         val detectedVersion = versionMatch?.groupValues?.get(1) ?: "unknown"
-        if (detectedVersion != SUPPORTED_VERSION) {
+        if (!SUPPORTED_VERSION_PATTERN.matches(detectedVersion)) {
             throw LchImportException(
                 stage = LchImportStage.VERSION,
                 detail = "Unsupported backup version: $detectedVersion (entry=${dbHeader.fileName})",

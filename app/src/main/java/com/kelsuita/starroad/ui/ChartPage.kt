@@ -211,6 +211,7 @@ internal fun ChartPage(
         if (allBooksScope) allDetails else allDetails.filter { it.bookId == (currentBook?.id ?: 1L) }
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val memberNames = remember(members) { members.associate { it.id to it.name } }
     val defaultMemberName = remember(members) {
         members.firstOrNull { it.isDefault != 0 }?.name ?: tr("common.default_member")
     }
@@ -223,7 +224,7 @@ internal fun ChartPage(
     val unknownLabel = tr("chart.bucket.other")
 
     val expenseBreakdown = remember(
-        scopedDetails, expenseDim, activeRange, accountNames, defaultMemberName,
+        scopedDetails, expenseDim, activeRange, accountNames, memberNames, defaultMemberName,
         chartConfig.showTagNone, chartConfig.showShopNone, noTagLabel, noShopLabel, unknownLabel,
     ) {
         ChartEngine.computeBreakdown(
@@ -232,6 +233,7 @@ internal fun ChartPage(
             dimension = expenseDim,
             range = activeRange,
             accountNames = accountNames,
+            memberNames = memberNames,
             defaultMemberName = defaultMemberName,
             noTagLabel = noTagLabel,
             noShopLabel = noShopLabel,
@@ -241,7 +243,7 @@ internal fun ChartPage(
         )
     }
     val incomeBreakdown = remember(
-        scopedDetails, incomeDim, activeRange, accountNames, defaultMemberName,
+        scopedDetails, incomeDim, activeRange, accountNames, memberNames, defaultMemberName,
         chartConfig.showTagNone, chartConfig.showShopNone, noTagLabel, noShopLabel, unknownLabel,
     ) {
         ChartEngine.computeBreakdown(
@@ -250,6 +252,7 @@ internal fun ChartPage(
             dimension = incomeDim,
             range = activeRange,
             accountNames = accountNames,
+            memberNames = memberNames,
             defaultMemberName = defaultMemberName,
             noTagLabel = noTagLabel,
             noShopLabel = noShopLabel,
