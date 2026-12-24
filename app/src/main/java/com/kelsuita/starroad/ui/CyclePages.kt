@@ -139,7 +139,7 @@ internal fun CycleListPage(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { showCreateSheet = true },
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.horizontalCutoutPadding().padding(bottom = 8.dp),
             ) {
                 Icon(iconAdd, tr("cycle.create"), tint = MiuixTheme.colorScheme.onPrimary)
             }

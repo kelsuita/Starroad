@@ -10,7 +10,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -149,12 +149,12 @@ internal fun AutoAccountingPage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
-                        .navigationBarsPadding(),
+                        .imePadding(),
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

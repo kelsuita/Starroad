@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -221,7 +221,7 @@ internal fun WebDavBackupPage(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .imePadding(),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -235,7 +235,7 @@ internal fun WebDavBackupPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

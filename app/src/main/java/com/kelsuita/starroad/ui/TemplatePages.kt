@@ -99,7 +99,7 @@ internal fun TemplateListPage(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = onCreateTemplate,
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.horizontalCutoutPadding().padding(bottom = 8.dp),
             ) {
                 Icon(iconAdd, tr("template.create"), tint = MiuixTheme.colorScheme.onPrimary)
             }

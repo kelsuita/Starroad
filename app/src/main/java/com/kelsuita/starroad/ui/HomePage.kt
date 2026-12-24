@@ -266,6 +266,7 @@ internal fun HomePage(
             FloatingActionButton(
                 onClick = onAddClick,
                 modifier = Modifier
+                    .horizontalCutoutPadding()
                     .padding(bottom = fabBottomExtra)
                     .then(fabLongPressModifier),
             ) {

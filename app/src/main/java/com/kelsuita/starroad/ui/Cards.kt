@@ -5,8 +5,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -291,6 +293,14 @@ internal fun isMiuixWideWindow(): Boolean {
 }
 
 @Composable
+internal fun Modifier.horizontalCutoutPadding(): Modifier =
+    this.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+
+@Composable
+internal fun navBarBottomPadding(): Dp =
+    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+
+@Composable
 internal fun CenteredContentBox(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -298,7 +308,7 @@ internal fun CenteredContentBox(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .horizontalCutoutPadding()
             .padding(start = LocalRailInset.current),
         contentAlignment = Alignment.TopCenter,
     ) {

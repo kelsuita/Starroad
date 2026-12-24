@@ -1,5 +1,6 @@
 package com.kelsuita.starroad.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -13,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -178,12 +179,17 @@ internal fun CategoryManagePage(
             )
         },
     ) { innerPadding ->
+        BackHandler(enabled = showSearch) {
+            showSearch = false
+            searchQuery = ""
+        }
+        val navBottom = navBarBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .padding(top = innerPadding.calculateTopPadding())
-                .navigationBarsPadding(),
+                .imePadding(),
         ) {
             CenteredContentBox {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -205,7 +211,9 @@ internal fun CategoryManagePage(
                         ) {}
                     }
                     Row(
-                        modifier = Modifier.fillMaxSize().padding(16.dp),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp + navBottom),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (searchQuery.isBlank()) {
@@ -214,7 +222,8 @@ internal fun CategoryManagePage(
                                 modifier = Modifier
                                     .width(108.dp)
                                     .fillMaxHeight()
-                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp),
+                                    .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
+                                    .clip(RoundedCornerShape(14.dp)),
                             ) {
                                 items(filteredBigs, key = { it.id }) { big ->
                                     val active = big.id == activeBigId

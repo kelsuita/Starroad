@@ -30,6 +30,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /**
  * Light/Dark preview cards paired with Follow System switch.
@@ -93,6 +94,8 @@ private fun ThemeModePreview(
         cornerRadius = 26.dp,
         insideMargin = PaddingValues(vertical = 6.dp),
         colors = CardDefaults.defaultColors(color = Color.Transparent),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
         onClick = onClick,
     ) {
         Canvas(

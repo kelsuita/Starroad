@@ -126,7 +126,7 @@ internal fun CalendarPage(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 IconButton(onClick = { currentMonth = currentMonth.minusMonths(1) }) {
-                    Icon(iconBack, null, tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(iconBack, tr("common.back"), tint = MiuixTheme.colorScheme.onSurface)
                 }
                 Row(
                     modifier = Modifier
@@ -147,7 +147,7 @@ internal fun CalendarPage(
                     )
                 }
                 IconButton(onClick = { currentMonth = currentMonth.plusMonths(1) }) {
-                    Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurface)
+                    Icon(iconChevronForward, tr("common.confirm"), tint = MiuixTheme.colorScheme.onSurface)
                 }
             }
             SegmentedTypeRow(
@@ -302,17 +302,18 @@ internal fun CalendarPage(
                 onClick = {
                     onCreateForDate(selectedDate.atTime(12, 0).atZone(zone).toInstant().toEpochMilli())
                 },
+                modifier = Modifier.horizontalCutoutPadding(),
             ) {
                 Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
             }
         },
     ) { innerPadding ->
+        val navBottom = navBarBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .padding(top = innerPadding.calculateTopPadding())
-                .navigationBarsPadding(),
+                .padding(top = innerPadding.calculateTopPadding()),
         ) {
             CenteredContentBox {
                 if (wideLayout) {
@@ -327,7 +328,7 @@ internal fun CalendarPage(
                                 .weight(1f)
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                            contentPadding = PaddingValues(bottom = 88.dp),
+                            contentPadding = PaddingValues(bottom = 88.dp + navBottom),
                         ) {
                             item { dayListCard() }
                         }
@@ -339,7 +340,7 @@ internal fun CalendarPage(
                             .fillMaxSize()
                             .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                             .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp + navBottom),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         item { gridCard() }

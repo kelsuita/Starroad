@@ -224,6 +224,7 @@ internal fun DetailListPage(
             if (!selectionMode) {
                 FloatingActionButton(
                     onClick = onCreateDetail,
+                    modifier = Modifier.horizontalCutoutPadding(),
                 ) {
                     Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
                 }
@@ -314,13 +315,12 @@ internal fun DetailListPage(
                         .fillMaxSize()
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .navigationBarsPadding(),
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 96.dp,
+                        bottom = 96.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -338,7 +338,7 @@ internal fun DetailListPage(
                                     },
                                     enabled = viewMode != 2,
                                 ) {
-                                    Icon(iconBack, null, tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                                    Icon(iconBack, tr("common.back"), tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
                                 }
                                 Box(Modifier.weight(1f)) {
                                     SegmentedTypeRow(
@@ -358,7 +358,7 @@ internal fun DetailListPage(
                                     },
                                     enabled = viewMode != 2,
                                 ) {
-                                    Icon(iconChevronForward, null, tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
+                                    Icon(iconChevronForward, tr("common.confirm"), tint = if (viewMode != 2) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant)
                                 }
                             }
                         }

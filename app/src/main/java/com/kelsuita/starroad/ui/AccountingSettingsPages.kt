@@ -102,8 +102,7 @@ internal fun AccountingSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -113,7 +112,7 @@ internal fun AccountingSettingsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
@@ -231,8 +230,7 @@ internal fun CreatePreferencesPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -242,7 +240,7 @@ internal fun CreatePreferencesPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
@@ -453,8 +451,7 @@ internal fun RemarkSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -468,7 +465,7 @@ internal fun RemarkSettingsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -551,8 +548,7 @@ internal fun CommonRemarkManagePage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -566,7 +562,7 @@ internal fun CommonRemarkManagePage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -677,8 +673,7 @@ internal fun ActionOptionsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -692,7 +687,7 @@ internal fun ActionOptionsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -816,8 +811,7 @@ internal fun ReimbursementSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -827,7 +821,7 @@ internal fun ReimbursementSettingsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
@@ -881,8 +875,7 @@ internal fun LinkSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -896,7 +889,7 @@ internal fun LinkSettingsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     item {

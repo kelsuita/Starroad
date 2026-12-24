@@ -122,8 +122,7 @@ internal fun NotificationSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -133,7 +132,7 @@ internal fun NotificationSettingsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     SectionTitle(tr("notify.section_system"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))

@@ -85,8 +85,7 @@ internal fun AccountSortPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -100,7 +99,7 @@ internal fun AccountSortPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

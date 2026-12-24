@@ -154,7 +154,7 @@ internal fun BudgetListPage(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onCreateBudget(selectedTab) },
-                modifier = Modifier.padding(bottom = 8.dp),
+                modifier = Modifier.horizontalCutoutPadding().padding(bottom = 8.dp),
             ) {
                 Icon(iconAdd, tr("budget.create"), tint = MiuixTheme.colorScheme.onPrimary)
             }

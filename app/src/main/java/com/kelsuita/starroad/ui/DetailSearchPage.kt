@@ -136,7 +136,15 @@ internal fun DetailSearchPage(
                 isContentScrolled = scrollController.isScrolled,
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    TopBarIconButton(
+                        onClick = {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                            onBack()
+                        },
+                        icon = iconBack,
+                        contentDescription = tr("common.back"),
+                    )
                 },
                 actions = {
                     TopBarIconButton(
@@ -154,8 +162,7 @@ internal fun DetailSearchPage(
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
                 .padding(top = innerPadding.calculateTopPadding())
-                .imePadding()
-                .navigationBarsPadding(),
+                .imePadding(),
         ) {
             CenteredContentBox {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -192,7 +199,12 @@ internal fun DetailSearchPage(
                             .scrollEndHaptic()
                             .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                             .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp),
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = 8.dp,
+                            bottom = 16.dp + navBarBottomPadding(),
+                        ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         if (query.isBlank() && searchHistory.isNotEmpty()) {

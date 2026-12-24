@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -150,6 +149,7 @@ internal fun AccountDetailPage(
         floatingActionButton = {
             FloatingActionButton(
                 onClick = { onAddRecord(account.id) },
+                modifier = Modifier.horizontalCutoutPadding(),
             ) {
                 Icon(iconAdd, tr("home.add_record"), tint = MiuixTheme.colorScheme.onPrimary)
             }
@@ -167,13 +167,12 @@ internal fun AccountDetailPage(
                         .fillMaxSize()
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                        .nestedScroll(scrollBehavior.nestedScrollConnection)
-                        .navigationBarsPadding(),
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
                     contentPadding = PaddingValues(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 96.dp,
+                        bottom = 96.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

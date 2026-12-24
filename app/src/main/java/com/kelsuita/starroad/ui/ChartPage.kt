@@ -719,6 +719,7 @@ private fun ChartTopBar(
             .fillMaxWidth()
             .background(pageBackground)
             .statusBarsPadding()
+            .horizontalCutoutPadding()
             .height(56.dp)
             .padding(horizontal = 8.dp),
     ) {
@@ -1123,7 +1124,7 @@ private fun BalanceReportCard(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(10.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(CircleShape)
                                 .background(MiuixTheme.colorScheme.surfaceContainerHigh),
                         ) {
                             if (fraction > 0f) {
@@ -1131,7 +1132,7 @@ private fun BalanceReportCard(
                                     modifier = Modifier
                                         .fillMaxWidth(fraction)
                                         .fillMaxHeight()
-                                        .clip(RoundedCornerShape(999.dp))
+                                        .clip(CircleShape)
                                         .background(color),
                                 )
                             }
@@ -1538,7 +1539,7 @@ private fun ChartDimensionTabBar(
                                 .align(Alignment.BottomCenter)
                                 .width(20.dp)
                                 .height(2.5.dp)
-                                .clip(RoundedCornerShape(999.dp))
+                                .clip(CircleShape)
                                 .background(accentColor),
                         )
                     }

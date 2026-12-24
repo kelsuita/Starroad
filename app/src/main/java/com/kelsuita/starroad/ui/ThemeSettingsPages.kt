@@ -116,8 +116,7 @@ internal fun ThemeSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -127,7 +126,7 @@ internal fun ThemeSettingsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     ThemeModePicker(
@@ -412,8 +411,7 @@ internal fun NavigationBarSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -423,7 +421,7 @@ internal fun NavigationBarSettingsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     Card(
@@ -579,8 +577,7 @@ internal fun CustomHomeSettingsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -590,7 +587,7 @@ internal fun CustomHomeSettingsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     SectionTitle(tr("custom_home.section_cover"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp))
@@ -767,8 +764,7 @@ internal fun DetailListStylePage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -782,7 +778,7 @@ internal fun DetailListStylePage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
@@ -883,8 +879,7 @@ internal fun FeatureSwitchesPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -894,7 +889,7 @@ internal fun FeatureSwitchesPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                 ) {
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
@@ -977,8 +972,7 @@ internal fun DeveloperOptionsPage(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 SettingsScrollColumn(
@@ -988,7 +982,7 @@ internal fun DeveloperOptionsPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {

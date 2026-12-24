@@ -91,6 +91,7 @@ import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -188,7 +189,11 @@ internal fun CategoryPickerSheet(
     val onlyIcon = detailType == 3 || detailType == 4
     val canEditCategories = !onlyIcon && masterRepo != null
     val screenHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    val sheetBodyHeight = (screenHeight * 2f / 3f - 44.dp).coerceAtLeast(300.dp)
+    val sheetBodyHeight = if (screenHeight < 520.dp) {
+        (screenHeight * 0.72f - 44.dp).coerceAtLeast(200.dp)
+    } else {
+        (screenHeight * 2f / 3f - 44.dp).coerceAtLeast(300.dp)
+    }
 
     LaunchedEffect(show) {
         if (show) {
@@ -330,7 +335,8 @@ internal fun CategoryPickerSheet(
                     LazyColumn(
                         modifier = Modifier
                             .width(108.dp)
-                            .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp),
+                            .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp)
+                            .squircleClip(14.dp),
                     ) {
                         items(bigCategories, key = { it.id }) { big ->
                             val active = big.id == activeBigId

@@ -61,7 +61,9 @@ internal fun StarroadTopAppBar(
         navigationIcon
     }
     val railInset = LocalRailInset.current
-    val contentModifier = if (railInset > 0.dp) Modifier.padding(start = railInset) else Modifier
+    val contentModifier = Modifier
+        .horizontalCutoutPadding()
+        .then(if (railInset > 0.dp) Modifier.padding(start = railInset) else Modifier)
     if (glass && backdrop != null) {
         val bandBrush = remember(pageBackground) {
             GlassTopAppBarDefaults.bandBrush(pageBackground)

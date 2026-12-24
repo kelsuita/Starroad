@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -155,7 +156,7 @@ internal fun ReceivablePayablePage(
             if (selectedList.isEmpty()) {
                 FloatingActionButton(
                     onClick = { onCreatePreDetail(if (selectedTab == 0) 1 else 0) },
-                    modifier = Modifier.padding(bottom = 8.dp),
+                    modifier = Modifier.horizontalCutoutPadding().navigationBarsPadding().padding(bottom = 8.dp),
                 ) {
                     Icon(iconAdd, tr("common.add"), tint = MiuixTheme.colorScheme.onPrimary)
                 }
@@ -167,6 +168,8 @@ internal fun ReceivablePayablePage(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalCutoutPadding()
+                            .navigationBarsPadding()
                             .padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -354,13 +354,12 @@ internal fun SettingsPage(
                             .fillMaxSize()
                             .scrollEndHaptic()
                             .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                            .nestedScroll(scrollBehavior.nestedScrollConnection)
-                            .navigationBarsPadding(),
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = 24.dp,
+                            bottom = 24.dp + navBarBottomPadding(),
                         ),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {

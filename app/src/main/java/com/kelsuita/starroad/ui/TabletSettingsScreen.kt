@@ -197,13 +197,12 @@ internal fun TabletSettingsScreen(
                                     .fillMaxSize()
                                     .scrollEndHaptic()
                                     .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(leftScrollBehavior))
-                                    .nestedScroll(leftScrollBehavior.nestedScrollConnection)
-                                    .navigationBarsPadding(),
+                                    .nestedScroll(leftScrollBehavior.nestedScrollConnection),
                                 contentPadding = PaddingValues(
                                     start = sideStart,
                                     end = 16.dp,
                                     top = innerPadding.calculateTopPadding() + 8.dp,
-                                    bottom = maxOf(outerPadding.calculateBottomPadding(), 24.dp),
+                                    bottom = maxOf(outerPadding.calculateBottomPadding(), 24.dp + navBarBottomPadding()),
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {

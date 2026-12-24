@@ -90,7 +90,7 @@ internal fun TagManagePage(
             )
         },
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier).navigationBarsPadding()) {
+        Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)) {
             CenteredContentBox {
                 LazyColumn(
                     state = scrollController.listState,
@@ -99,7 +99,7 @@ internal fun TagManagePage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp + navBarBottomPadding()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (tags.isEmpty()) {
@@ -191,7 +191,7 @@ internal fun ShopManagePage(
             )
         },
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier).navigationBarsPadding()) {
+        Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)) {
             CenteredContentBox {
                 LazyColumn(
                     state = scrollController.listState,
@@ -200,7 +200,7 @@ internal fun ShopManagePage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp + navBarBottomPadding()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (shops.isEmpty()) {
@@ -284,7 +284,7 @@ internal fun MemberManagePage(
             )
         },
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier).navigationBarsPadding()) {
+        Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)) {
             CenteredContentBox {
                 LazyColumn(
                     state = scrollController.listState,
@@ -293,7 +293,7 @@ internal fun MemberManagePage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp + navBarBottomPadding()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item { SectionTitle(tr("master.drag_hint"), insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp), afterSpacing = 10.dp) }
@@ -378,7 +378,7 @@ internal fun CurrencyManagePage(
             )
         },
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier).navigationBarsPadding()) {
+        Box(Modifier.fillMaxSize().then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)) {
             CenteredContentBox {
                 LazyColumn(
                     state = scrollController.listState,
@@ -387,7 +387,7 @@ internal fun CurrencyManagePage(
                         .scrollEndHaptic()
                         .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                         .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = 28.dp + navBarBottomPadding()),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {

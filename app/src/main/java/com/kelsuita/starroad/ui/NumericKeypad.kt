@@ -20,7 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,13 +57,25 @@ internal fun NumericKeypad(
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
+    val winHeightDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val compactHeight = winHeightDp < 520.dp
     val keyBg = MiuixTheme.colorScheme.surfaceContainerHigh
     val opBg = MiuixTheme.colorScheme.secondaryContainer
     val primaryBg = MiuixTheme.colorScheme.primary
     val onPrimary = MiuixTheme.colorScheme.onPrimary
     val onSurface = MiuixTheme.colorScheme.onSurface
-    val btnHeight = if (largeSize) 58 else 50
-    val btnFont = if (largeSize) 22 else 20
+    val btnHeight = when {
+        compactHeight -> if (showOperators) 38 else 42
+        largeSize -> 58
+        else -> 50
+    }
+    val opHeight = if (compactHeight) 34 else 42
+    val rowGap = if (compactHeight) 6.dp else 8.dp
+    val btnFont = when {
+        compactHeight -> 18
+        largeSize -> 22
+        else -> 20
+    }
     val digitRows = if (reverseDigits) {
         listOf(
             listOf('7', '8', '9'),
@@ -91,20 +105,20 @@ internal fun NumericKeypad(
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 720.dp)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .padding(horizontal = 10.dp, vertical = if (compactHeight) 6.dp else 8.dp),
+            verticalArrangement = Arrangement.spacedBy(rowGap),
         ) {
             if (showOperators) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(rowGap),
                 ) {
                     listOf('+', '-', '×', '÷').forEach { op ->
                         KeypadButton(
                             label = op.toString(),
                             background = opBg,
                             contentColor = onSurface,
-                                                        heightDp = 42,
+                            heightDp = opHeight,
                             modifier = Modifier.weight(1f),
                             onClick = { buzz(); onOperator(op) },
                         )

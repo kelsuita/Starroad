@@ -148,8 +148,7 @@ internal fun AccountEditPage(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .imePadding()
-                .navigationBarsPadding(),
+                .imePadding(),
         ) {
             CenteredContentBox {
                 LazyColumn(
@@ -163,7 +162,7 @@ internal fun AccountEditPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp,
+                        bottom = 28.dp + navBarBottomPadding(),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
