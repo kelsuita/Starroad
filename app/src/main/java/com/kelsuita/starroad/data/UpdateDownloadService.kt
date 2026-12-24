@@ -6,8 +6,11 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
+import android.os.Build
 import android.os.IBinder
+import androidx.core.app.ServiceCompat
 import com.kelsuita.starroad.MainActivity
 import com.kelsuita.starroad.R
 import kotlinx.coroutines.CancellationException
@@ -25,23 +28,40 @@ class UpdateDownloadService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private fun startForegroundCompat(notification: Notification) {
+        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, ProgressId, notification, type)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        createChannel()
         if (intent?.action == ActionCancel) {
             AppUpdates.cancelDownload(this)
             cancelNotification(ProgressId)
+            stopSelf(startId)
             return START_NOT_STICKY
         }
-        if (downloading) return START_NOT_STICKY
         val release = AppUpdates.downloadingRelease
+        if (downloading) {
+            if (release != null) {
+                startForegroundCompat(progressNotification(release, AppUpdates.downloadProgress.value))
+            }
+            return START_NOT_STICKY
+        }
         if (release == null) {
+            startForegroundCompat(failedNotification())
             AppUpdates.finishDownload(false)
-            stopSelf()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf(startId)
             return START_NOT_STICKY
         }
         downloading = true
         val run = ++generation
-        createChannel()
-        startForeground(ProgressId, progressNotification(release, 0f))
+        startForegroundCompat(progressNotification(release, 0f))
         scope.launch {
             var success = false
             try {
