@@ -97,11 +97,30 @@ class StarroadAccessibilityService : AccessibilityService() {
             return
         }
 
-        // Layer 1: Reset screen fingerprint & result signature when switching apps.
-        if (pkg != lastPackageName) {
-            lastPackageName = pkg
-            lastScreenFingerprint = ""
-            lastResultSignature = ""
+        // Ignore transient SystemUI / Android system / IME events so status bar clock/net-speed,
+        // notifications, toasts, and keyboards never reset Layer-1/Layer-2 same-screen dedup state.
+        if (pkg == "com.android.systemui" ||
+            pkg == "android" ||
+            pkg.contains("inputmethod", ignoreCase = true) ||
+            pkg.contains("keyboard", ignoreCase = true)
+        ) {
+            return
+        }
+
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            val cls = event.className?.toString().orEmpty()
+            val isRealWindow = cls.isNotEmpty() &&
+                !cls.startsWith("android.widget.") &&
+                !cls.startsWith("android.view.") &&
+                !cls.startsWith("android.app.Dialog") &&
+                !cls.startsWith("android.app.AlertDialog") &&
+                !cls.startsWith("androidx.") &&
+                !cls.startsWith("com.android.internal.")
+            if (isRealWindow && pkg != lastPackageName) {
+                lastPackageName = pkg
+                lastScreenFingerprint = ""
+                lastResultSignature = ""
+            }
         }
 
         val logEnabled = AutoTrackConfig.isLogEnabled(this)
@@ -193,16 +212,23 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         if (!assistantEnabled || !hasRule) return
 
+        // Layer 1: Reset screen fingerprint & result signature ONLY when the active foreground app changes.
+        if (pkg != lastPackageName) {
+            lastPackageName = pkg
+            lastScreenFingerprint = ""
+            lastResultSignature = ""
+        }
+
         // Layer 1: Noise-resistant screen text fingerprint & >=50% common-prefix stability check.
         val currFingerprint = AutoDedupPipeline.buildScreenFingerprint(
             snapshot.nodes.map { it.displayText },
         )
-        if (lastScreenFingerprint.isNotEmpty() &&
-            !AutoDedupPipeline.isSameScreen(lastScreenFingerprint, currFingerprint)
-        ) {
+        if (lastScreenFingerprint.isEmpty()) {
+            lastScreenFingerprint = currFingerprint
+        } else if (!AutoDedupPipeline.isSameScreen(lastScreenFingerprint, currFingerprint)) {
+            lastScreenFingerprint = currFingerprint
             lastResultSignature = ""
         }
-        lastScreenFingerprint = currFingerprint
 
         val rules = A11yRuleRepository.loadRules(this).filter { it.enabled && it.packageName == pkg }
         val fallbackMatch = {
