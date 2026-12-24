@@ -3,6 +3,7 @@ package com.kelsuita.starroad.auto
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -62,7 +63,6 @@ import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailForm
-import com.kelsuita.starroad.ui.AppBackHandler
 import com.kelsuita.starroad.ui.AppCardRadius
 import com.kelsuita.starroad.ui.Card
 import com.kelsuita.starroad.ui.LocalBlurActive
@@ -223,7 +223,7 @@ internal fun AutoConfirmSheetHost(
         }
     }
 
-    AppBackHandler(enabled = true) {
+    BackHandler(enabled = true) {
         if (subView != OverlaySubView.FORM) {
             subView = OverlaySubView.FORM
         } else {
