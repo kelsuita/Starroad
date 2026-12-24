@@ -94,11 +94,15 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 val database = StarroadDatabase.getInstance(serviceContext)
                 val outsideTouchSignal = mutableIntStateOf(0)
                 val backCloseSignal = mutableIntStateOf(0)
-                val screenHeight = serviceContext.resources.displayMetrics.heightPixels
+                val dm = serviceContext.resources.displayMetrics
+                val screenHeight = dm.heightPixels
                 // Strictly non-fullscreen (78% bottom region) so ColorOS FraudRiskReportUtil
                 // never flags it as a full-screen tapjacking overlay over banking/payment apps,
                 // while leaving headroom above 2/3-screen nested pickers for Miuix upward overscroll.
                 val expandedHeightPx = (screenHeight * 0.78f).toInt().coerceAtLeast(1)
+                // Explicit pixel height for collapsed bar so Scaffold(fillMaxSize) cannot expand
+                // WRAP_CONTENT back to full screen and block touches on the underlying app.
+                val collapsedHeightPx = (84f * dm.density).toInt().coerceAtLeast(1)
 
                 val dialog = object : ComponentDialog(serviceContext, android.R.style.Theme_Translucent_NoTitleBar) {
                     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -128,10 +132,11 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 fun applyWindowMode(collapsed: Boolean) {
                     val w = dialog.window ?: return
                     val lp = w.attributes
+                    val targetHeight = if (collapsed) collapsedHeightPx else expandedHeightPx
+                    lp.width = WindowManager.LayoutParams.MATCH_PARENT
+                    lp.height = targetHeight
+                    lp.gravity = Gravity.BOTTOM
                     if (collapsed) {
-                        lp.width = WindowManager.LayoutParams.MATCH_PARENT
-                        lp.height = WindowManager.LayoutParams.WRAP_CONTENT
-                        lp.gravity = Gravity.BOTTOM
                         lp.flags = (lp.flags or
                             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) and
@@ -139,9 +144,6 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                             WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
                     } else {
-                        lp.width = WindowManager.LayoutParams.MATCH_PARENT
-                        lp.height = expandedHeightPx
-                        lp.gravity = Gravity.BOTTOM
                         lp.flags = (lp.flags or
                             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                             WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH) and
@@ -150,6 +152,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
                     }
                     w.attributes = lp
+                    w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, targetHeight)
                 }
 
                 val composeView = ComposeView(serviceContext).apply {
