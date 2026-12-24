@@ -1,5 +1,6 @@
 package com.kelsuita.starroad.auto
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -69,6 +70,7 @@ import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.BalanceEngine
 import com.kelsuita.starroad.domain.DetailForm
 import com.kelsuita.starroad.ui.AccountPickerSheet
 import com.kelsuita.starroad.ui.ActionCapsule
@@ -117,6 +119,12 @@ import top.yukonga.miuix.kmp.theme.ThemeController
  * exact same bottom-docked Miuix BottomSheet UI as [AutoOverlayHost].
  */
 class AutoConfirmActivity : ComponentActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -129,6 +137,11 @@ class AutoConfirmActivity : ComponentActivity() {
         val initSmallId = intent.getLongExtra(EXTRA_SMALL_ID, 0L)
         val initAccountId = intent.getLongExtra(EXTRA_ACCOUNT_ID, 0L)
         val initAccount2Id = intent.getLongExtra(EXTRA_ACCOUNT2_ID, 0L)
+        val initTagId = intent.getLongExtra(EXTRA_TAG_ID, 0L)
+        val initShopId = intent.getLongExtra(EXTRA_SHOP_ID, 0L)
+        val initMemberId = intent.getLongExtra(EXTRA_MEMBER_ID, 0L)
+        val initBx = intent.getIntExtra(EXTRA_BX, 0)
+        val initIsNotInclude = intent.getBooleanExtra(EXTRA_IS_NOT_INCLUDE, false)
         val initRemark = intent.getStringExtra(EXTRA_REMARK).orEmpty()
         val ruleName = intent.getStringExtra(EXTRA_RULE_NAME).orEmpty()
         val draftId = intent.getStringExtra(EXTRA_DRAFT_ID).orEmpty()
@@ -165,6 +178,11 @@ class AutoConfirmActivity : ComponentActivity() {
                             initSmallId = initSmallId,
                             initAccountId = initAccountId,
                             initAccount2Id = initAccount2Id,
+                            initTagId = initTagId,
+                            initShopId = initShopId,
+                            initMemberId = initMemberId,
+                            initBx = initBx,
+                            initIsNotInclude = initIsNotInclude,
                             initRemark = initRemark,
                             ruleName = ruleName,
                             draftId = draftId,
@@ -190,6 +208,11 @@ class AutoConfirmActivity : ComponentActivity() {
         const val EXTRA_SMALL_ID = "small_id"
         const val EXTRA_ACCOUNT_ID = "account_id"
         const val EXTRA_ACCOUNT2_ID = "account2_id"
+        const val EXTRA_TAG_ID = "tag_id"
+        const val EXTRA_SHOP_ID = "shop_id"
+        const val EXTRA_MEMBER_ID = "member_id"
+        const val EXTRA_BX = "bx"
+        const val EXTRA_IS_NOT_INCLUDE = "is_not_include"
         const val EXTRA_REMARK = "remark"
         const val EXTRA_RULE_NAME = "rule_name"
         const val EXTRA_DRAFT_ID = "draft_id"
@@ -214,6 +237,11 @@ internal fun AutoConfirmSheetHost(
     initSmallId: Long,
     initAccountId: Long,
     initAccount2Id: Long,
+    initTagId: Long = 0L,
+    initShopId: Long = 0L,
+    initMemberId: Long = 0L,
+    initBx: Int = 0,
+    initIsNotInclude: Boolean = false,
     initRemark: String,
     ruleName: String,
     existingDetailId: Long = 0L,
@@ -230,6 +258,10 @@ internal fun AutoConfirmSheetHost(
     val masterRepo = remember(database) { MasterDataRepository(database) }
     val accounts by remember { database.accountDao().observeActiveAccounts() }.collectAsState(initial = emptyList())
     val accountGroups by remember { database.accountDao().observeActiveGroups() }.collectAsState(initial = emptyList())
+    val allActiveDetails by remember { database.detailDao().observeAllActive() }.collectAsState(initial = emptyList())
+    val accountBalances = remember(accounts, allActiveDetails) {
+        BalanceEngine.computeBalances(accounts, allActiveDetails, emptyList())
+    }
     val currencyList by remember { database.currencyDao().observeActive() }.collectAsState(initial = emptyList())
     val currencies = remember(currencyList) { currencyList.associateBy { it.id.toInt() } }
     val bigCategories by remember(bookId) { database.categoryDao().observeBig(bookId) }.collectAsState(initial = emptyList())
@@ -245,12 +277,12 @@ internal fun AutoConfirmSheetHost(
     var selectedSmallId by remember { mutableLongStateOf(initSmallId) }
     var selectedAccountId by remember { mutableLongStateOf(initAccountId) }
     var selectedAccount2Id by remember { mutableLongStateOf(initAccount2Id) }
-    var selectedMemberId by remember { mutableLongStateOf(0L) }
-    var selectedTagId by remember { mutableLongStateOf(0L) }
-    var selectedShopId by remember { mutableLongStateOf(0L) }
+    var selectedMemberId by remember { mutableLongStateOf(initMemberId) }
+    var selectedTagId by remember { mutableLongStateOf(initTagId) }
+    var selectedShopId by remember { mutableLongStateOf(initShopId) }
     var timeMs by remember { mutableLongStateOf(initTimeMs) }
-    var bx by remember { mutableIntStateOf(0) }
-    var isNotInclude by remember { mutableStateOf(false) }
+    var bx by remember { mutableIntStateOf(initBx) }
+    var isNotInclude by remember { mutableStateOf(initIsNotInclude) }
     var userChangedCategory by remember { mutableStateOf(false) }
 
     LaunchedEffect(members) {
@@ -388,30 +420,34 @@ internal fun AutoConfirmSheetHost(
                 isNotInclude = isNotInclude,
                 remark = remarkState.text.toString().trim(),
             )
-            val res = DetailRepository(database).saveDetail(form)
-            if (res is SaveDetailResult.Success) {
-                if (detailType in 0..1 && currentBig != null) {
-                    CategoryVectorEngine.learnSample(
-                        context = context,
-                        database = database,
-                        rawText = form.remark,
-                        detailType = detailType,
-                        bigName = currentBig.name,
-                        smallName = currentSmall?.name.orEmpty(),
-                        source = if (userChangedCategory) {
-                            CategoryVectorEntity.SOURCE_A11Y_STRONG
-                        } else {
-                            CategoryVectorEntity.SOURCE_A11Y_WEAK
-                        },
-                        detailId = res.primaryId,
-                    )
+            when (val res = DetailRepository(database).saveDetail(form)) {
+                is SaveDetailResult.Success -> {
+                    if (detailType in 0..1 && currentBig != null) {
+                        CategoryVectorEngine.learnSample(
+                            context = context,
+                            database = database,
+                            rawText = form.remark,
+                            detailType = detailType,
+                            bigName = currentBig.name,
+                            smallName = currentSmall?.name.orEmpty(),
+                            source = if (userChangedCategory) {
+                                CategoryVectorEntity.SOURCE_A11Y_STRONG
+                            } else {
+                                CategoryVectorEntity.SOURCE_A11Y_WEAK
+                            },
+                            detailId = res.primaryId,
+                        )
+                    }
+                    if (draftId.isNotBlank()) {
+                        AutoDraftManager.remove(context, draftId)
+                    }
+                    savedMessage = tr("common.saved")
+                    dismissAction = SheetDismissAction.SAVED
+                    showSheet = false
                 }
-                if (draftId.isNotBlank()) {
-                    AutoDraftManager.remove(context, draftId)
+                is SaveDetailResult.ValidationFailed -> {
+                    Toast.makeText(context, tr(res.error.messageKey), Toast.LENGTH_SHORT).show()
                 }
-                savedMessage = tr("common.saved")
-                dismissAction = SheetDismissAction.SAVED
-                showSheet = false
             }
         }
     }
@@ -858,7 +894,7 @@ internal fun AutoConfirmSheetHost(
         show = showAccountPicker,
         accounts = accounts,
         accountGroups = accountGroups,
-        balances = emptyMap(),
+        balances = accountBalances,
         currencies = currencies,
         selectedAccountId = if (pickingAccount2) selectedAccount2Id else (currentAcc?.id ?: selectedAccountId),
         amountsHidden = amountsHidden,

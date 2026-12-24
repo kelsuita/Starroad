@@ -58,6 +58,11 @@ internal data class AutoConfirmPayload(
     val smallId: Long,
     val accountId: Long,
     val account2Id: Long,
+    val tagId: Long = 0L,
+    val shopId: Long = 0L,
+    val memberId: Long = 0L,
+    val bx: Int = 0,
+    val isNotInclude: Boolean = false,
     val remark: String,
     val ruleName: String,
     val existingDetailId: Long = 0L,
@@ -83,9 +88,14 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
 
     fun show(payload: AutoConfirmPayload, onDismissed: () -> Unit) {
         mainHandler.post {
-            if (isShowing) return@post
+            if (isShowing) {
+                onDismissed()
+                return@post
+            }
+            var createdOwner: OverlayLifecycleOwner? = null
             try {
                 val owner = OverlayLifecycleOwner { dismiss(onDismissed) }
+                createdOwner = owner
                 owner.onCreate()
                 owner.onResume()
 
@@ -195,6 +205,11 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                                 initSmallId = payload.smallId,
                                                 initAccountId = payload.accountId,
                                                 initAccount2Id = payload.account2Id,
+                                                initTagId = payload.tagId,
+                                                initShopId = payload.shopId,
+                                                initMemberId = payload.memberId,
+                                                initBx = payload.bx,
+                                                initIsNotInclude = payload.isNotInclude,
                                                 initRemark = payload.remark,
                                                 ruleName = payload.ruleName,
                                                 existingDetailId = payload.existingDetailId,
@@ -272,6 +287,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 )
             } catch (t: Throwable) {
                 AutoTrackLogManager.log(serviceContext, "Overlay", "悬浮窗弹出失败: ${t.message}", "ERROR")
+                runCatching { createdOwner?.onDestroy() }
                 isShowing = false
                 onDismissed()
             }
