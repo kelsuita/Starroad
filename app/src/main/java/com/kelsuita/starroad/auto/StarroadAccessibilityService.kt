@@ -70,6 +70,19 @@ class StarroadAccessibilityService : AccessibilityService() {
         val pkg = event.packageName?.toString().orEmpty()
         if (pkg.isEmpty() || pkg == packageName) return
 
+        // Auto-dismiss overlay when user pulls down SystemUI Control Center / Notification Shade
+        if (pkg == "com.android.systemui" &&
+            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED &&
+            ::overlayHost.isInitialized &&
+            overlayHost.isShowing
+        ) {
+            AutoTrackLogManager.log(this, "Overlay", "检测到控制中心/通知栏拉下，自动关闭悬浮窗")
+            overlayHost.dismiss {
+                lastWindowDismissTime = System.currentTimeMillis()
+            }
+            return
+        }
+
         // Reset same-page lock as soon as the user switches to another app (like Xiaoxing).
         if (pkg != lastPackageName) {
             lastPackageName = pkg

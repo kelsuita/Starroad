@@ -16,6 +16,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -58,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -204,6 +206,7 @@ internal fun AutoConfirmSheetHost(
     initAccount2Id: Long,
     initRemark: String,
     ruleName: String,
+    onCollapsedChanged: (Boolean) -> Unit = {},
     onClose: () -> Unit,
     onSaved: (String) -> Unit,
 ) {
@@ -243,7 +246,9 @@ internal fun AutoConfirmSheetHost(
     var pickingAccount2 by remember { mutableStateOf(false) }
     var visible by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
+    var collapsed by remember { mutableStateOf(false) }
 
+    LaunchedEffect(collapsed) { onCollapsedChanged(collapsed) }
     LaunchedEffect(Unit) { visible = true }
 
     fun requestClose() {
@@ -339,6 +344,43 @@ internal fun AutoConfirmSheetHost(
         }
     }
 
+    if (collapsed) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .absoluteSquircleSurface(
+                    color = MiuixTheme.colorScheme.surface,
+                    topLeft = 20.dp,
+                    topRight = 20.dp,
+                    bottomRight = 0.dp,
+                    bottomLeft = 0.dp,
+                )
+                .clickable { collapsed = false }
+                .navigationBarsPadding()
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.onSurfaceVariantActions.copy(alpha = 0.35f)),
+                )
+                Text(
+                    text = "轻触重新展开记账面板",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
+        return
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -382,9 +424,24 @@ internal fun AutoConfirmSheetHost(
                     .padding(top = 10.dp, bottom = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                // BottomSheet drag handle
+                // BottomSheet drag handle (swipe down to collapse like Xiaoxing)
+                var dragAccum by remember { mutableIntStateOf(0) }
                 Box(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(
+                                onDragStart = { dragAccum = 0 },
+                                onVerticalDrag = { _, dragAmount ->
+                                    dragAccum += dragAmount.toInt()
+                                    if (dragAccum > 80) {
+                                        collapsed = true
+                                        dragAccum = 0
+                                    }
+                                },
+                            )
+                        }
+                        .padding(vertical = 4.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(

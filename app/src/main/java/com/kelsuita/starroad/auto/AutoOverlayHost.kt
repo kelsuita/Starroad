@@ -1,10 +1,14 @@
 package com.kelsuita.starroad.auto
 
+import android.app.Dialog
 import android.content.Context
-import android.graphics.PixelFormat
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.KeyEvent
+import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -48,13 +52,17 @@ internal data class AutoConfirmPayload(
 )
 
 /**
- * Displays Starroad's Miuix [AutoConfirmSheetHost] directly as a floating overlay window via
- * [WindowManager] (just like Tally's `SelectToSpeakService`), completely avoiding Android 10+ /
- * ColorOS Background Activity Launch (BAL) restrictions.
+ * Displays Starroad's Miuix [AutoConfirmSheetHost] inside a native Android [Dialog] with
+ * `WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY` (matching Xiaoxing's `AutoWidget`
+ * architecture):
+ * - Clears `FLAG_DIM_BEHIND` and avoids `FLAG_LAYOUT_IN_SCREEN` so status bar / Control Center
+ *   remain unobstructed.
+ * - Supports collapsing into a compact bottom bar (`WRAP_CONTENT`, `FLAG_NOT_TOUCH_MODAL`) so
+ *   the underlying payment screen stays fully interactive when swiped down.
  */
 internal class AutoOverlayHost(private val serviceContext: Context) {
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var activeRoot: FrameLayout? = null
+    private var activeDialog: Dialog? = null
     private var activeOwner: OverlayLifecycleOwner? = null
 
     @Volatile
@@ -65,7 +73,6 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
         mainHandler.post {
             if (isShowing) return@post
             try {
-                val wm = serviceContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
                 val owner = OverlayLifecycleOwner { dismiss(onDismissed) }
                 owner.onCreate()
                 owner.onResume()
@@ -73,6 +80,47 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 val prefs = PreferencesStore(serviceContext)
                 val appearance = prefs.appearance()
                 val database = StarroadDatabase.getInstance(serviceContext)
+
+                val dialog = object : Dialog(serviceContext, android.R.style.Theme_Translucent_NoTitleBar) {
+                    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+                        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                            if (owner.onBackPressedDispatcher.hasEnabledCallbacks()) {
+                                owner.onBackPressedDispatcher.onBackPressed()
+                            } else {
+                                dismiss(onDismissed)
+                            }
+                            return true
+                        }
+                        return super.dispatchKeyEvent(event)
+                    }
+                }
+                dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+                dialog.setCancelable(false)
+                dialog.setCanceledOnTouchOutside(false)
+
+                fun applyWindowMode(collapsed: Boolean) {
+                    val w = dialog.window ?: return
+                    val lp = w.attributes
+                    if (collapsed) {
+                        lp.width = WindowManager.LayoutParams.MATCH_PARENT
+                        lp.height = WindowManager.LayoutParams.WRAP_CONTENT
+                        lp.gravity = Gravity.BOTTOM
+                        lp.flags = (lp.flags or
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) and
+                            WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv()
+                    } else {
+                        lp.width = WindowManager.LayoutParams.MATCH_PARENT
+                        lp.height = WindowManager.LayoutParams.MATCH_PARENT
+                        lp.gravity = Gravity.BOTTOM
+                        lp.flags = lp.flags and
+                            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() and
+                            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL.inv() and
+                            WindowManager.LayoutParams.FLAG_DIM_BEHIND.inv() and
+                            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN.inv()
+                    }
+                    w.attributes = lp
+                }
 
                 val composeView = ComposeView(serviceContext).apply {
                     setViewTreeLifecycleOwner(owner)
@@ -93,8 +141,6 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                 LocalBlurActive provides false,
                                 LocalModalBackdrop provides null,
                             ) {
-                                // Direct self-contained bottom card (like Tally) — zero dependency
-                                // on Miuix OverlayHost/OverlayBottomSheet so it is always visible.
                                 AutoConfirmSheetHost(
                                     database = database,
                                     bookId = payload.bookId,
@@ -107,6 +153,9 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                     initAccount2Id = payload.account2Id,
                                     initRemark = payload.remark,
                                     ruleName = payload.ruleName,
+                                    onCollapsedChanged = { collapsed ->
+                                        mainHandler.post { applyWindowMode(collapsed) }
+                                    },
                                     onClose = { dismiss(onDismissed) },
                                     onSaved = { msg ->
                                         Toast.makeText(serviceContext, msg, Toast.LENGTH_SHORT).show()
@@ -118,21 +167,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     }
                 }
 
-                // Native key-event safety net: pressing Back dispatches to Compose first (closing
-                // any nested picker), and falls back to dismissing the overlay so it can never stuck.
-                val root = object : FrameLayout(serviceContext) {
-                    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-                        if (event.keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
-                            if (owner.onBackPressedDispatcher.hasEnabledCallbacks()) {
-                                owner.onBackPressedDispatcher.onBackPressed()
-                            } else {
-                                dismiss(onDismissed)
-                            }
-                            return true
-                        }
-                        return super.dispatchKeyEvent(event)
-                    }
-                }.apply {
+                val root = FrameLayout(serviceContext).apply {
                     setViewTreeLifecycleOwner(owner)
                     setViewTreeSavedStateRegistryOwner(owner)
                     setViewTreeViewModelStoreOwner(owner)
@@ -146,33 +181,38 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     )
                 }
 
+                dialog.setContentView(root)
+
                 val windowType = if (AutoTrackConfig.isOverlayPermissionGranted(serviceContext)) {
                     WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
                 } else {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
                 }
 
-                val params = WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    WindowManager.LayoutParams.MATCH_PARENT,
-                    windowType,
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                        WindowManager.LayoutParams.FLAG_DIM_BEHIND,
-                    PixelFormat.TRANSLUCENT,
-                ).apply {
-                    dimAmount = 0.45f
+                dialog.window?.apply {
+                    setType(windowType)
+                    setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                    clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                    clearFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN)
+                    setWindowAnimations(0)
+                    setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+                    setGravity(Gravity.BOTTOM)
                     @Suppress("DEPRECATION")
-                    softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                    setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+                    decorView.setViewTreeLifecycleOwner(owner)
+                    decorView.setViewTreeSavedStateRegistryOwner(owner)
+                    decorView.setViewTreeViewModelStoreOwner(owner)
+                    decorView.setViewTreeOnBackPressedDispatcherOwner(owner)
                 }
 
-                wm.addView(root, params)
-                activeRoot = root
+                dialog.show()
+                activeDialog = dialog
                 activeOwner = owner
                 isShowing = true
                 AutoTrackLogManager.log(
                     serviceContext,
                     "Overlay",
-                    "已弹出记账确认窗 (${if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY) "APPLICATION_OVERLAY" else "ACCESSIBILITY_OVERLAY"})",
+                    "已弹出记账确认窗 (Dialog/${if (windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY) "APPLICATION_OVERLAY" else "ACCESSIBILITY_OVERLAY"})",
                 )
             } catch (t: Throwable) {
                 AutoTrackLogManager.log(serviceContext, "Overlay", "悬浮窗弹出失败: ${t.message}", "ERROR")
@@ -184,16 +224,13 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
 
     fun dismiss(onDismissed: (() -> Unit)? = null) {
         mainHandler.post {
-            val view = activeRoot
+            val dialog = activeDialog
             val owner = activeOwner
-            activeRoot = null
+            activeDialog = null
             activeOwner = null
             isShowing = false
-            if (view != null) {
-                runCatching {
-                    val wm = serviceContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-                    wm.removeViewImmediate(view)
-                }
+            if (dialog != null) {
+                runCatching { dialog.dismiss() }
             }
             owner?.onDestroy()
             onDismissed?.invoke()
