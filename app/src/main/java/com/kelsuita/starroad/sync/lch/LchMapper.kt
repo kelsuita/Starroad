@@ -39,6 +39,7 @@ import com.kelsuita.starroad.data.db.ShopGroupEntity
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
+import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.Money
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -280,6 +281,45 @@ object LchMapper {
     private val LEGACY_LOCK_KEY_PATTERN = Regex("""(lock|gesture|pattern|fingerprint|biometric)""", RegexOption.IGNORE_CASE)
     private val JSON = Json { ignoreUnknownKeys = true }
 
+    // Starroad's built-in currency IDs (0..10); Xiaoxing uses 1..50 without an explicit CNY row.
+    private val CANONICAL_CURRENCY_IDS: Map<String, Int> = listOf(
+        "CNY", "USD", "HKD", "EUR", "JPY", "GBP", "TWD", "SGD", "AUD", "CAD", "KRW",
+    ).withIndex().associate { (index, code) -> code to index }
+
+    private val CURRENCY_FALLBACK_RATES: Map<String, Double> = mapOf(
+        "CNY" to 1.0,
+        "USD" to 7.20,
+        "HKD" to 0.92,
+        "EUR" to 7.80,
+        "JPY" to 0.048,
+        "GBP" to 9.10,
+        "TWD" to 0.22,
+        "SGD" to 5.35,
+        "AUD" to 4.70,
+        "CAD" to 5.20,
+        "KRW" to 0.0052,
+    )
+
+    private fun normalizeCurrencyCode(raw: String?): String {
+        val code = raw.orEmpty().trim().uppercase()
+        return if (code == "KER") "KRW" else code
+    }
+
+    private fun canonicalCurrencyName(code: String): String = when (code) {
+        "CNY" -> tr("currency.cny")
+        "USD" -> tr("currency.usd")
+        "HKD" -> tr("currency.hkd")
+        "EUR" -> tr("currency.eur")
+        "JPY" -> tr("currency.jpy")
+        "GBP" -> tr("currency.gbp")
+        "TWD" -> tr("currency.twd")
+        "SGD" -> tr("currency.sgd")
+        "AUD" -> tr("currency.aud")
+        "CAD" -> tr("currency.cad")
+        "KRW" -> tr("currency.krw")
+        else -> code
+    }
+
     fun map(
         snapshot: ObjectBoxSnapshot,
         fileName: String,
@@ -290,12 +330,97 @@ object LchMapper {
         val relations = snapshot.relations
         val warnings = mutableListOf<String>()
 
+        val rawCurrencies = records["CurrencyEntity"].orEmpty()
+        val currencyIdMap = LinkedHashMap<Int, Int>()
+        val currenciesById = LinkedHashMap<Int, CurrencyEntity>()
+        currenciesById[0] = CurrencyEntity(
+            id = 0L,
+            code = "CNY",
+            name = canonicalCurrencyName("CNY"),
+            rate = 1.0,
+            isAuto = 0,
+            isCustom = 0,
+            isUsed = 1,
+            sortOrder = 0L,
+            isDeleted = 0,
+        )
+        currencyIdMap[0] = 0
+        val sortedRawCurrencies = rawCurrencies.sortedWith(
+            compareBy<JsonObject> { it.long("order").takeIf { order -> order > 0L } ?: Long.MAX_VALUE }
+                .thenBy { it.long("id") },
+        )
+        val extraRawCurrencies = mutableListOf<JsonObject>()
+        for (r in sortedRawCurrencies) {
+            val oldId = r.long("id").toInt()
+            val code = normalizeCurrencyCode(r.str("code"))
+            val canonicalId = CANONICAL_CURRENCY_IDS[code]
+            if (canonicalId != null) {
+                if (oldId != 0) currencyIdMap[oldId] = canonicalId
+                if (canonicalId !in currenciesById || canonicalId == 0) {
+                    val fallbackRate = CURRENCY_FALLBACK_RATES[code] ?: 1.0
+                    val rate = if (canonicalId == 0) {
+                        1.0
+                    } else {
+                        r.double("rate", fallbackRate).takeIf { it.isFinite() && it > 0.0 } ?: fallbackRate
+                    }
+                    currenciesById[canonicalId] = CurrencyEntity(
+                        id = canonicalId.toLong(),
+                        code = code,
+                        name = r.str("name")?.trim()?.takeIf { it.isNotEmpty() } ?: canonicalCurrencyName(code),
+                        rate = rate,
+                        isAuto = r.boolInt("auto"),
+                        isCustom = 0,
+                        isUsed = r.boolInt("use"),
+                        sortOrder = canonicalId.toLong(),
+                        isDeleted = 0,
+                    )
+                }
+            } else {
+                extraRawCurrencies += r
+            }
+        }
+        for ((code, id) in CANONICAL_CURRENCY_IDS) {
+            if (id !in currenciesById) {
+                currenciesById[id] = CurrencyEntity(
+                    id = id.toLong(),
+                    code = code,
+                    name = canonicalCurrencyName(code),
+                    rate = CURRENCY_FALLBACK_RATES[code] ?: 1.0,
+                    isAuto = 0,
+                    isCustom = 0,
+                    isUsed = 1,
+                    sortOrder = id.toLong(),
+                    isDeleted = 0,
+                )
+            }
+        }
+        var nextExtraCurrencyId = 11
+        extraRawCurrencies.forEachIndexed { index, r ->
+            val oldId = r.long("id").toInt()
+            val targetId = nextExtraCurrencyId++
+            if (oldId != 0) currencyIdMap[oldId] = targetId
+            val code = normalizeCurrencyCode(r.str("code"))
+            currenciesById[targetId] = CurrencyEntity(
+                id = targetId.toLong(),
+                code = code,
+                name = r.str("name")?.trim().orEmpty().ifEmpty { code },
+                rate = r.double("rate", 1.0).takeIf { it.isFinite() && it > 0.0 } ?: 1.0,
+                isAuto = r.boolInt("auto"),
+                isCustom = r.boolInt("custom"),
+                isUsed = r.boolInt("use"),
+                sortOrder = 100L + index,
+                isDeleted = 0,
+            )
+        }
+        val currencies = currenciesById.values.sortedBy { it.sortOrder }.toList()
+        fun remapCurrencyId(oldId: Int): Int = currencyIdMap[oldId] ?: 0
+
         val books = records["AccountBookEntity"].orEmpty().map { r ->
             BookEntity(
                 id = r.long("id"),
                 name = r.str("name").orEmpty(),
                 icon = r.str("icon"),
-                currencyId = r.int("currency"),
+                currencyId = remapCurrencyId(r.int("currency")),
                 monthStart = r.int("monthStart"),
                 useCount = r.long("useCount"),
                 theme = r.int("theme"),
@@ -307,20 +432,6 @@ object LchMapper {
                 defSpeedingId = r.long("defSpeedingId"),
                 defIncomeId = r.long("defIncomeId"),
                 createdAtMs = 0L,
-            )
-        }
-
-        val currencies = records["CurrencyEntity"].orEmpty().map { r ->
-            CurrencyEntity(
-                id = r.long("id"),
-                code = r.str("code").orEmpty(),
-                name = r.str("name").orEmpty(),
-                rate = r.double("rate", default = 1.0),
-                isAuto = r.boolInt("auto"),
-                isCustom = r.boolInt("custom"),
-                isUsed = r.boolInt("use"),
-                sortOrder = r.long("order"),
-                isDeleted = r.boolInt("isDelete"),
             )
         }
 
@@ -340,7 +451,7 @@ object LchMapper {
                 id = r.long("id"),
                 name = r.str("name").orEmpty(),
                 type = r.int("type"),
-                currencyId = r.int("currency"),
+                currencyId = remapCurrencyId(r.int("currency")),
                 isRecordNetAssets = r.boolInt("isRecordNetAssets"),
                 isHidden = r.boolInt("isHide"),
                 hideType = r.int("hideType"),
@@ -544,8 +655,8 @@ object LchMapper {
                 detailType = dt,
                 source = r.int("from"),
                 amountCents = r.cents("amount"),
-                baseCurrencyId = r.int("baseCurrency"),
-                currencyId = r.int("currency"),
+                baseCurrencyId = remapCurrencyId(r.int("baseCurrency")),
+                currencyId = remapCurrencyId(r.int("currency")),
                 currencyAmountCents = r.cents("currencyAmount"),
                 accountAmountCents = r.cents("accountAmount"),
                 accountAmount2Cents = r.cents("accountAmount2"),
@@ -675,7 +786,7 @@ object LchMapper {
                 name = r.str("name")?.takeIf { it.isNotBlank() } ?: small?.name ?: "模板",
                 detailType = r.int("detailType").coerceIn(0, 3),
                 amountCents = r.cents("currencyAmount"),
-                currencyId = r.int("currency"),
+                currencyId = remapCurrencyId(r.int("currency")),
                 bigTypeId = bigId,
                 bigTypeName = big?.name,
                 smallTypeId = smallId,
@@ -737,7 +848,7 @@ object LchMapper {
                 name = planName,
                 detailType = detailType.coerceIn(0, 3),
                 amountCents = Money.yuanToCents(amountYuan),
-                currencyId = dataObj?.int("h") ?: 0,
+                currencyId = remapCurrencyId(dataObj?.int("h") ?: 0),
                 bigTypeId = bigId,
                 bigTypeName = big?.name,
                 smallTypeId = smallId,

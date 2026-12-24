@@ -74,7 +74,8 @@ class LchImporterGoldenTest {
         assertEquals(22, mapped.shops.size)
         assertEquals(6, mapped.shopGroups.size)
         assertEquals(12, mapped.members.size)
-        assertEquals(50, mapped.currencies.size)
+        assertEquals(51, mapped.currencies.size)
+        assertTrue(mapped.currencies.any { it.id == 0L && it.code == "CNY" })
         assertEquals(1606, mapped.detailTotal)
         assertEquals(1504, mapped.detailActive)
         assertEquals(98, mapped.detailLinks.size)
@@ -152,6 +153,22 @@ class LchImporterGoldenTest {
         val cfg = mapped.configEntries.associate { it.key to it.value }
         assertNotNull(cfg[DatabaseSeeder.KEY_SEARCH_HISTORY])
         assertNotNull(cfg[DatabaseSeeder.KEY_CATEGORY_DEFAULTS])
+
+        // Currency IDs are remapped onto Starroad's built-in 0..10 scheme (CNY=0, ...)
+        val currencyById = mapped.currencies.associateBy { it.id.toInt() }
+        assertEquals("CNY", currencyById[0]?.code)
+        assertEquals(1.0, currencyById[0]?.rate ?: 0.0, 0.0)
+        assertEquals("USD", currencyById[1]?.code)
+        assertEquals("HKD", currencyById[2]?.code)
+        assertEquals("EUR", currencyById[3]?.code)
+        assertEquals("TWD", currencyById[6]?.code)
+        assertEquals("KRW", currencyById[10]?.code)
+        assertEquals(51, mapped.currencies.size)
+        val currencyIds = mapped.currencies.map { it.id.toInt() }.toSet()
+        assertTrue(mapped.details.all { it.currencyId in currencyIds && it.baseCurrencyId in currencyIds })
+        assertTrue(mapped.accounts.all { it.currencyId in currencyIds })
+        assertTrue(mapped.books.all { it.currencyId in currencyIds })
+        assertTrue(mapped.cyclePlans.all { it.currencyId in currencyIds })
     }
 
     @Test
