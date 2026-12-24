@@ -9,15 +9,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -37,6 +44,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -322,6 +331,16 @@ internal fun DetailCreatePage(
             }
         }
     }
+    val defaultMemberId = remember(members) {
+        members.firstOrNull { it.isDeleted == 0 && it.isDefault != 0 }?.id
+            ?: members.firstOrNull { it.isDeleted == 0 }?.id
+            ?: 0L
+    }
+    LaunchedEffect(defaultMemberId, editDetailId) {
+        if (editDetailId == null && selectedMemberId == 0L && defaultMemberId > 0L) {
+            selectedMemberId = defaultMemberId
+        }
+    }
     LaunchedEffect(accounts, editDetailId, defaultAccountId, initialAccountId) {
         if (editDetailId == null && selectedAccountId == 0L && accounts.isNotEmpty()) {
             selectedAccountId = initialAccountId?.let { id -> accounts.firstOrNull { it.id == id }?.id }
@@ -400,7 +419,7 @@ internal fun DetailCreatePage(
                             selectedTagId = 0L
                         }
                         if (RestartResetKeys.MEMBER in resets) {
-                            selectedMemberId = 0L
+                            selectedMemberId = defaultMemberId
                         }
                         if (RestartResetKeys.SHOP in resets) {
                             selectedShopId = 0L
@@ -533,15 +552,14 @@ internal fun DetailCreatePage(
             )
         },
     ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .padding(top = innerPadding.calculateTopPadding())
-                .imePadding(),
-        ) {
-            // Scrollable form area above the fixed numeric keypad
-            Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+        val winSize = LocalWindowInfo.current.containerSize
+        val density = LocalDensity.current
+        val winWidthDp = with(density) { winSize.width.toDp() }
+        val winHeightDp = with(density) { winSize.height.toDp() }
+        val isLandscapeSplit = winWidthDp > winHeightDp && winHeightDp < 600.dp
+
+        val formArea: @Composable (Modifier) -> Unit = { areaModifier ->
+            Box(modifier = areaModifier, contentAlignment = Alignment.TopCenter) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -660,7 +678,7 @@ internal fun DetailCreatePage(
                                             Box(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .clip(RoundedCornerShape(999.dp))
+                                                    .clip(CircleShape)
                                                     .background(
                                                         if (sel) MiuixTheme.colorScheme.tertiaryContainer
                                                         else MiuixTheme.colorScheme.surfaceContainerHigh,
@@ -923,15 +941,16 @@ internal fun DetailCreatePage(
                     }
                 }
             }
+        }
 
-            // Custom bottom numeric keypad
+        val keypadArea: @Composable () -> Unit = {
             if (isEditingLoaded) {
                 NumericKeypad(
                     showOperators = showOperators,
                     hasPendingOperator = calcState.hasPendingOperator,
                     hapticEnabled = accountingSettings.keypadHaptic,
                     reverseDigits = accountingSettings.keypadReverseDigits,
-                    largeSize = accountingSettings.keypadSizeLarge,
+                    largeSize = if (isLandscapeSplit) false else accountingSettings.keypadSizeLarge,
                     onToggleOperators = { showOperators = !showOperators },
                     onDigit = { calcState = CalculatorEngine.inputDigit(calcState, it) },
                     onDecimal = { calcState = CalculatorEngine.inputDecimal(calcState) },
@@ -941,6 +960,35 @@ internal fun DetailCreatePage(
                     onSaveAgain = { submit(saveAndAgain = true) },
                     onPrimaryAction = { submit(saveAndAgain = false) },
                 )
+            }
+        }
+
+        val rootContentModifier = Modifier
+            .fillMaxSize()
+            .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .padding(top = innerPadding.calculateTopPadding())
+            .imePadding()
+
+        if (isLandscapeSplit) {
+            Row(
+                modifier = rootContentModifier,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                formArea(Modifier.weight(1f).fillMaxHeight())
+                Box(
+                    modifier = Modifier
+                        .widthIn(min = 270.dp, max = 360.dp)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    keypadArea()
+                }
+            }
+        } else {
+            Column(modifier = rootContentModifier) {
+                formArea(Modifier.weight(1f).fillMaxWidth())
+                keypadArea()
             }
         }
     }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.kelsuita.starroad.data.HomeCustomConfig
 import com.kelsuita.starroad.data.HomeModuleIds
@@ -83,14 +85,17 @@ import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
+import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -146,6 +151,20 @@ internal fun HomePage(
     val nowMs = remember(details.size) { System.currentTimeMillis() }
     var showTemplatePicker by remember { mutableStateOf(false) }
     var showFabLongPressChooser by remember { mutableStateOf(false) }
+    val pullToRefreshState = rememberPullToRefreshState()
+    var isRefreshing by remember { mutableStateOf(false) }
+    LaunchedEffect(isRefreshing) {
+        if (isRefreshing) {
+            delay(380L)
+            when (homeConfig.pullRefreshAction) {
+                1, 2 -> onOpenBackup()
+                3 -> onAddClick()
+                4 -> onOpenDetailList()
+                else -> Unit
+            }
+            isRefreshing = false
+        }
+    }
 
     val todaySummary = remember(details, nowMs) {
         val cal = Calendar.getInstance().apply {
@@ -293,21 +312,35 @@ internal fun HomePage(
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .scrollEndHaptic()
-                        .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
-                        .nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 96.dp,
+                PullToRefresh(
+                    isRefreshing = isRefreshing,
+                    onRefresh = { isRefreshing = true },
+                    pullToRefreshState = pullToRefreshState,
+                    contentPadding = PaddingValues(top = innerPadding.calculateTopPadding()),
+                    topAppBarScrollBehavior = scrollBehavior,
+                    refreshTexts = listOf(
+                        tr("home.pull.pulling"),
+                        tr("home.pull.release"),
+                        tr("home.pull.refreshing"),
+                        tr("home.pull.complete"),
                     ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .scrollEndHaptic()
+                            .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollBehavior))
+                            .nestedScroll(scrollBehavior.nestedScrollConnection),
+                        overscrollEffect = null,
+                        contentPadding = PaddingValues(
+                            start = 12.dp,
+                            end = 12.dp,
+                            top = innerPadding.calculateTopPadding() + 8.dp,
+                            bottom = maxOf(innerPadding.calculateBottomPadding(), contentPadding.calculateBottomPadding()) + 96.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
                     item(key = "home_cover") {
                         HomeCoverCard(
                             primaryLabel = tr(m1.labelKey),
@@ -332,6 +365,8 @@ internal fun HomePage(
                                     modifier = Modifier.fillMaxWidth(),
                                     cornerRadius = AppCardRadius,
                                     insideMargin = PaddingValues(0.dp),
+                                    pressFeedbackType = PressFeedbackType.Sink,
+                                    showIndication = true,
                                     onClick = onOpenCalendar,
                                 ) {
                                     Row(
@@ -644,6 +679,7 @@ internal fun HomePage(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }

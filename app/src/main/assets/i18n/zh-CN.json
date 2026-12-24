@@ -1225,5 +1225,9 @@
   "settings.search_empty_hint": "试试搜索“莫奈”、“坚果云”、“月起始日”或“指纹”",
   "settings.search_no_results": "未找到匹配的设置项",
   "ext.exclude_from_recents": "移除最近任务",
-  "ext.exclude_from_recents_summary": "退出到后台后在系统最近任务列表中隐藏星程"
+  "ext.exclude_from_recents_summary": "退出到后台后在系统最近任务列表中隐藏星程",
+  "home.pull.pulling": "下拉刷新",
+  "home.pull.release": "松开执行",
+  "home.pull.refreshing": "正在执行...",
+  "home.pull.complete": "已完成"
 }

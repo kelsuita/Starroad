@@ -1,5 +1,6 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
@@ -24,6 +26,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -43,7 +46,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -213,10 +215,13 @@ internal fun AutoAccountingPage(
                                     filterTabs.forEach { (group, label) ->
                                         val count = if (group == 0) allRules.size else allRules.count { it.filterGroup == group }
                                         val selected = selectedFilter == group
-                                        Surface(
-                                            shape = RoundedCornerShape(999.dp),
-                                            color = if (selected) selectedContainerColor() else MiuixTheme.colorScheme.surfaceContainer,
-                                            modifier = Modifier.clickable { selectedFilter = group },
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (selected) selectedContainerColor() else MiuixTheme.colorScheme.surfaceContainer,
+                                                )
+                                                .clickable { selectedFilter = group },
                                         ) {
                                             Text(
                                                 text = "$label ($count)",
@@ -269,9 +274,10 @@ internal fun AutoAccountingPage(
                                         title = rule.title,
                                         summary = rule.summary,
                                         endActions = {
-                                            Surface(
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = MiuixTheme.colorScheme.surfaceContainerHigh,
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(MiuixTheme.colorScheme.surfaceContainerHigh),
                                             ) {
                                                 Text(
                                                     text = rule.badge,

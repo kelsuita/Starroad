@@ -746,14 +746,16 @@ private fun ChartTopBar(
                     tint = if (arrowsEnabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
                 )
             }
-            Surface(
-                shape = RoundedCornerShape(999.dp),
-                color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.clickable(onClick = onPeriodClick),
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                    .clickable(onClick = onPeriodClick)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = periodLabel,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,

@@ -72,7 +72,7 @@ data class AccountingSettings(
     val reimburseIncludeInNetAssets: Boolean = true,
     val linkAutoGroup: Boolean = true,
     val initialDetailType: Int = 0, // 0 expense, 1 income, 2 transfer, 3 borrow
-    val commonCategoryCount: Int = 8, // 8, 12, 16
+    val commonCategoryCount: Int = 12, // 8, 12, 16 (default 3 rows x 4 cols)
     val restartResetItems: Set<String> = RestartResetKeys.defaultSelected,
     val copyKeepTime: Boolean = false,
     val tagDefaultMulti: Boolean = false,

@@ -1,9 +1,13 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -17,11 +21,13 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -41,6 +47,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassSegmentedTabRow
+import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -61,19 +68,27 @@ internal fun SegmentedTypeRow(
 ) {
     val blurActive = LocalBlurActive.current
     if (blurActive) {
-        val backdropColor = if (insideCard) {
+        val inContainer = insideCard || LocalSheetGlass.current
+        val backdropColor = if (inContainer) {
             MiuixTheme.colorScheme.surfaceContainer
         } else {
             pageSurfaceColor()
         }
         Box(modifier.fillMaxWidth()) {
             val rowBackdrop = rememberLayerBackdrop(backgroundColor = backdropColor)
-            Box(Modifier.matchParentSize().layerBackdrop(rowBackdrop))
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .clip(CircleShape)
+                    .layerBackdrop(rowBackdrop)
+                    .background(backdropColor),
+            )
             GlassSegmentedTabRow(
                 tabs = tabs,
                 selectedIndex = selectedIndex,
                 onSelect = onSelect,
                 backdrop = rowBackdrop,
+                shadow = if (inContainer) null else GlassShadows.Float,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -113,6 +128,14 @@ internal fun AppBottomSheet(
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
     val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val sheetAnimModifier = Modifier
+        .fillMaxWidth()
+        .animateContentSize(
+            animationSpec = spring(
+                dampingRatio = 0.88f,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        )
     if (blurActive && modalBackdrop != null) {
         CompositionLocalProvider(LocalSheetGlass provides true) {
             GlassBottomSheet(
@@ -125,12 +148,14 @@ internal fun AppBottomSheet(
                 startAction = startAction,
                 endAction = endAction,
                 content = { inner ->
-                    content(
-                        PaddingValues(
-                            top = inner.calculateTopPadding(),
-                            bottom = inner.calculateBottomPadding() + navBottom,
-                        ),
-                    )
+                    Box(sheetAnimModifier) {
+                        content(
+                            PaddingValues(
+                                top = inner.calculateTopPadding(),
+                                bottom = inner.calculateBottomPadding() + navBottom,
+                            ),
+                        )
+                    }
                 },
             )
         }
@@ -144,7 +169,9 @@ internal fun AppBottomSheet(
                 startAction = startAction,
                 endAction = endAction,
             ) {
-                content(PaddingValues(bottom = navBottom))
+                Box(sheetAnimModifier) {
+                    content(PaddingValues(bottom = navBottom))
+                }
             }
         }
     }

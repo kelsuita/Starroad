@@ -50,7 +50,7 @@ class MasterDataRulesTest {
         assertTrue(defaults.voiceAsDefaultRemark)
         assertTrue(defaults.reimburseShowOnAccount)
         assertTrue(defaults.reimburseIncludeInNetAssets)
-        assertEquals(8, defaults.commonCategoryCount)
+        assertEquals(12, defaults.commonCategoryCount)
         assertEquals(RestartResetKeys.defaultSelected, defaults.restartResetItems)
         assertFalse(defaults.keypadShowOperatorsByDefault)
         assertTrue(defaults.keypadHaptic)

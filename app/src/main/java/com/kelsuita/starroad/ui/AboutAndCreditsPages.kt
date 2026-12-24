@@ -10,15 +10,18 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -59,7 +62,6 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.BlendColorEntry
 import top.yukonga.miuix.kmp.blur.BlurBlendMode
@@ -153,6 +155,7 @@ internal fun AboutPage(
             )
         },
     ) { innerPadding ->
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -160,8 +163,7 @@ internal fun AboutPage(
                     viewportTopY = coords.positionInWindow().y
                     viewportHeight = coords.size.height
                 }
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             AboutBackground(
                 dynamicBackground = blurActive,
@@ -189,6 +191,7 @@ internal fun AboutPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding(),
+                            bottom = navBottom,
                         ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -468,9 +471,10 @@ private fun UpdateCheckCardRow(
                 summary = summary,
                 startAction = startTile,
                 endActions = {
-                    Surface(
-                        color = MiuixTheme.colorScheme.tertiaryContainer,
-                        shape = RoundedCornerShape(999.dp),
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(MiuixTheme.colorScheme.tertiaryContainer),
                     ) {
                         Text(
                             text = state.release.tagName,
@@ -666,11 +670,11 @@ internal fun CreditsPage(
             )
         },
     ) { innerPadding ->
+        val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier)
-                .navigationBarsPadding(),
+                .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
                 Column(
@@ -682,7 +686,7 @@ internal fun CreditsPage(
                             start = 12.dp,
                             end = 12.dp,
                             top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = 28.dp,
+                            bottom = 28.dp + navBottom,
                         ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

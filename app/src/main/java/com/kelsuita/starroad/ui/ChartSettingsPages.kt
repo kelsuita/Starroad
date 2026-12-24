@@ -175,6 +175,10 @@ internal fun ChartSettingsPage(
                 value = draftMonthStart,
                 onValueChange = { draftMonthStart = it },
                 range = 1..28,
+                visibleItemCount = 5,
+                wrapAround = true,
+                label = { tr("picker.datetime.unit_day", it) },
+                modifier = Modifier.fillMaxWidth(),
             )
             Button(
                 onClick = {

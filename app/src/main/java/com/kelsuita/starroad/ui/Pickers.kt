@@ -1253,7 +1253,7 @@ internal fun DateTimePickerSheet(
             } else {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     NumberPicker(
                         value = hour.coerceIn(0, 23),
@@ -1261,7 +1261,13 @@ internal fun DateTimePickerSheet(
                         range = 0..23,
                         visibleItemCount = 5,
                         wrapAround = true,
-                        label = { tr("picker.datetime.unit_hour", it) },
+                        label = { it.toString().padStart(2, '0') },
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = ":",
+                        style = MiuixTheme.textStyles.title3.copy(fontWeight = FontWeight.Bold),
+                        color = MiuixTheme.colorScheme.onSurface,
                     )
                     NumberPicker(
                         value = minute.coerceIn(0, 59),
@@ -1269,7 +1275,8 @@ internal fun DateTimePickerSheet(
                         range = 0..59,
                         visibleItemCount = 5,
                         wrapAround = true,
-                        label = { tr("picker.datetime.unit_minute", it) },
+                        label = { it.toString().padStart(2, '0') },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -1297,20 +1304,20 @@ internal fun DateWheelPickerSheet(
     onConfirm: (LocalDate) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var year by remember { mutableIntStateOf(initialDate.year.coerceIn(2000, 2040)) }
+    var year by remember { mutableIntStateOf(initialDate.year.coerceIn(1970, 2099)) }
     var month by remember { mutableIntStateOf(initialDate.monthValue.coerceIn(1, 12)) }
     var day by remember { mutableIntStateOf(initialDate.dayOfMonth) }
 
     LaunchedEffect(show, initialDate) {
         if (show) {
-            year = initialDate.year.coerceIn(2000, 2040)
+            year = initialDate.year.coerceIn(1970, 2099)
             month = initialDate.monthValue.coerceIn(1, 12)
             day = initialDate.dayOfMonth
         }
     }
 
     val maxDay = remember(year, month) {
-        YearMonth.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12)).lengthOfMonth()
+        YearMonth.of(year.coerceIn(1970, 2099), month.coerceIn(1, 12)).lengthOfMonth()
     }
     if (day > maxDay) day = maxDay
 
@@ -1332,14 +1339,16 @@ internal fun DateWheelPickerSheet(
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 NumberPicker(
-                    value = year.coerceIn(2000, 2040),
+                    value = year.coerceIn(1970, 2099),
                     onValueChange = { year = it },
-                    range = 2000..2040,
+                    range = 1970..2099,
                     visibleItemCount = 5,
                     label = { tr("picker.datetime.unit_year", it) },
+                    modifier = Modifier.weight(1f),
                 )
                 NumberPicker(
                     value = month.coerceIn(1, 12),
@@ -1348,6 +1357,7 @@ internal fun DateWheelPickerSheet(
                     visibleItemCount = 5,
                     wrapAround = true,
                     label = { tr("picker.datetime.unit_month", it) },
+                    modifier = Modifier.weight(1f),
                 )
                 NumberPicker(
                     value = day.coerceIn(1, maxDay),
@@ -1356,11 +1366,12 @@ internal fun DateWheelPickerSheet(
                     visibleItemCount = 5,
                     wrapAround = true,
                     label = { tr("picker.datetime.unit_day", it) },
+                    modifier = Modifier.weight(1f),
                 )
             }
             Button(
                 onClick = {
-                    onConfirm(LocalDate.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12), day.coerceIn(1, maxDay)))
+                    onConfirm(LocalDate.of(year.coerceIn(1970, 2099), month.coerceIn(1, 12), day.coerceIn(1, maxDay)))
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth(),

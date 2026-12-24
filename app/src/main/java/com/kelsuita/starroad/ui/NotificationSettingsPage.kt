@@ -230,6 +230,8 @@ internal fun NotificationSettingsPage(
                 value = draftHour.coerceIn(0, 23),
                 onValueChange = { draftHour = it },
                 range = 0..23,
+                visibleItemCount = 5,
+                wrapAround = true,
                 label = { h -> formatHour(h) },
                 modifier = Modifier.fillMaxWidth(),
             )
