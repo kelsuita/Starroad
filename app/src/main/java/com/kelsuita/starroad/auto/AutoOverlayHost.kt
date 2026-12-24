@@ -95,10 +95,10 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 val outsideTouchSignal = mutableIntStateOf(0)
                 val backCloseSignal = mutableIntStateOf(0)
                 val screenHeight = serviceContext.resources.displayMetrics.heightPixels
-                // Strictly non-fullscreen (74% bottom region) so ColorOS FraudRiskReportUtil
+                // Strictly non-fullscreen (78% bottom region) so ColorOS FraudRiskReportUtil
                 // never flags it as a full-screen tapjacking overlay over banking/payment apps,
-                // while giving 2/3-screen nested Category/Account/DateTime pickers full room.
-                val expandedHeightPx = (screenHeight * 0.74f).toInt().coerceAtLeast(1)
+                // while leaving headroom above 2/3-screen nested pickers for Miuix upward overscroll.
+                val expandedHeightPx = (screenHeight * 0.78f).toInt().coerceAtLeast(1)
 
                 val dialog = object : ComponentDialog(serviceContext, android.R.style.Theme_Translucent_NoTitleBar) {
                     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

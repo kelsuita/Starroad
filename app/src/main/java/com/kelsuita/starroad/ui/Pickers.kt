@@ -737,10 +737,11 @@ internal fun AccountPickerSheet(
             }
         },
     ) { innerPadding ->
+        val accountSheetFraction = if (LocalOverlaySheetNoDim.current) 0.62f else 0.68f
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .sheetMaxHeight(0.68f)
+                .sheetMaxHeight(accountSheetFraction)
                 .padding(
                     top = innerPadding.calculateTopPadding() + 4.dp,
                     bottom = innerPadding.calculateBottomPadding() + 16.dp,
