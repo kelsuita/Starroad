@@ -86,7 +86,11 @@ import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import androidx.compose.ui.state.ToggleableState
+import com.kelsuita.starroad.domain.DetailFilterEngine
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -185,10 +189,17 @@ internal fun ChartPage(
     val listState = rememberLazyListState()
 
     var allBooksScope by remember { mutableStateOf(false) }
+    var customBookIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var showScopeSheet by remember { mutableStateOf(false) }
     var showPeriodSheet by remember { mutableStateOf(false) }
     var showSummarySheet by remember { mutableStateOf(false) }
+    var showDailyRankSheet by remember { mutableStateOf(false) }
     var periodMode by remember { mutableStateOf(ChartPeriodMode.MONTH) }
+    var customRange by remember { mutableStateOf<PeriodRange?>(null) }
+    var customStartMs by remember { mutableStateOf(System.currentTimeMillis() - 30L * 86_400_000L) }
+    var customEndMs by remember { mutableStateOf(System.currentTimeMillis()) }
+    var showCustomStartPicker by remember { mutableStateOf(false) }
+    var showCustomEndPicker by remember { mutableStateOf(false) }
     var anchorDate by remember { mutableStateOf(today) }
     var expenseDim by remember { mutableStateOf(ChartDimension.SMALL_CATEGORY) }
     var incomeDim by remember { mutableStateOf(ChartDimension.SMALL_CATEGORY) }
@@ -196,19 +207,31 @@ internal fun ChartPage(
 
     val chartConfig = displaySettings.chart
     val features = displaySettings.features
+    val activeBooks = remember(books) { books.filter { it.isDeleted == 0 } }
     val baseCurrencyCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
-    val scopeTitle = if (allBooksScope) tr("chart.scope_all_books") else (currentBook?.name ?: tr("chart.title"))
+    val scopeTitle = when {
+        customBookIds.isNotEmpty() -> {
+            val names = activeBooks.filter { it.id in customBookIds }.map { it.name }
+            if (names.size <= 2) names.joinToString(" + ") else "${names.take(2).joinToString(" + ")} 等${names.size}本"
+        }
+        allBooksScope -> tr("chart.scope_all_books")
+        else -> currentBook?.name ?: tr("chart.title")
+    }
 
-    val scopedDetails = remember(allDetails, currentBook?.id, allBooksScope) {
-        if (allBooksScope) allDetails else allDetails.filter { it.bookId == (currentBook?.id ?: 1L) }
+    val scopedDetails = remember(allDetails, currentBook?.id, allBooksScope, customBookIds) {
+        when {
+            customBookIds.isNotEmpty() -> allDetails.filter { it.bookId in customBookIds }
+            allBooksScope -> allDetails
+            else -> allDetails.filter { it.bookId == (currentBook?.id ?: 1L) }
+        }
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val memberNames = remember(members) { members.associate { it.id to it.name } }
     val defaultMemberName = remember(members) {
         members.firstOrNull { it.isDefault != 0 }?.name ?: tr("common.default_member")
     }
-    val activeRange = remember(periodMode, anchorDate, monthStart, weekStart) {
-        ChartEngine.activeRange(periodMode, anchorDate, monthStart, weekStart, zone)
+    val activeRange = remember(periodMode, anchorDate, monthStart, weekStart, customRange) {
+        customRange ?: ChartEngine.activeRange(periodMode, anchorDate, monthStart, weekStart, zone)
     }
 
     val noTagLabel = tr("chart.bucket.no_tag")
@@ -281,20 +304,26 @@ internal fun ChartPage(
         (chartConfig.cardOrder.filter { it in ChartCardIds.defaultOrder } + ChartCardIds.defaultOrder).distinct()
     }
 
-    val periodLabel = remember(periodMode, anchorDate, activeRange) {
-        when (periodMode) {
-            ChartPeriodMode.WEEK -> {
-                if (activeRange != null) {
-                    val s = Instant.ofEpochMilli(activeRange.startMs).atZone(zone).toLocalDate()
-                    val e = Instant.ofEpochMilli(activeRange.endMs - 1L).atZone(zone).toLocalDate()
-                    "${s.monthValue}/${s.dayOfMonth} - ${e.monthValue}/${e.dayOfMonth}"
-                } else {
-                    ""
+    val periodLabel = remember(periodMode, anchorDate, activeRange, customRange) {
+        if (customRange != null) {
+            val s = Instant.ofEpochMilli(customRange!!.startMs).atZone(zone).toLocalDate()
+            val e = Instant.ofEpochMilli(customRange!!.endMs - 1L).atZone(zone).toLocalDate()
+            "${s.year}/${s.monthValue}/${s.dayOfMonth} - ${e.monthValue}/${e.dayOfMonth}"
+        } else {
+            when (periodMode) {
+                ChartPeriodMode.WEEK -> {
+                    if (activeRange != null) {
+                        val s = Instant.ofEpochMilli(activeRange.startMs).atZone(zone).toLocalDate()
+                        val e = Instant.ofEpochMilli(activeRange.endMs - 1L).atZone(zone).toLocalDate()
+                        "${s.monthValue}/${s.dayOfMonth} - ${e.monthValue}/${e.dayOfMonth}"
+                    } else {
+                        ""
+                    }
                 }
+                ChartPeriodMode.MONTH -> tr("detail.list.month_title", anchorDate.year, anchorDate.monthValue)
+                ChartPeriodMode.YEAR -> tr("detail.list.year_title", anchorDate.year)
+                ChartPeriodMode.ALL -> tr("detail.list.mode_all")
             }
-            ChartPeriodMode.MONTH -> tr("detail.list.month_title", anchorDate.year, anchorDate.monthValue)
-            ChartPeriodMode.YEAR -> tr("detail.list.year_title", anchorDate.year)
-            ChartPeriodMode.ALL -> tr("detail.list.mode_all")
         }
     }
 
@@ -555,7 +584,7 @@ internal fun ChartPage(
                                         },
                                     )
                                 }
-                                ChartCardIds.SUMMARY -> if (chartConfig.showSummary && !allBooksScope) {
+                                ChartCardIds.SUMMARY -> if (chartConfig.showSummary && !allBooksScope && customBookIds.isEmpty()) {
                                     item(key = "card_summary") {
                                         ChartSummaryCard(
                                             summaryText = currentSummaryText,
@@ -568,13 +597,32 @@ internal fun ChartPage(
                                 }
                             }
                         }
+
+                        if (periodItems.isNotEmpty()) {
+                            item(key = "card_daily_rank_entry") {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = AppCardRadius,
+                                    insideMargin = PaddingValues(0.dp),
+                                ) {
+                                    BasicComponent(
+                                        title = "每日收支与结余明细",
+                                        summary = "查看当前周期内每一天的收入、支出与结余分布",
+                                        endActions = {
+                                            Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                        },
+                                        onClick = { showDailyRankSheet = true },
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
     }
 
-    // Book / all-books scope chooser
+    // Book / all-books / custom multi-book scope chooser
     AppBottomSheet(
         show = showScopeSheet,
         title = tr("chart.scope_title"),
@@ -583,6 +631,8 @@ internal fun ChartPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.68f)
+                .verticalScroll(rememberScrollState())
                 .padding(
                     top = sheetPadding.calculateTopPadding() + 8.dp,
                     bottom = sheetPadding.calculateBottomPadding() + 16.dp,
@@ -591,27 +641,56 @@ internal fun ChartPage(
             BasicComponent(
                 title = currentBook?.name ?: tr("common.default_book"),
                 endActions = {
-                    if (!allBooksScope) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                    if (!allBooksScope && customBookIds.isEmpty()) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
                 },
                 onClick = {
                     allBooksScope = false
+                    customBookIds = emptySet()
                     showScopeSheet = false
                 },
             )
             BasicComponent(
                 title = tr("chart.scope_all_books"),
                 endActions = {
-                    if (allBooksScope) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                    if (allBooksScope && customBookIds.isEmpty()) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
                 },
                 onClick = {
                     allBooksScope = true
+                    customBookIds = emptySet()
                     showScopeSheet = false
                 },
             )
+            if (activeBooks.size > 1) {
+                Text(
+                    text = "自定义多账本组合",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                activeBooks.forEach { b ->
+                    val checked = b.id in customBookIds
+                    BasicComponent(
+                        title = b.name,
+                        endActions = {
+                            Checkbox(
+                                state = ToggleableState(checked),
+                                onClick = {
+                                    customBookIds = if (checked) customBookIds - b.id else customBookIds + b.id
+                                    allBooksScope = false
+                                },
+                            )
+                        },
+                        onClick = {
+                            customBookIds = if (checked) customBookIds - b.id else customBookIds + b.id
+                            allBooksScope = false
+                        },
+                    )
+                }
+            }
         }
     }
 
-    // Period mode chooser
+    // Period mode chooser (with custom date range)
     AppBottomSheet(
         show = showPeriodSheet,
         title = tr("chart.period.title"),
@@ -634,22 +713,168 @@ internal fun ChartPage(
                 BasicComponent(
                     title = label,
                     endActions = {
-                        if (periodMode == mode) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                        if (customRange == null && periodMode == mode) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
                     },
                     onClick = {
+                        customRange = null
                         periodMode = mode
                         showPeriodSheet = false
                     },
                 )
             }
-            if (!isCurrentPeriod) {
+            BasicComponent(
+                title = "自定义日期区间",
+                summary = if (customRange != null) periodLabel else "选择任意起止日期统计",
+                endActions = {
+                    if (customRange != null) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                },
+                onClick = {
+                    showPeriodSheet = false
+                    showCustomStartPicker = true
+                },
+            )
+            if (!isCurrentPeriod || customRange != null) {
                 BasicComponent(
                     title = tr("chart.back_today"),
                     onClick = {
+                        customRange = null
                         anchorDate = today
                         showPeriodSheet = false
                     },
                 )
+            }
+        }
+    }
+
+    DateTimePickerSheet(
+        show = showCustomStartPicker,
+        initialTimeMs = customStartMs,
+        initialTab = 0,
+        onConfirm = { picked ->
+            customStartMs = picked
+            showCustomStartPicker = false
+            showCustomEndPicker = true
+        },
+        onDismiss = { showCustomStartPicker = false },
+    )
+
+    DateTimePickerSheet(
+        show = showCustomEndPicker,
+        initialTimeMs = maxOf(customEndMs, customStartMs),
+        initialTab = 0,
+        onConfirm = { picked ->
+            val endDayEnd = Instant.ofEpochMilli(maxOf(picked, customStartMs))
+                .atZone(zone)
+                .toLocalDate()
+                .plusDays(1)
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
+            val startDayStart = Instant.ofEpochMilli(customStartMs)
+                .atZone(zone)
+                .toLocalDate()
+                .atStartOfDay(zone)
+                .toInstant()
+                .toEpochMilli()
+            customEndMs = picked
+            customRange = PeriodRange(startDayStart, endDayEnd)
+            showCustomEndPicker = false
+        },
+        onDismiss = { showCustomEndPicker = false },
+    )
+
+    // Daily income/expense/balance breakdown sheet
+    AppBottomSheet(
+        show = showDailyRankSheet,
+        title = "$periodLabel · 每日收支明细",
+        onDismissRequest = { showDailyRankSheet = false },
+    ) { sheetPadding ->
+        val dayGroups = remember(periodItems) { DetailFilterEngine.groupByDay(periodItems) }
+        val maxDayAmt = remember(dayGroups) {
+            dayGroups.maxOfOrNull { maxOf(it.expenseCents, it.incomeCents) }?.coerceAtLeast(1L) ?: 1L
+        }
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.72f)
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(dayGroups.size, key = { dayGroups[it].date.toString() }) { idx ->
+                val g = dayGroups[idx]
+                SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "${g.date.monthValue}月${g.date.dayOfMonth}日（${g.items.size}笔）",
+                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                            )
+                            Text(
+                                text = "结余 ${Money.format(g.incomeCents - g.expenseCents, baseCurrencyCode, hidden = amountsHidden)}",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                        if (g.expenseCents > 0L) {
+                            val ratio = (g.expenseCents.toFloat() / maxDayAmt.toFloat()).coerceIn(0.03f, 1f)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(ratio)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(expenseColor()),
+                                    )
+                                }
+                                Text(
+                                    text = "-${Money.format(g.expenseCents, baseCurrencyCode, showSymbol = false, hidden = amountsHidden)}",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = expenseColor(),
+                                )
+                            }
+                        }
+                        if (g.incomeCents > 0L) {
+                            val ratio = (g.incomeCents.toFloat() / maxDayAmt.toFloat()).coerceIn(0.03f, 1f)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(6.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(ratio)
+                                            .height(6.dp)
+                                            .clip(RoundedCornerShape(3.dp))
+                                            .background(incomeColor()),
+                                    )
+                                }
+                                Text(
+                                    text = "+${Money.format(g.incomeCents, baseCurrencyCode, showSymbol = false, hidden = amountsHidden)}",
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = incomeColor(),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
