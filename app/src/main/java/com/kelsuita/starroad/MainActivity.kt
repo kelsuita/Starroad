@@ -224,7 +224,7 @@ class MainActivity : ComponentActivity() {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    setRecentsScreenshotEnabled(!(lockSettings.enabled || !lockSettings.allowScreenshots))
+                    setRecentsScreenshotEnabled(!blockCapture)
                 }
                 applyExcludeFromRecents(extensionSettings.excludeFromRecents)
             }

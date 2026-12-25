@@ -1017,7 +1017,7 @@
   "app_lock.disabled_notice": "应用锁已关闭",
   "app_lock.section_privacy": "隐私",
   "app_lock.allow_screenshots": "允许屏幕截图",
-  "app_lock.allow_screenshots_summary": "关闭后拦截截图并在最近任务中隐藏星程",
+  "app_lock.allow_screenshots_summary": "关闭后禁止截屏、录屏及最近任务缩略图预览（隐藏最近任务请在扩展功能中单独设置）",
   "app_lock.locked_title": "星程已锁定",
   "app_lock.locked_summary": "请输入密码以继续使用星程",
   "app_lock.password_label": "应用锁密码",
