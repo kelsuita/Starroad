@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.data.repo
 
 import androidx.room.withTransaction
+import com.kelsuita.starroad.data.db.BudgetGroupEntity
 import com.kelsuita.starroad.data.db.BudgetItemEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.domain.BudgetEngine
@@ -58,6 +59,37 @@ class BudgetRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             database.budgetDao().deleteFiltersForItem(id)
             database.budgetDao().deleteItemById(id)
+        }
+    }
+
+    suspend fun saveGroup(
+        bookId: Long,
+        name: String,
+        existing: BudgetGroupEntity? = null,
+    ): Long = withContext(Dispatchers.IO) {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "Invalid group name" }
+        database.withTransaction {
+            if (existing == null) {
+                val order = database.budgetDao().maxGroupSortOrder(bookId) + 1L
+                database.budgetDao().insertGroup(
+                    BudgetGroupEntity(
+                        bookId = bookId,
+                        name = clean,
+                        sortOrder = order,
+                    ),
+                )
+            } else {
+                database.budgetDao().updateGroup(existing.copy(name = clean))
+                existing.id
+            }
+        }
+    }
+
+    suspend fun deleteGroup(groupId: Long) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            database.budgetDao().clearItemGroupId(groupId)
+            database.budgetDao().softDeleteGroup(groupId)
         }
     }
 

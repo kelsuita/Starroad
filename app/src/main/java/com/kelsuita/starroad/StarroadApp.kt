@@ -739,6 +739,11 @@ internal fun StarroadApp(
                                         onOpenReceivablePayable = { pushRoute(StarroadRoute.ReceivablePayable()) },
                                         onOpenBudgetList = { pushRoute(StarroadRoute.BudgetList) },
                                         onOpenTemplateList = { pushRoute(StarroadRoute.TemplateList) },
+                                        onOpenCyclePlans = { pushRoute(StarroadRoute.CycleList) },
+                                        onOpenChart = {
+                                            val chartIdx = tabOrder.indexOf(2).coerceAtLeast(0)
+                                            scope.launch { pagerState.animateScrollToPage(chartIdx) }
+                                        },
                                         onUseTemplate = { tpl ->
                                             if (tpl.isAutoSave != 0) {
                                                 scope.launch {
@@ -1015,9 +1020,13 @@ internal fun StarroadApp(
                     }
 
                     entry<StarroadRoute.BudgetList>(swipeDismiss = swipeDismissDir) {
+                        val bookBudgetGroups by remember(effectiveBookId) {
+                            database.budgetDao().observeGroupsByBook(effectiveBookId)
+                        }.collectAsState(initial = emptyList())
                         BudgetListPage(
                             currentBook = currentBook,
                             budgets = bookBudgetProgresses,
+                            budgetGroups = bookBudgetGroups,
                             currencies = currencies,
                             monthStart = monthStart,
                             weekStart = weekStart,
@@ -1047,11 +1056,15 @@ internal fun StarroadApp(
                     }
 
                     entry<StarroadRoute.BudgetEdit>(swipeDismiss = swipeDismissDir) { route ->
+                        val bookBudgetGroups by remember(effectiveBookId) {
+                            database.budgetDao().observeGroupsByBook(effectiveBookId)
+                        }.collectAsState(initial = emptyList())
                         BudgetEditPage(
                             budgetId = route.budgetId,
                             initialDetailType = route.initialDetailType,
                             currentBook = currentBook,
                             budgets = bookBudgetProgresses,
+                            budgetGroups = bookBudgetGroups,
                             smallCategories = smallCategories,
                             accounts = accounts,
                             tags = tags,

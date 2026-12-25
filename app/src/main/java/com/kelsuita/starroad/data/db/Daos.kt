@@ -665,6 +665,18 @@ interface BudgetDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGroup(item: BudgetGroupEntity): Long
 
+    @Update
+    suspend fun updateGroup(item: BudgetGroupEntity)
+
+    @Query("UPDATE budget_group SET is_deleted = 1 WHERE id = :id")
+    suspend fun softDeleteGroup(id: Long)
+
+    @Query("UPDATE budget_item SET group_id = 0 WHERE group_id = :groupId")
+    suspend fun clearItemGroupId(groupId: Long)
+
+    @Query("SELECT COALESCE(MAX(sort_order), 0) FROM budget_group WHERE book_id = :bookId")
+    suspend fun maxGroupSortOrder(bookId: Long): Long
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertItem(item: BudgetItemEntity): Long
 

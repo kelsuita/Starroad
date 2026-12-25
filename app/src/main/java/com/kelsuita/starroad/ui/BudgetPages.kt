@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.BudgetGroupEntity
 import com.kelsuita.starroad.data.db.BudgetItemEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
@@ -85,6 +86,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 internal fun BudgetListPage(
     currentBook: BookEntity?,
     budgets: List<BudgetProgress>,
+    budgetGroups: List<BudgetGroupEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
     monthStart: Int,
     weekStart: Int,
@@ -107,7 +109,12 @@ internal fun BudgetListPage(
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 expense, 1 income, 2 balance
     var showTransferSheet by remember { mutableStateOf(false) }
-    val expandedGroups = remember { mutableStateMapOf<Int, Boolean>() }
+    var showGroupsSheet by remember { mutableStateOf(false) }
+    val groupNameState = rememberTextFieldState()
+    var editingGroup by remember { mutableStateOf<BudgetGroupEntity?>(null) }
+    val expandedGroups = remember { mutableStateMapOf<Long, Boolean>() }
+    val groupMap = remember(budgetGroups) { budgetGroups.associateBy { it.id } }
+    val useCustomGroups = budgetGroups.isNotEmpty()
 
     LaunchedEffect(Unit) {
         try {
@@ -120,11 +127,22 @@ internal fun BudgetListPage(
     val filtered = remember(budgets, selectedTab) {
         budgets.filter { it.item.detailType == selectedTab }
     }
-    val grouped = remember(filtered) {
-        // group keys: 0 month, 1 year, 2 week, 3 custom once
-        filtered.groupBy { if (it.item.isRepeat == 0) 3 else it.item.type }
-            .entries
-            .sortedBy { it.key }
+    val grouped: List<Pair<Long, List<BudgetProgress>>> = remember(filtered, budgetGroups, useCustomGroups) {
+        if (useCustomGroups) {
+            val byGroup = filtered.groupBy { bp -> if (bp.item.groupId in groupMap) bp.item.groupId else 0L }
+            buildList {
+                budgetGroups.forEach { g ->
+                    byGroup[g.id]?.takeIf { it.isNotEmpty() }?.let { add(g.id to it) }
+                }
+                byGroup[0L]?.takeIf { it.isNotEmpty() }?.let { add(0L to it) }
+            }
+        } else {
+            // group keys: 0 month, 1 year, 2 week, 3 custom once
+            filtered.groupBy { (if (it.item.isRepeat == 0) 3 else it.item.type).toLong() }
+                .entries
+                .sortedBy { it.key }
+                .map { it.key to it.value }
+        }
     }
 
     Scaffold(
@@ -142,6 +160,15 @@ internal fun BudgetListPage(
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
+                    TopBarIconButton(
+                        onClick = {
+                            editingGroup = null
+                            groupNameState.setTextAndPlaceCursorAtEnd("")
+                            showGroupsSheet = true
+                        },
+                        icon = iconListView,
+                        contentDescription = "预算分组管理",
+                    )
                     if (filtered.size >= 2) {
                         TopBarIconButton(
                             onClick = { showTransferSheet = true },
@@ -224,13 +251,17 @@ internal fun BudgetListPage(
                             }
                         }
                     } else {
-                        items(grouped, key = { "${selectedTab}_${it.key}" }) { (groupKey, items) ->
+                        items(grouped, key = { "${selectedTab}_${useCustomGroups}_${it.first}" }) { (groupKey, items) ->
                             val expanded = expandedGroups[groupKey] ?: true
-                            val groupTitle = when (groupKey) {
-                                0 -> tr("budget.group_month")
-                                1 -> tr("budget.group_year")
-                                2 -> tr("budget.group_week")
-                                else -> tr("budget.group_custom")
+                            val groupTitle = if (useCustomGroups) {
+                                groupMap[groupKey]?.name ?: "未分组"
+                            } else {
+                                when (groupKey.toInt()) {
+                                    0 -> tr("budget.group_month")
+                                    1 -> tr("budget.group_year")
+                                    2 -> tr("budget.group_week")
+                                    else -> tr("budget.group_custom")
+                                }
                             }
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -287,6 +318,77 @@ internal fun BudgetListPage(
         },
         onDismiss = { showTransferSheet = false },
     )
+
+    AppBottomSheet(
+        show = showGroupsSheet,
+        title = "预算分组管理",
+        onDismissRequest = { showGroupsSheet = false },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.68f)
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SheetTextField(
+                state = groupNameState,
+                label = if (editingGroup == null) "新建分组名称" else "重命名分组",
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    val clean = groupNameState.text.toString().trim()
+                    val bId = currentBook?.id ?: 1L
+                    if (clean.isEmpty()) return@Button
+                    scope.launch {
+                        budgetRepository.saveGroup(bId, clean, editingGroup)
+                        editingGroup = null
+                        groupNameState.setTextAndPlaceCursorAtEnd("")
+                        onShowNotice(tr("common.saved"))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr(if (editingGroup == null) "common.add" else "common.save"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(budgetGroups, key = { it.id }) { grp ->
+                    SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                        BasicComponent(
+                            title = grp.name,
+                            endActions = {
+                                IconButton(onClick = {
+                                    scope.launch {
+                                        budgetRepository.deleteGroup(grp.id)
+                                        if (editingGroup?.id == grp.id) editingGroup = null
+                                        onShowNotice(tr("common.deleted"))
+                                    }
+                                }) {
+                                    Icon(iconDelete, tr("common.delete"), tint = MiuixTheme.colorScheme.error)
+                                }
+                            },
+                            onClick = {
+                                editingGroup = grp
+                                groupNameState.setTextAndPlaceCursorAtEnd(grp.name)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -475,6 +577,7 @@ internal fun BudgetEditPage(
     initialDetailType: Int,
     currentBook: BookEntity?,
     budgets: List<BudgetProgress>,
+    budgetGroups: List<BudgetGroupEntity> = emptyList(),
     smallCategories: List<CategorySmallEntity>,
     accounts: List<AccountEntity>,
     tags: List<TagEntity>,
@@ -506,6 +609,7 @@ internal fun BudgetEditPage(
     var isCarryOver by remember { mutableStateOf((existing?.item?.isCarryOver ?: 0) != 0) }
     var isDefault by remember { mutableStateOf((existing?.item?.isDefault ?: 0) != 0) }
     var showHome by remember { mutableStateOf((existing?.item?.showHome ?: 1) != 0) }
+    var selectedGroupId by remember(existing?.item?.groupId) { mutableLongStateOf(existing?.item?.groupId ?: 0L) }
 
     var selectedSmallIds by remember { mutableStateOf(existing?.filters?.smallCategoryIds ?: emptySet()) }
     var selectedAccountIds by remember { mutableStateOf(existing?.filters?.accountIds ?: emptySet()) }
@@ -531,7 +635,7 @@ internal fun BudgetEditPage(
         val item = BudgetItemEntity(
             id = existing?.item?.id ?: 0L,
             bookId = existing?.item?.bookId ?: (currentBook?.id ?: 1L),
-            groupId = existing?.item?.groupId ?: 0L,
+            groupId = selectedGroupId,
             name = name,
             amountCents = cents,
             detailType = detailType,
@@ -645,6 +749,17 @@ internal fun BudgetEditPage(
                     )
 
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                        if (budgetGroups.isNotEmpty()) {
+                            val groupOptions = listOf(0L to "未分组") + budgetGroups.map { it.id to it.name }
+                            AppDropdownPreference(
+                                title = "所属预算分组",
+                                items = groupOptions.map { it.second },
+                                selectedIndex = groupOptions.indexOfFirst { it.first == selectedGroupId }.coerceAtLeast(0),
+                                onSelectedIndexChange = { idx ->
+                                    selectedGroupId = groupOptions.getOrNull(idx)?.first ?: 0L
+                                },
+                            )
+                        }
                         SwitchPreference(
                             title = tr("budget.field_repeat"),
                             summary = tr("budget.field_repeat_summary"),
