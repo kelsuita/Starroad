@@ -464,7 +464,7 @@ class StarroadAccessibilityService : AccessibilityService() {
             }
         }
 
-        if (smallId == 0L && detailType in 0..1) {
+        if (bigId == 0L && detailType in 0..1) {
             val fallbackSmall = smalls.firstOrNull { it.detailType == detailType }
             smallId = fallbackSmall?.id ?: 0L
             bigId = fallbackSmall?.bigTypeId ?: 0L

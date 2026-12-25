@@ -130,35 +130,28 @@ object CategoryVectorEngine {
         val now = System.currentTimeMillis()
 
         // Same-text learning dedup window (manual corrections bypass it).
-        if (source != CategoryVectorEntity.SOURCE_MANUAL_FIX) {
-            synchronized(recentLock) {
-                val key = "$detailType|$hash"
-                val last = recentLearn[key]
-                if (last != null && now - last < VectorConfig.LEARN_DEDUP_WINDOW_MS) {
-                    return@withContext true
-                }
-                recentLearn[key] = now
-                if (recentLearn.size > 500) {
-                    val cutoff = now - VectorConfig.LEARN_DEDUP_WINDOW_MS
-                    recentLearn.entries.removeIf { it.value < cutoff }
-                }
-            }
-        } else {
-            synchronized(recentLock) { recentLearn["$detailType|$hash"] = now }
+        val recentKey = "$detailType|$hash"
+        if (source != CategoryVectorEntity.SOURCE_MANUAL_FIX && isRecentDuplicate(recentKey, now)) {
+            return@withContext true
         }
 
         val dao = database.categoryVectorDao()
-        if (detailId > 0L) dao.deleteOtherByDetailId(detailId, hash)
 
         if (source == CategoryVectorEntity.SOURCE_MANUAL_FIX) {
             val weight = VectorConfig.MANUAL_FIX_WEIGHT
+            val exist = dao.find(VectorConfig.MODEL_VERSION, hash, detailType, big, small)
+            // Compute embedding before deleting anything, so a failed embed never drops old samples.
+            val vec = if (exist == null) {
+                BgeEmbedder.get(context).embedSync(core) ?: return@withContext false
+            } else {
+                null
+            }
+            if (detailId > 0L) dao.deleteOtherByDetailId(detailId, hash)
             // Strong correction: remove conflicting rows for the same text hash, then boost/insert.
             dao.deleteConflictingByHash(hash, detailType, VectorConfig.MODEL_VERSION, big, small)
-            val exist = dao.find(hash, detailType, big, small)
             if (exist != null) {
                 dao.boostStrongCorrection(exist.id, weight, source, 3, now)
             } else {
-                val vec = BgeEmbedder.get(context).embedSync(core) ?: return@withContext false
                 dao.upsert(
                     CategoryVectorEntity(
                         textHash = hash,
@@ -167,7 +160,7 @@ object CategoryVectorEngine {
                         type = detailType,
                         category = big,
                         subCategory = small,
-                        vector = VectorCodec.encodeF16(vec),
+                        vector = VectorCodec.encodeF16(vec!!),
                         weight = weight,
                         hitCount = 3,
                         source = source,
@@ -178,19 +171,21 @@ object CategoryVectorEngine {
                     ),
                 )
             }
+            markRecent(recentKey, now)
             VectorConfig.setLastLearnTime(context, now)
             trimSamples(database)
             return@withContext true
         }
 
         val vec = BgeEmbedder.get(context).embedSync(core) ?: return@withContext false
+        if (detailId > 0L) dao.deleteOtherByDetailId(detailId, hash)
         val weight = when (source) {
             CategoryVectorEntity.SOURCE_A11Y_STRONG -> 1.15
             CategoryVectorEntity.SOURCE_LOCAL_TX -> 0.90
             CategoryVectorEntity.SOURCE_BACKGROUND -> 0.65
             else -> 0.80
         }
-        val existing = dao.find(hash, detailType, big, small)
+        val existing = dao.find(VectorConfig.MODEL_VERSION, hash, detailType, big, small)
         if (existing != null) {
             dao.upsert(
                 existing.copy(
@@ -221,9 +216,25 @@ object CategoryVectorEngine {
                 ),
             )
         }
+        markRecent(recentKey, now)
         VectorConfig.setLastLearnTime(context, now)
         trimSamples(database)
         true
+    }
+
+    private fun isRecentDuplicate(key: String, now: Long): Boolean = synchronized(recentLock) {
+        val last = recentLearn[key]
+        last != null && now - last < VectorConfig.LEARN_DEDUP_WINDOW_MS
+    }
+
+    private fun markRecent(key: String, now: Long) {
+        synchronized(recentLock) {
+            recentLearn[key] = now
+            if (recentLearn.size > 500) {
+                val cutoff = now - VectorConfig.LEARN_DEDUP_WINDOW_MS
+                recentLearn.entries.removeIf { it.value < cutoff }
+            }
+        }
     }
 
     suspend fun batchLearnFromHistory(
@@ -296,25 +307,25 @@ object CategoryVectorEngine {
         typedBigs: List<CategoryBigEntity>,
         typedSmalls: List<CategorySmallEntity>,
     ): CategoryPrediction? {
+        val bigMatch = typedBigs.firstOrNull { it.name == pred.bigName }
+            ?: typedBigs.firstOrNull { it.name.contains(pred.bigName) || pred.bigName.contains(it.name) }
+            ?: return null
+        val subsUnderBig = typedSmalls.filter { it.bigTypeId == bigMatch.id }
         val smallMatch = if (pred.smallName.isNotBlank()) {
-            typedSmalls.firstOrNull { it.name == pred.smallName }
-                ?: typedSmalls.firstOrNull { it.name.contains(pred.smallName) || pred.smallName.contains(it.name) }
+            subsUnderBig.firstOrNull { it.name == pred.smallName }
+                ?: subsUnderBig.firstOrNull { it.name.contains(pred.smallName) || pred.smallName.contains(it.name) }
         } else {
             null
         }
         if (smallMatch != null) {
-            val parentBig = typedBigs.firstOrNull { it.id == smallMatch.bigTypeId } ?: return null
             return pred.copy(
-                bigName = parentBig.name,
+                bigName = bigMatch.name,
                 smallName = smallMatch.name,
-                matchedBigId = smallMatch.bigTypeId,
+                matchedBigId = bigMatch.id,
                 matchedSmallId = smallMatch.id,
             )
         }
-        val bigMatch = typedBigs.firstOrNull { it.name == pred.bigName }
-            ?: typedBigs.firstOrNull { it.name.contains(pred.bigName) || pred.bigName.contains(it.name) }
-            ?: return null
-        val firstSmall = typedSmalls.firstOrNull { it.bigTypeId == bigMatch.id }
+        val firstSmall = subsUnderBig.firstOrNull()
         return pred.copy(
             bigName = bigMatch.name,
             smallName = firstSmall?.name.orEmpty(),

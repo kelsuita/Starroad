@@ -100,8 +100,14 @@ interface CategoryVectorDao {
         keepSubCategory: String,
     )
 
-    @Query("SELECT * FROM category_vectors WHERE text_hash = :hash AND type = :type AND category = :category AND sub_category = :subCategory LIMIT 1")
-    suspend fun find(hash: String, type: Int, category: String, subCategory: String): CategoryVectorEntity?
+    @Query("SELECT * FROM category_vectors WHERE model_version = :modelVersion AND text_hash = :hash AND type = :type AND category = :category AND sub_category = :subCategory LIMIT 1")
+    suspend fun find(
+        modelVersion: String,
+        hash: String,
+        type: Int,
+        category: String,
+        subCategory: String,
+    ): CategoryVectorEntity?
 
     @Query("UPDATE category_vectors SET weight = :weight, source = :source, hit_count = CASE WHEN hit_count < :minHits THEN :minHits ELSE hit_count END, last_hit_at = :nowMs WHERE id = :id")
     suspend fun boostStrongCorrection(id: Long, weight: Double, source: Int, minHits: Int, nowMs: Long)
