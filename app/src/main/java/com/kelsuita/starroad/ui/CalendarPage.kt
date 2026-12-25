@@ -12,16 +12,21 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -82,14 +87,21 @@ internal fun CalendarPage(
     var currentMonth by remember { mutableStateOf(YearMonth.from(today)) }
     var selectedDate by remember { mutableStateOf(today) }
     var heatMode by remember { mutableIntStateOf(1) } // 0 none, 1 expense, 2 income, 3 balance
+    var filterAccountId by remember { mutableLongStateOf(0L) }
+    var showAccountDialog by remember { mutableStateOf(false) }
     var showDateWheelPicker by remember { mutableStateOf(false) }
 
+    val activeAccounts = remember(accounts) { accounts.filter { it.isDeleted == 0 } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
 
-    val monthDetailsByDay = remember(details, currentMonth) {
+    val monthDetailsByDay = remember(details, currentMonth, filterAccountId) {
         details
-            .filter { it.isDeleted == 0 && it.isPre == 0 }
+            .filter {
+                it.isDeleted == 0 &&
+                    it.isPre == 0 &&
+                    (filterAccountId == 0L || it.accountId == filterAccountId || it.account2Id == filterAccountId)
+            }
             .groupBy { Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate() }
             .filterKeys { YearMonth.from(it) == currentMonth }
     }
@@ -163,6 +175,24 @@ internal fun CalendarPage(
                 selectedIndex = heatMode,
                 onSelect = { heatMode = it },
             )
+            if (activeAccounts.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "账户视图",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    ActionCapsule(
+                        label = if (filterAccountId == 0L) "全部账户" else (accountNames[filterAccountId] ?: "全部账户"),
+                        selected = filterAccountId != 0L,
+                        onClick = { showAccountDialog = true },
+                    )
+                }
+            }
             Card(
                 Modifier.fillMaxWidth(),
                 cornerRadius = AppCardRadius,
@@ -347,6 +377,45 @@ internal fun CalendarPage(
                         item { gridCard() }
                         item { dayListCard() }
                     }
+                }
+            }
+        }
+    }
+
+    AppDialog(
+        show = showAccountDialog,
+        title = "选择日历视图账户",
+        onDismissRequest = { showAccountDialog = false },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth()) {
+                BasicComponent(
+                    title = "全部账户",
+                    endActions = {
+                        if (filterAccountId == 0L) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                    },
+                    onClick = {
+                        filterAccountId = 0L
+                        showAccountDialog = false
+                    },
+                )
+                activeAccounts.forEach { acc ->
+                    BasicComponent(
+                        title = acc.name,
+                        endActions = {
+                            if (filterAccountId == acc.id) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                        },
+                        onClick = {
+                            filterAccountId = acc.id
+                            showAccountDialog = false
+                        },
+                    )
                 }
             }
         }

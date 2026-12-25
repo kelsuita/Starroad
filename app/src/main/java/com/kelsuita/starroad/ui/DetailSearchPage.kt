@@ -30,6 +30,12 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.ui.platform.LocalContext
+import com.kelsuita.starroad.data.DetailMediaAndFilterStore
+import com.kelsuita.starroad.data.SavedFilterPreset
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
@@ -97,16 +103,22 @@ internal fun DetailSearchPage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var searchHistory by remember(initialHistory) { mutableStateOf(initialHistory) }
     var criteria by remember { mutableStateOf(DetailFilterCriteria()) }
+    var onlyRefunds by remember { mutableStateOf(false) }
+    var savedPresets by remember { mutableStateOf(DetailMediaAndFilterStore.loadFilterPresets(context)) }
+    var showSavePresetDialog by remember { mutableStateOf(false) }
+    val presetNameState = rememberTextFieldState()
     var showFilterSheet by remember { mutableStateOf(false) }
 
-    val results = remember(details, query, criteria) {
-        if (query.isBlank() && criteria.activeFilterCount == 0) {
+    val results = remember(details, query, criteria, onlyRefunds) {
+        if (query.isBlank() && criteria.activeFilterCount == 0 && !onlyRefunds) {
             emptyList()
         } else {
-            DetailFilterEngine.filter(details, criteria.copy(keyword = query))
+            val base = DetailFilterEngine.filter(details, criteria.copy(keyword = query))
+            if (onlyRefunds) base.filter { it.refundAmountCents != 0L || (it.detailType == 4 && it.source == 5) } else base
         }
     }
     val dayGroups = remember(results) {
@@ -223,7 +235,45 @@ internal fun DetailSearchPage(
                             }
                         }
 
-                        if ((query.isNotBlank() || criteria.activeFilterCount > 0) && results.isEmpty()) {
+                        item(key = "quick_filter_presets") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ActionCapsule(
+                                    label = "仅看退款",
+                                    selected = onlyRefunds,
+                                    onClick = { onlyRefunds = !onlyRefunds },
+                                )
+                                if (criteria.activeFilterCount > 0 || onlyRefunds) {
+                                    ActionCapsule(
+                                        label = "+ 保存筛选方案",
+                                        onClick = {
+                                            presetNameState.setTextAndPlaceCursorAtEnd("")
+                                            showSavePresetDialog = true
+                                        },
+                                    )
+                                }
+                                savedPresets.forEach { preset ->
+                                    ActionCapsule(
+                                        label = preset.name,
+                                        onClick = {
+                                            onlyRefunds = preset.onlyRefunds
+                                            criteria = DetailFilterCriteria(
+                                                detailTypes = preset.detailTypes,
+                                                accountIds = preset.accountIds,
+                                                smallTypeIds = preset.smallTypeIds,
+                                                tagIds = preset.tagIds,
+                                                shopIds = preset.shopIds,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+
+                        if ((query.isNotBlank() || criteria.activeFilterCount > 0 || onlyRefunds) && results.isEmpty()) {
                             item(key = "empty") {
                                 Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(16.dp)) {
                                     Text(
@@ -273,6 +323,44 @@ internal fun DetailSearchPage(
                     }
                 }
             }
+        }
+    }
+
+    AppDialog(
+        show = showSavePresetDialog,
+        title = "保存为常用筛选方案",
+        onDismissRequest = { showSavePresetDialog = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SheetTextField(
+                state = presetNameState,
+                label = "方案名称（如：本月餐饮、支付宝退款）",
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            DialogActionRow(
+                onDismiss = { showSavePresetDialog = false },
+                onConfirm = {
+                    val clean = presetNameState.text.toString().trim()
+                    if (clean.isNotEmpty()) {
+                        savedPresets = DetailMediaAndFilterStore.saveFilterPreset(
+                            context,
+                            SavedFilterPreset(
+                                id = "preset_${System.currentTimeMillis()}",
+                                name = clean,
+                                detailTypes = criteria.detailTypes,
+                                accountIds = criteria.accountIds,
+                                smallTypeIds = criteria.smallTypeIds,
+                                tagIds = criteria.tagIds,
+                                shopIds = criteria.shopIds,
+                                onlyRefunds = onlyRefunds,
+                            ),
+                        )
+                        showSavePresetDialog = false
+                    }
+                },
+            )
         }
     }
 
