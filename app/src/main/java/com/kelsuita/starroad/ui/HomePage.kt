@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -93,6 +94,7 @@ import top.yukonga.miuix.kmp.basic.PullToRefresh
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Surface
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.rememberPullToRefreshState
@@ -155,6 +157,18 @@ internal fun HomePage(
     val nowMs = remember(details.size) { System.currentTimeMillis() }
     var showTemplatePicker by remember { mutableStateOf(false) }
     var showFabLongPressChooser by remember { mutableStateOf(false) }
+    var showAllQuickEntriesSheet by remember { mutableStateOf(false) }
+    val openQuickEntry: (String) -> Unit = { entryId ->
+        when (entryId) {
+            HomeQuickEntryIds.BUDGET -> onOpenBudgetList()
+            HomeQuickEntryIds.TEMPLATE -> onOpenTemplateList()
+            HomeQuickEntryIds.CYCLE -> onOpenCyclePlans()
+            HomeQuickEntryIds.REIMBURSE -> onOpenReimbursement()
+            HomeQuickEntryIds.PRE -> onOpenReceivablePayable()
+            HomeQuickEntryIds.SEARCH -> onOpenSearch()
+            HomeQuickEntryIds.CALENDAR -> onOpenCalendar()
+        }
+    }
     val pullToRefreshState = rememberPullToRefreshState()
     var isRefreshing by remember { mutableStateOf(false) }
     LaunchedEffect(isRefreshing) {
@@ -447,17 +461,8 @@ internal fun HomePage(
                                 item(key = "home_quick_entry") {
                                     HomeQuickEntryCard(
                                         entries = homeConfig.quickEntries,
-                                        onSelect = { entryId ->
-                                            when (entryId) {
-                                                HomeQuickEntryIds.BUDGET -> onOpenBudgetList()
-                                                HomeQuickEntryIds.TEMPLATE -> onOpenTemplateList()
-                                                HomeQuickEntryIds.CYCLE -> onOpenCyclePlans()
-                                                HomeQuickEntryIds.REIMBURSE -> onOpenReimbursement()
-                                                HomeQuickEntryIds.PRE -> onOpenReceivablePayable()
-                                                HomeQuickEntryIds.SEARCH -> onOpenSearch()
-                                                HomeQuickEntryIds.CALENDAR -> onOpenCalendar()
-                                            }
-                                        },
+                                        onSelect = openQuickEntry,
+                                        onOpenAll = { showAllQuickEntriesSheet = true },
                                     )
                                 }
                             }
@@ -682,8 +687,9 @@ internal fun HomePage(
                                             recentDetails.forEach { item ->
                                                 val isExpense = item.detailType == 0
                                                 val isIncome = item.detailType == 1
+                                                val isMuted = item.bx != 0 || item.isNotInclude != 0
                                                 val amountColor = when {
-                                                    item.bx != 0 -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                                    isMuted -> MiuixTheme.colorScheme.onSurfaceVariantSummary
                                                     isExpense -> expenseColor()
                                                     isIncome -> incomeColor()
                                                     else -> MiuixTheme.colorScheme.onSurface
@@ -728,7 +734,8 @@ internal fun HomePage(
                                                     startAction = {
                                                         ColoredSymbolBadge(
                                                             icon = CategoryIcons.resolve(null, item.smallTypeName, item.bigTypeName, item.detailType),
-                                                            color = badgeColor,
+                                                            color = if (isMuted) MiuixTheme.colorScheme.surfaceContainerHigh else badgeColor,
+                                                            tint = if (isMuted) MiuixTheme.colorScheme.onSurfaceVariantSummary else Color.White,
                                                             sizeDp = 34,
                                                             iconSizeDp = 18,
                                                             cornerDp = 10,
@@ -816,6 +823,59 @@ internal fun HomePage(
                     onAddClick()
                 },
             )
+        }
+    }
+
+    AppBottomSheet(
+        show = showAllQuickEntriesSheet,
+        title = "全部快捷入口",
+        onDismissRequest = { showAllQuickEntriesSheet = false },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.72f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
+        ) {
+            HomeQuickEntryIds.all.forEach { entryId ->
+                val (label, icon, accent) = homeQuickEntryMeta(entryId)
+                val pinned = entryId in homeConfig.quickEntries
+                BasicComponent(
+                    title = label,
+                    summary = if (pinned) "已显示在首页快捷入口" else "点击直接打开，开启开关可固定到首页",
+                    startAction = {
+                        ColoredSymbolBadge(
+                            icon = icon,
+                            color = accent,
+                            sizeDp = 34,
+                            iconSizeDp = 18,
+                            cornerDp = 10,
+                        )
+                    },
+                    endActions = {
+                        Switch(
+                            checked = pinned,
+                            onCheckedChange = { checked ->
+                                val next = if (checked) {
+                                    (homeConfig.quickEntries + entryId).distinct()
+                                } else {
+                                    val filtered = homeConfig.quickEntries.filterNot { it == entryId }
+                                    if (filtered.isEmpty()) homeConfig.quickEntries else filtered
+                                }
+                                onUpdateQuickEntries(next)
+                            },
+                        )
+                    },
+                    onClick = {
+                        showAllQuickEntriesSheet = false
+                        openQuickEntry(entryId)
+                    },
+                )
+            }
         }
     }
 }
@@ -950,9 +1010,21 @@ private fun HomeCoverCard(
 
 
 @Composable
+private fun homeQuickEntryMeta(entryId: String): Triple<String, androidx.compose.ui.graphics.vector.ImageVector, Color> = when (entryId) {
+    HomeQuickEntryIds.BUDGET -> Triple(tr("home.quick.budget"), iconChart, SettingsAccents.Blue)
+    HomeQuickEntryIds.TEMPLATE -> Triple(tr("home.quick.template"), iconListView, SettingsAccents.Purple)
+    HomeQuickEntryIds.CYCLE -> Triple(tr("home.quick.cycle"), iconDate, SettingsAccents.Teal)
+    HomeQuickEntryIds.REIMBURSE -> Triple(tr("home.quick.reimburse"), iconAccounting, SettingsAccents.Green)
+    HomeQuickEntryIds.PRE -> Triple(tr("home.quick.pre"), iconWallet, SettingsAccents.Orange)
+    HomeQuickEntryIds.SEARCH -> Triple(tr("home.quick.search"), iconSearch, SettingsAccents.Blue)
+    else -> Triple(tr("home.quick.calendar"), iconDate, SettingsAccents.Red)
+}
+
+@Composable
 private fun HomeQuickEntryCard(
     entries: List<String>,
     onSelect: (String) -> Unit,
+    onOpenAll: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -966,15 +1038,7 @@ private fun HomeQuickEntryCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             entries.forEach { entryId ->
-                val (label, icon, accent) = when (entryId) {
-                    HomeQuickEntryIds.BUDGET -> Triple(tr("home.quick.budget"), iconChart, SettingsAccents.Blue)
-                    HomeQuickEntryIds.TEMPLATE -> Triple(tr("home.quick.template"), iconListView, SettingsAccents.Purple)
-                    HomeQuickEntryIds.CYCLE -> Triple(tr("home.quick.cycle"), iconDate, SettingsAccents.Teal)
-                    HomeQuickEntryIds.REIMBURSE -> Triple(tr("home.quick.reimburse"), iconAccounting, SettingsAccents.Green)
-                    HomeQuickEntryIds.PRE -> Triple(tr("home.quick.pre"), iconWallet, SettingsAccents.Orange)
-                    HomeQuickEntryIds.SEARCH -> Triple(tr("home.quick.search"), iconSearch, SettingsAccents.Blue)
-                    else -> Triple(tr("home.quick.calendar"), iconDate, SettingsAccents.Red)
-                }
+                val (label, icon, accent) = homeQuickEntryMeta(entryId)
                 Column(
                     modifier = Modifier
                         .clip(RoundedCornerShape(12.dp))
@@ -997,6 +1061,28 @@ private fun HomeQuickEntryCard(
                         maxLines = 1,
                     )
                 }
+            }
+            Column(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onOpenAll)
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ColoredSymbolBadge(
+                    icon = iconGridView,
+                    color = SettingsAccents.Gray,
+                    sizeDp = 36,
+                    iconSizeDp = 18,
+                    cornerDp = 11,
+                )
+                Text(
+                    text = tr("common.all"),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
             }
         }
     }
