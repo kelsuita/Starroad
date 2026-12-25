@@ -269,6 +269,8 @@ internal fun DetailCreatePage(
     var showShopPicker by remember { mutableStateOf(false) }
     var showMemberPicker by remember { mutableStateOf(false) }
     var showDiscountDialog by remember { mutableStateOf(false) }
+    var showIncludeDialog by remember { mutableStateOf(false) }
+    var showCancelBxConfirm by remember { mutableStateOf(false) }
     val discountInput = rememberTextFieldState()
     var showRefundDialog by remember { mutableStateOf(false) }
     val refundInput = rememberTextFieldState()
@@ -988,7 +990,7 @@ internal fun DetailCreatePage(
                                         selected = bx != 0,
                                         onClick = {
                                             if (bx == 2) {
-                                                onShowNotice(tr("detail.create.bx_done_hint"))
+                                                showCancelBxConfirm = true
                                             } else {
                                                 val next = if (bx == 1) 0 else 1
                                                 bx = next
@@ -1020,16 +1022,17 @@ internal fun DetailCreatePage(
                                         )
                                     }
                                     DetailActionIds.NOT_INCLUDE -> {
-                                        ActionCapsule(
-                                            label = tr("detail.create.chip_not_include"),
-                                            selected = isNotInclude,
-                                            onClick = { isNotInclude = !isNotInclude },
-                                        )
                                         if (detailType in 0..1) {
+                                            val includeLabel = when {
+                                                isNotInclude && isReimbursement -> "不计入收支和预算"
+                                                isNotInclude -> "不计入收支"
+                                                isReimbursement -> "不计入预算"
+                                                else -> "计入收支"
+                                            }
                                             ActionCapsule(
-                                                label = tr("detail.create.chip_no_budget"),
-                                                selected = isReimbursement,
-                                                onClick = { isReimbursement = !isReimbursement },
+                                                label = includeLabel,
+                                                selected = isNotInclude || isReimbursement,
+                                                onClick = { showIncludeDialog = true },
                                             )
                                         }
                                     }
@@ -1511,6 +1514,50 @@ internal fun DetailCreatePage(
             }
         }
     }
+
+    AppDialog(
+        show = showIncludeDialog,
+        title = "计入收支与预算",
+        onDismissRequest = { showIncludeDialog = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                BasicComponent(
+                    title = "不计入收支",
+                    summary = "不计入账本收支统计与报表",
+                    endActions = {
+                        if (isNotInclude) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                    },
+                    onClick = { isNotInclude = !isNotInclude },
+                )
+                BasicComponent(
+                    title = "不计入预算",
+                    summary = "不扣减预算额度",
+                    endActions = {
+                        if (isReimbursement) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                    },
+                    onClick = { isReimbursement = !isReimbursement },
+                )
+            }
+            DialogTextButton(
+                text = tr("common.confirm"),
+                onClick = { showIncludeDialog = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+
+    AppConfirmDialog(
+        show = showCancelBxConfirm,
+        title = "取消已报销状态",
+        summary = "此笔支出已完成报销，确定要重置为普通支出（未报销）吗？",
+        confirmText = tr("common.confirm"),
+        onConfirm = {
+            bx = 0
+            showCancelBxConfirm = false
+        },
+        onDismissRequest = { showCancelBxConfirm = false },
+    )
 
     AppConfirmDialog(
         show = showDeleteConfirm,
