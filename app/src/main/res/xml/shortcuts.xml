@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_detail_create"
+        android:enabled="true"
+        android:icon="@drawable/ic_notification_starroad"
+        android:shortcutShortLabel="@string/tile_detail_create"
+        android:shortcutLongLabel="@string/tile_detail_create">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.kelsuita.starroad"
+            android:targetClass="com.kelsuita.starroad.MainActivity">
+            <extra
+                android:name="com.kelsuita.starroad.OPEN_ROUTE"
+                android:value="detail_create" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_template_list"
+        android:enabled="true"
+        android:icon="@drawable/ic_notification_starroad"
+        android:shortcutShortLabel="@string/tile_detail_template"
+        android:shortcutLongLabel="@string/tile_detail_template">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.kelsuita.starroad"
+            android:targetClass="com.kelsuita.starroad.MainActivity">
+            <extra
+                android:name="com.kelsuita.starroad.OPEN_ROUTE"
+                android:value="template_list" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_detail_search"
+        android:enabled="true"
+        android:icon="@drawable/ic_notification_starroad"
+        android:shortcutShortLabel="@string/tile_detail_search"
+        android:shortcutLongLabel="@string/tile_detail_search">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="com.kelsuita.starroad"
+            android:targetClass="com.kelsuita.starroad.MainActivity">
+            <extra
+                android:name="com.kelsuita.starroad.OPEN_ROUTE"
+                android:value="detail_search" />
+        </intent>
+    </shortcut>
+</shortcuts>

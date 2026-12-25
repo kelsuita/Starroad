@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tile_detail_create">快捷记账</string>
+    <string name="tile_detail_template">模板记账</string>
+    <string name="tile_detail_search">搜索明细</string>
+</resources>

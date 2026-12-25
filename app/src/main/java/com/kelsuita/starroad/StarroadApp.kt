@@ -311,6 +311,8 @@ internal fun StarroadApp(
         val target = pendingDeepRoute ?: return@LaunchedEffect
         when {
             target == "detail_create" -> pushRoute(StarroadRoute.DetailCreate())
+            target == "template_list" -> pushRoute(StarroadRoute.TemplateList)
+            target == "detail_search" -> pushRoute(StarroadRoute.DetailSearch)
             target.startsWith("account_detail:") -> target.removePrefix("account_detail:").toLongOrNull()?.let {
                 pushRoute(StarroadRoute.AccountDetail(it))
             }
