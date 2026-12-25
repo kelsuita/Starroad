@@ -41,7 +41,7 @@ object DetailActionIds {
         DetailActionOption(BORROW_DATE, true),
         DetailActionOption(REIMBURSE, true),
         DetailActionOption(REFUND, true),
-        DetailActionOption(INSTALLMENT, false),
+        DetailActionOption(INSTALLMENT, true),
         DetailActionOption(RECEIVABLE, false),
         DetailActionOption(NOT_INCLUDE, true),
     )

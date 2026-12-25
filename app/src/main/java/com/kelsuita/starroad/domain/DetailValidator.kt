@@ -15,6 +15,7 @@ data class RefundDraft(
     val timeMs: Long,
     val remark: String = "",
     val currencyId: Int = 0,
+    val accountAmountCents: Long? = null,
 )
 
 data class DetailForm(
@@ -35,6 +36,7 @@ data class DetailForm(
     val account2Id: Long = 0L,
     val multiAccounts: List<AccountAllocation> = emptyList(),
     val tagId: Long = 0L,
+    val tagIds: List<Long> = emptyList(),
     val shopId: Long = 0L,
     val memberId: Long = 0L,
     val memberSplits: List<Pair<Long, Long>> = emptyList(),
@@ -42,6 +44,9 @@ data class DetailForm(
     val locationId: Long = 0L,
     val remark: String = "",
     val preferentialCents: Long = 0L,
+    val handlingFeeCents: Long = 0L,
+    val outIncludeHandlingFee: Boolean = true,
+    val interestCents: Long = 0L,
     val isPre: Boolean = false,
     val bx: Int = 0,
     val isReimbursement: Boolean = false,
@@ -141,9 +146,6 @@ object DetailValidator {
                 return DetailValidationError.ACCOUNT_INACTIVE
             }
             if (form.accountId == form.account2Id) return DetailValidationError.SAME_TRANSFER_ACCOUNT
-            if (form.detailType == 3 && form.borrowDateMs <= 0L) {
-                return DetailValidationError.MISSING_BORROW_DATE
-            }
         }
 
         // Rule 9: Refunds (only 0/1; reject over-refund explicitly instead of truncating silently)

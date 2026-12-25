@@ -153,7 +153,7 @@ class LchImporterGoldenTest {
         assertEquals(setOf(RestartResetKeys.AMOUNT, RestartResetKeys.REMARK, RestartResetKeys.IMAGE), mergedAcct.restartResetItems)
         val allActionIds = (mergedAcct.actionOptionsRow1 + mergedAcct.actionOptionsRow2).map { it.id }
         assertEquals(allActionIds.size, allActionIds.distinct().size)
-        assertFalse((mergedAcct.actionOptionsRow1 + mergedAcct.actionOptionsRow2).first { it.id == DetailActionIds.INSTALLMENT }.visible)
+        assertTrue((mergedAcct.actionOptionsRow1 + mergedAcct.actionOptionsRow2).first { it.id == DetailActionIds.INSTALLMENT }.visible)
 
         val mergedReminder = mapped.importedSettings.mergeIntoReminder(ReminderSettings())
         assertTrue(mergedReminder.creditRepayEnabled)

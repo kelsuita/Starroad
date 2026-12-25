@@ -1403,7 +1403,7 @@ object LchMapper {
                 val obj = el as? JsonObject ?: return@mapNotNull null
                 val id = mapActionId(obj.int("type", default = -1)) ?: return@mapNotNull null
                 val order = obj.int("order", default = 0)
-                val visible = if (id == DetailActionIds.INSTALLMENT) false else obj.boolInt("hide") == 0
+                val visible = obj.boolInt("hide") == 0
                 order to DetailActionOption(id, visible)
             }?.sortedBy { it.first }
                 ?.map { it.second }

@@ -103,8 +103,9 @@ class DetailValidatorTest {
             DetailValidationError.SAME_TRANSFER_ACCOUNT,
             DetailValidator.validate(validExpense().copy(detailType = 2, accountId = 1L, account2Id = 1L)),
         )
+        // Borrow date is optional (matching Xiaoxing, where users can leave or clear it)
         assertEquals(
-            DetailValidationError.MISSING_BORROW_DATE,
+            null,
             DetailValidator.validate(validExpense().copy(detailType = 3, accountId = 1L, account2Id = 2L, borrowDateMs = 0L)),
         )
         // Rule 9 (reject over-refund explicitly)
