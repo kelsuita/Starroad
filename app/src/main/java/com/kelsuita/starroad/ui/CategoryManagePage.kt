@@ -135,6 +135,7 @@ internal fun CategoryManagePage(
     var showAccountLinkDialog by remember { mutableStateOf(false) }
     var showDeleteBigConfirm by remember { mutableStateOf(false) }
     var showDeleteSmallConfirm by remember { mutableStateOf(false) }
+    var showCommonSort by remember { mutableStateOf(false) }
 
     val linkedAccountIds = remember(categoryDefaultsJson) {
         CategoryDefaultsRules.parseAccountIds(categoryDefaultsJson)
@@ -186,6 +187,13 @@ internal fun CategoryManagePage(
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
+                    if (!onlyIcon && detailType in 0..3) {
+                        TopBarIconButton(
+                            onClick = { showCommonSort = true },
+                            icon = iconSort,
+                            contentDescription = tr("category.manage.common_sort_title"),
+                        )
+                    }
                     TopBarIconButton(
                         onClick = {
                             showSearch = !showSearch
@@ -561,6 +569,72 @@ internal fun CategoryManagePage(
                     colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
                     Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+
+    AppBottomSheet(
+        show = showCommonSort,
+        title = tr("category.manage.common_sort_title"),
+        onDismissRequest = { showCommonSort = false },
+    ) { innerPadding ->
+        val commonSmalls = allTypedSmalls
+            .filter { it.commonlyOrder > 0L }
+            .sortedBy { it.commonlyOrder }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.7f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (commonSmalls.isEmpty()) {
+                Text(
+                    text = tr("category.manage.common_sort_empty"),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(16.dp),
+                )
+            } else {
+                Text(
+                    text = tr("category.manage.common_sort_summary", commonSmalls.size),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
+                DragReorderCard(
+                    items = commonSmalls,
+                    itemKey = { it.id },
+                    onReorder = { ordered ->
+                        scope.launch {
+                            masterRepo.reorderCommonSmallCategories(ordered.map { it.id })
+                        }
+                    },
+                ) { sm, _ ->
+                    BasicComponent(
+                        title = sm.name,
+                        summary = bigMap[sm.bigTypeId]?.name,
+                        startAction = {
+                            ColoredSymbolBadge(
+                                icon = CategoryIcons.resolve(sm.icon, sm.name, bigMap[sm.bigTypeId]?.name, sm.detailType),
+                                color = categoryBadgeColor(sm.tint),
+                                sizeDp = 30,
+                                iconSizeDp = 16,
+                                cornerDp = 8,
+                            )
+                        },
+                        endActions = {
+                            Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                        },
+                        onClick = {},
+                    )
                 }
             }
         }

@@ -274,10 +274,12 @@ internal fun MemberManagePage(
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<MemberEntity?>(null) }
     val nameState = rememberTextFieldState()
+    var pickedIcon by remember { mutableStateOf<String?>(null) }
 
     fun openEdit(m: MemberEntity?) {
         editing = m
         nameState.setTextAndPlaceCursorAtEnd(m?.name.orEmpty())
+        pickedIcon = m?.icon
         showEditor = true
     }
 
@@ -315,7 +317,19 @@ internal fun MemberManagePage(
                                 BasicComponent(
                                     title = member.name,
                                     summary = if (member.isDefault != 0) tr("master.member.default_badge") else null,
-                                    startAction = { ColoredSymbolBadge(iconMembers, SettingsAccents.Teal, 30, 16, 8) },
+                                    startAction = {
+                                        ColoredSymbolBadge(
+                                            icon = if (member.icon.isNullOrBlank()) {
+                                                iconMembers
+                                            } else {
+                                                CategoryIcons.resolve(member.icon, member.name, null, 0)
+                                            },
+                                            color = SettingsAccents.Teal,
+                                            sizeDp = 30,
+                                            iconSizeDp = 16,
+                                            cornerDp = 8,
+                                        )
+                                    },
                                     endActions = { Icon(iconDragHandle, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions) },
                                     onClick = { openEdit(member) },
                                 )
@@ -330,6 +344,12 @@ internal fun MemberManagePage(
     AppBottomSheet(showEditor, tr(if (editing == null) "master.member.new" else "master.member.edit"), { showEditor = false }) { p ->
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTextField(nameState, label = tr("master.member.name"), useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            Text(
+                tr("category.manage.icon"),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            CategoryIconGrid(selectedIcon = pickedIcon, onSelect = { pickedIcon = it })
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val m = editing
                 if (m != null && MasterDataRules.canDeleteMember(m)) {
@@ -340,7 +360,10 @@ internal fun MemberManagePage(
                 Button(onClick = {
                     val name = nameState.text.toString().trim()
                     if (name.isEmpty()) return@Button
-                    val entity = (editing ?: MemberEntity(bookId = bookId, name = name)).copy(name = name)
+                    val entity = (editing ?: MemberEntity(bookId = bookId, name = name)).copy(
+                        name = name,
+                        icon = pickedIcon,
+                    )
                     scope.launch { masterRepo.saveMember(entity); showEditor = false; onShowNotice(tr("common.saved")) }
                 }, Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) {
                     Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
@@ -384,9 +407,9 @@ internal fun CurrencyManagePage(
             rateConfig = CurrencyRateService.loadConfig(context)
             syncingRates = false
             if (res.errorMessage != null) {
-                onShowNotice("更新汇率失败：${res.errorMessage}")
+                onShowNotice(tr("currency.sync_failed", res.errorMessage))
             } else {
-                onShowNotice("已更新 ${res.updatedCount} 种币种汇率")
+                onShowNotice(tr("currency.sync_done", res.updatedCount))
             }
         }
     }
@@ -420,7 +443,7 @@ internal fun CurrencyManagePage(
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = { TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back")) },
                 actions = {
-                    TopBarIconButton(onClick = ::syncNow, icon = iconRefresh, contentDescription = "更新汇率", tint = MiuixTheme.colorScheme.onSurface)
+                    TopBarIconButton(onClick = ::syncNow, icon = iconRefresh, contentDescription = tr("currency.sync_now"), tint = MiuixTheme.colorScheme.onSurface)
                     TopBarIconButton(onClick = { openEdit(null) }, icon = iconAdd, contentDescription = tr("master.currency.new"), tint = MiuixTheme.colorScheme.onSurface)
                 },
             )
@@ -439,11 +462,11 @@ internal fun CurrencyManagePage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        CardSection("联网汇率更新") {
+                        CardSection(tr("currency.auto_section")) {
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                                 SwitchPreference(
-                                    title = "自动联网更新汇率",
-                                    summary = "开启后每 12 小时自动拉取一次最新汇率",
+                                    title = tr("currency.auto_title"),
+                                    summary = tr("currency.auto_summary"),
                                     checked = rateConfig.autoUpdateEnabled,
                                     onCheckedChange = { checked ->
                                         val next = rateConfig.copy(autoUpdateEnabled = checked)
@@ -452,11 +475,11 @@ internal fun CurrencyManagePage(
                                     },
                                 )
                                 val sourceOptions = listOf(
-                                    CurrencyRateSource.MASTERCARD to "万事达汇率（默认）",
-                                    CurrencyRateSource.OPEN_ER_API to "公开汇率 (open.er-api.com)",
+                                    CurrencyRateSource.MASTERCARD to tr("currency.source_mastercard"),
+                                    CurrencyRateSource.OPEN_ER_API to tr("currency.source_open_er"),
                                 )
                                 AppDropdownPreference(
-                                    title = "汇率数据源",
+                                    title = tr("currency.source_title"),
                                     items = sourceOptions.map { it.second },
                                     selectedIndex = sourceOptions.indexOfFirst { it.first == rateConfig.source }.coerceAtLeast(0),
                                     onSelectedIndexChange = { idx ->
@@ -466,11 +489,11 @@ internal fun CurrencyManagePage(
                                     },
                                 )
                                 BasicComponent(
-                                    title = if (syncingRates) "正在更新汇率…" else "立即更新汇率",
+                                    title = if (syncingRates) tr("currency.syncing") else tr("currency.sync_now"),
                                     summary = if (rateConfig.lastUpdatedMs > 0L) {
-                                        "上次更新：${rateTimeFmt.format(Date(rateConfig.lastUpdatedMs))}"
+                                        tr("currency.last_sync", rateTimeFmt.format(Date(rateConfig.lastUpdatedMs)))
                                     } else {
-                                        "尚未联网更新"
+                                        tr("currency.never_synced")
                                     },
                                     onClick = ::syncNow,
                                 )

@@ -551,6 +551,14 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         }
     }
 
+    suspend fun reorderCommonSmallCategories(orderedIds: List<Long>) = withContext(Dispatchers.IO) {
+        database.withTransaction {
+            orderedIds.forEachIndexed { idx, id ->
+                database.categoryDao().updateCommonlyOrder(id, idx.toLong() + 1L)
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- Tags
     suspend fun saveTagGroup(group: TagGroupEntity): Long = withContext(Dispatchers.IO) {
         if (group.id == 0L) {
