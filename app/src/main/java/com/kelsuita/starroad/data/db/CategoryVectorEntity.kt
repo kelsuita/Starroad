@@ -91,6 +91,30 @@ interface CategoryVectorDao {
     @Query("DELETE FROM category_vectors WHERE model_version != :modelVersion")
     suspend fun deleteStale(modelVersion: String)
 
+    @Query("DELETE FROM category_vectors WHERE model_version = :modelVersion AND text_hash = :hash AND type = :type AND NOT (category = :keepCategory AND sub_category = :keepSubCategory)")
+    suspend fun deleteConflictingByHash(
+        hash: String,
+        type: Int,
+        modelVersion: String,
+        keepCategory: String,
+        keepSubCategory: String,
+    )
+
+    @Query("SELECT * FROM category_vectors WHERE text_hash = :hash AND type = :type AND category = :category AND sub_category = :subCategory LIMIT 1")
+    suspend fun find(hash: String, type: Int, category: String, subCategory: String): CategoryVectorEntity?
+
+    @Query("UPDATE category_vectors SET weight = :weight, source = :source, hit_count = CASE WHEN hit_count < :minHits THEN :minHits ELSE hit_count END, last_hit_at = :nowMs WHERE id = :id")
+    suspend fun boostStrongCorrection(id: Long, weight: Double, source: Int, minHits: Int, nowMs: Long)
+
+    @Query("DELETE FROM category_vectors WHERE detail_id = :detailId AND detail_id > 0 AND text_hash != :hash")
+    suspend fun deleteOtherByDetailId(detailId: Long, hash: String)
+
+    @Query("SELECT id FROM category_vectors WHERE model_version = :modelVersion ORDER BY hit_count ASC, last_hit_at ASC, created_at ASC LIMIT :limit")
+    suspend fun findEvictable(modelVersion: String, limit: Int): List<Long>
+
+    @Query("DELETE FROM category_vectors WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
     @Query("DELETE FROM category_vectors")
     suspend fun deleteAll()
 }

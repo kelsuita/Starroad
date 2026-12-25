@@ -83,7 +83,13 @@ class PresetHeadClassifier private constructor() {
         }
     }
 
-    fun predict(q: FloatArray, type: Int, predictSub: Boolean): CategoryPrediction? {
+    fun predict(
+        q: FloatArray,
+        type: Int,
+        predictSub: Boolean,
+        validCats: Set<String> = emptySet(),
+        validSubsByCat: Map<String, Set<String>> = emptyMap(),
+    ): CategoryPrediction? {
         val head = (if (type == 1) incomeHead else expenseHead) ?: return null
         if (q.size != head.inDim) return null
 
@@ -123,36 +129,22 @@ class PresetHeadClassifier private constructor() {
 
         if (cDim > 0 && head.cats[0] == REJECT_CAT && probs[0] >= REJECT_PROB_LIMIT) return null
 
-        val catProbMap = HashMap<String, Float>()
-        val bestSubMap = HashMap<String, String>()
-        val bestSubProbMap = HashMap<String, Float>()
-        for (c in 0 until cDim) {
-            val cat = head.cats[c]
-            if (cat.isEmpty() || cat == REJECT_CAT) continue
-            val p = probs[c]
-            catProbMap[cat] = (catProbMap[cat] ?: 0f) + p
-            if (p > (bestSubProbMap[cat] ?: -1f)) {
-                bestSubProbMap[cat] = p
-                bestSubMap[cat] = head.subs[c]
-            }
-        }
+        val selection = selectHeadCategory(
+            cats = head.cats,
+            subs = head.subs,
+            probs = probs,
+            validCats = validCats,
+            validSubsByCat = validSubsByCat,
+            predictSub = predictSub,
+        ) ?: return null
 
-        val bestEntry = catProbMap.maxByOrNull { it.value } ?: return null
-        if (bestEntry.value < MIN_CAT_PROB) return null
-
-        val bestCat = bestEntry.key
-        val candSub = bestSubMap[bestCat].orEmpty()
-        val candSubP = bestSubProbMap[bestCat] ?: 0f
-        val sub = if (predictSub && candSub.isNotEmpty() && (candSubP >= MIN_SUB_PROB || candSubP >= MIN_SUB_RATIO * bestEntry.value)) {
-            candSub
-        } else {
-            ""
-        }
         return CategoryPrediction(
-            bigName = bestCat,
-            smallName = sub,
-            score = bestEntry.value,
+            bigName = selection.category,
+            smallName = selection.subCategory,
+            score = selection.categoryProb,
             fromPresetHead = true,
+            rawSim = selection.categoryProb,
+            subScore = selection.subProb,
         )
     }
 
@@ -187,6 +179,59 @@ class PresetHeadClassifier private constructor() {
         private const val MIN_CAT_PROB = 0.55f
         private const val MIN_SUB_PROB = 0.38f
         private const val MIN_SUB_RATIO = 0.65f
+
+        internal data class HeadSelection(
+            val category: String,
+            val categoryProb: Float,
+            val subCategory: String,
+            val subProb: Float,
+        )
+
+        internal fun selectHeadCategory(
+            cats: Array<String>,
+            subs: Array<String>,
+            probs: FloatArray,
+            validCats: Set<String>,
+            validSubsByCat: Map<String, Set<String>>,
+            predictSub: Boolean,
+        ): HeadSelection? {
+            val cDim = cats.size
+            val allowed = validCats.takeIf { it.isNotEmpty() }
+            val catProbMap = HashMap<String, Float>()
+            val bestSubMap = HashMap<String, String>()
+            val bestSubProbMap = HashMap<String, Float>()
+            for (c in 0 until cDim) {
+                val cat = cats[c]
+                if (cat.isEmpty() || cat == REJECT_CAT) continue
+                if (allowed != null && cat !in allowed) continue
+                val p = probs[c]
+                catProbMap[cat] = (catProbMap[cat] ?: 0f) + p
+                if (p > (bestSubProbMap[cat] ?: -1f)) {
+                    bestSubProbMap[cat] = p
+                    bestSubMap[cat] = subs[c]
+                }
+            }
+
+            val bestEntry = catProbMap.maxByOrNull { it.value } ?: return null
+            if (bestEntry.value < MIN_CAT_PROB) return null
+            val bestCat = bestEntry.key
+            val candSub = bestSubMap[bestCat].orEmpty()
+            val candSubP = bestSubProbMap[bestCat] ?: 0f
+            val validSubs = validSubsByCat[bestCat].orEmpty()
+            val sub = if (predictSub && candSub.isNotEmpty() && candSub in validSubs &&
+                (candSubP >= MIN_SUB_PROB || candSubP >= MIN_SUB_RATIO * bestEntry.value)
+            ) {
+                candSub
+            } else {
+                ""
+            }
+            return HeadSelection(
+                category = bestCat,
+                categoryProb = bestEntry.value,
+                subCategory = sub,
+                subProb = if (sub.isNotEmpty()) candSubP else 0f,
+            )
+        }
 
         @Volatile
         private var instance: PresetHeadClassifier? = null

@@ -10,6 +10,9 @@ import java.io.FileOutputStream
 import java.io.InputStreamReader
 import java.nio.LongBuffer
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 internal class BgeTokenizer(ctx: Context) {
     private val vocab = HashMap<String, Int>(24000)
@@ -130,6 +133,41 @@ class BgeEmbedder private constructor(private val appContext: Context) {
     @Volatile
     var isReady: Boolean = false
         private set
+
+    private val exec = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "bge-embed").apply { isDaemon = true }
+    }
+
+    fun warmUpAsync() {
+        if (isReady) return
+        try {
+            exec.execute { ensureLoaded() }
+        } catch (_: Throwable) {
+        }
+    }
+
+    fun embedWithTimeout(text: String, timeoutMs: Long): FloatArray? {
+        if (Thread.currentThread().name.startsWith("bge-embed")) return embedSync(text)
+        val latch = CountDownLatch(1)
+        val holder = arrayOfNulls<FloatArray>(1)
+        try {
+            exec.execute {
+                try {
+                    holder[0] = embedSync(text)
+                } finally {
+                    latch.countDown()
+                }
+            }
+        } catch (_: Throwable) {
+            return null
+        }
+        return try {
+            if (!latch.await(timeoutMs, TimeUnit.MILLISECONDS)) null else holder[0]
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            null
+        }
+    }
 
     @Synchronized
     fun ensureLoaded(): Boolean {
