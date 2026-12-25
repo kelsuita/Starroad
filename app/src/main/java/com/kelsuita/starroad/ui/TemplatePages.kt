@@ -244,6 +244,14 @@ internal fun TemplateEditPage(
             ?.let { Money.format(it.amountCents, showSymbol = false, grouping = false) }.orEmpty(),
     )
     val remarkState = rememberTextFieldState(existing?.remark.orEmpty())
+    val feeState = rememberTextFieldState(
+        existing?.takeIf { it.handlingFeeCents > 0L }
+            ?.let { Money.format(it.handlingFeeCents, showSymbol = false, grouping = false) }.orEmpty(),
+    )
+    val interestState = rememberTextFieldState(
+        existing?.takeIf { it.interestCents > 0L }
+            ?.let { Money.format(it.interestCents, showSymbol = false, grouping = false) }.orEmpty(),
+    )
 
     var detailType by remember { mutableIntStateOf(existing?.detailType ?: 0) }
     var currencyId by remember { mutableIntStateOf(existing?.currencyId ?: currentBook?.currencyId ?: 0) }
@@ -252,6 +260,8 @@ internal fun TemplateEditPage(
     var accountId by remember { mutableLongStateOf(existing?.accountId ?: 0L) }
     var account2Id by remember { mutableLongStateOf(existing?.account2Id ?: 0L) }
     var tagId by remember { mutableLongStateOf(existing?.tagId ?: 0L) }
+    var tagIdsCsv by remember { mutableStateOf(existing?.tagIds) }
+    var outIncludeHandlingFee by remember { mutableStateOf((existing?.outIncludeHandlingFee ?: 1) != 0) }
     var shopId by remember { mutableLongStateOf(existing?.shopId ?: 0L) }
     var isAutoSave by remember { mutableStateOf((existing?.isAutoSave ?: 0) != 0) }
     var bx by remember { mutableStateOf((existing?.bx ?: 0) == 1) }
@@ -296,6 +306,8 @@ internal fun TemplateEditPage(
         val small = smallCategories.firstOrNull { it.id == smallTypeId }
         val tag = tags.firstOrNull { it.id == tagId }
         val shop = shops.firstOrNull { it.id == shopId }
+        val parsedFee = Money.yuanStringToCents(feeState.text.toString())?.coerceAtLeast(0L) ?: 0L
+        val parsedInterest = Money.yuanStringToCents(interestState.text.toString())?.coerceAtLeast(0L) ?: 0L
         val entity = TemplateEntity(
             id = existing?.id ?: 0L,
             bookId = existing?.bookId ?: (currentBook?.id ?: 1L),
@@ -311,9 +323,14 @@ internal fun TemplateEditPage(
             account2Id = if (detailType in 2..3) account2Id else 0L,
             tagId = tagId,
             tagName = tag?.name,
+            tagIds = tagIdsCsv,
             shopId = shopId,
             shopName = shop?.name,
             remark = remarkState.text.toString().trim().ifEmpty { null },
+            preferentialCents = existing?.preferentialCents ?: 0L,
+            handlingFeeCents = if (detailType == 2) parsedFee else 0L,
+            outIncludeHandlingFee = if (outIncludeHandlingFee) 1 else 0,
+            interestCents = if (detailType == 3) parsedInterest else 0L,
             isPre = if (detailType in 0..1 && isPre) 1 else 0,
             bx = if (detailType == 0 && !isPre && bx) 1 else 0,
             isReimbursement = if (detailType in 0..1 && isReimbursement) 1 else 0,
@@ -402,6 +419,24 @@ internal fun TemplateEditPage(
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (detailType == 2) {
+                        TextField(
+                            state = feeState,
+                            label = tr("cycle.field.handling_fee"),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (detailType == 3) {
+                        TextField(
+                            state = interestState,
+                            label = tr("cycle.field.interest"),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
 
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         if (detailType in 0..1) {
@@ -485,6 +520,13 @@ internal fun TemplateEditPage(
                             checked = isNotInclude,
                             onCheckedChange = { isNotInclude = it },
                         )
+                        if (detailType == 2) {
+                            SwitchPreference(
+                                title = tr("cycle.switch.fee_outside"),
+                                checked = outIncludeHandlingFee,
+                                onCheckedChange = { outIncludeHandlingFee = it },
+                            )
+                        }
                     }
 
                     Button(
@@ -542,7 +584,10 @@ internal fun TemplateEditPage(
         title = tr("picker.tag.title"),
         items = tags.map { Triple(it.id, it.name, null) },
         selectedId = tagId,
-        onSelect = { tagId = it },
+        onSelect = {
+            tagId = it
+            tagIdsCsv = if (it > 0L) it.toString() else null
+        },
         onDismiss = { showTagPicker = false },
     )
     SimpleItemPickerSheet(

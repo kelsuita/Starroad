@@ -6,6 +6,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -595,7 +597,7 @@ private fun SummaryCell(label: String, value: String, color: androidx.compose.ui
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailListRow(
     detail: DetailEntity,
@@ -655,6 +657,7 @@ internal fun DetailListRow(
         else -> ""
     }
     val hasRefund = detail.detailType in 0..1 && detail.refundAmountCents > 0L
+    val showRefundPill = isExpense && hasRefund
     val hasPreferential = isExpense && detail.preferentialAmountCents > 0L
     val netCents = if (hasRefund) {
         (abs(detail.amountCents) - detail.refundAmountCents).coerceAtLeast(0L)
@@ -737,33 +740,40 @@ internal fun DetailListRow(
                             maxLines = 1,
                         )
                     }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         if (hasPreferential) {
                             DetailMetaPill(
-                                text = "优惠${Money.format(detail.preferentialAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden)}",
+                                text = tr(
+                                    "detail.list.pill_discount",
+                                    Money.format(detail.preferentialAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden),
+                                ),
                                 color = incomeColor(),
                             )
                         }
-                        if (hasRefund) {
+                        if (showRefundPill) {
                             DetailMetaPill(
-                                text = "已退${Money.format(detail.refundAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden)}",
+                                text = tr(
+                                    "detail.list.pill_refunded",
+                                    Money.format(detail.refundAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden),
+                                ),
                                 color = incomeColor(),
                             )
                         }
                         if (detail.bx == 1 || detail.bx == 2) {
                             ReimbursementStatusBadge(bx = detail.bx)
                         }
-                        if (detail.isNotInclude != 0) {
+                        if (detail.isNotInclude != 0 || detail.isReimbursement != 0) {
+                            val includeText = when {
+                                detail.isNotInclude != 0 && detail.isReimbursement != 0 ->
+                                    tr("detail.list.pill_not_include_budget")
+                                detail.isNotInclude != 0 -> tr("detail.list.pill_not_include")
+                                else -> tr("detail.list.pill_not_budget")
+                            }
                             DetailMetaPill(
-                                text = "不计入",
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        } else if (detail.isReimbursement != 0) {
-                            DetailMetaPill(
-                                text = "不计预算",
+                                text = includeText,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
                         }
