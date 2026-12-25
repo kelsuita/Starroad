@@ -412,7 +412,7 @@ object BackupArchive {
             // Insert parents before children
             database.appConfigDao().putAll(data.appConfig)
             database.bookDao().insertAll(data.books)
-            database.currencyDao().insertAll(data.currencies)
+            database.currencyDao().insertAllPreservingIds(data.currencies)
             database.accountDao().insertGroups(data.accountGroups)
             database.accountDao().insertAccounts(data.accounts)
             database.categoryDao().insertBigAll(data.categoryBig)

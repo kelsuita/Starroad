@@ -86,7 +86,7 @@ class LchImportRepository(
             database.appConfigDao().clearAll()
 
             // Insert in dependency order preserving original IDs
-            database.currencyDao().insertAll(data.currencies)
+            database.currencyDao().insertAllPreservingIds(data.currencies)
             database.bookDao().insertAll(data.books)
             database.accountDao().insertGroups(data.accountGroups)
             database.accountDao().insertAccounts(data.accounts)

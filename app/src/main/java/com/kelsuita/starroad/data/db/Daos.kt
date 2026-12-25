@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
@@ -116,6 +117,82 @@ interface CurrencyDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertIgnoreAll(items: List<CurrencyEntity>)
+
+    // Room treats id == 0L as unset for @PrimaryKey(autoGenerate = true), turning CNY (id = 0)
+    // into an auto-generated ID that gets overwritten by USD (id = 1) or misplaced. Explicit SQL
+    // INSERT binds literal 0 so CNY always keeps id = 0.
+    @Query(
+        """
+        INSERT OR REPLACE INTO currency (id, code, name, rate, is_auto, is_custom, is_used, sort_order, is_deleted)
+        VALUES (:id, :code, :name, :rate, :isAuto, :isCustom, :isUsed, :sortOrder, :isDeleted)
+        """,
+    )
+    suspend fun upsertExact(
+        id: Long,
+        code: String,
+        name: String,
+        rate: Double,
+        isAuto: Int,
+        isCustom: Int,
+        isUsed: Int,
+        sortOrder: Long,
+        isDeleted: Int,
+    )
+
+    @Query(
+        """
+        INSERT OR IGNORE INTO currency (id, code, name, rate, is_auto, is_custom, is_used, sort_order, is_deleted)
+        VALUES (:id, :code, :name, :rate, :isAuto, :isCustom, :isUsed, :sortOrder, :isDeleted)
+        """,
+    )
+    suspend fun insertIgnoreExact(
+        id: Long,
+        code: String,
+        name: String,
+        rate: Double,
+        isAuto: Int,
+        isCustom: Int,
+        isUsed: Int,
+        sortOrder: Long,
+        isDeleted: Int,
+    )
+
+    @Query("DELETE FROM currency WHERE code = 'CNY' AND id != 0")
+    suspend fun deleteMisplacedCnyRows()
+
+    @Transaction
+    suspend fun insertAllPreservingIds(items: List<CurrencyEntity>) {
+        for (item in items) {
+            upsertExact(
+                id = item.id,
+                code = item.code,
+                name = item.name,
+                rate = item.rate,
+                isAuto = item.isAuto,
+                isCustom = item.isCustom,
+                isUsed = item.isUsed,
+                sortOrder = item.sortOrder,
+                isDeleted = item.isDeleted,
+            )
+        }
+    }
+
+    @Transaction
+    suspend fun insertIgnoreAllPreservingIds(items: List<CurrencyEntity>) {
+        for (item in items) {
+            insertIgnoreExact(
+                id = item.id,
+                code = item.code,
+                name = item.name,
+                rate = item.rate,
+                isAuto = item.isAuto,
+                isCustom = item.isCustom,
+                isUsed = item.isUsed,
+                sortOrder = item.sortOrder,
+                isDeleted = item.isDeleted,
+            )
+        }
+    }
 
     @Query("DELETE FROM currency")
     suspend fun clearAll()

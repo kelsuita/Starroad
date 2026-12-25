@@ -53,7 +53,8 @@ object DatabaseSeeder {
     suspend fun seedIfNeeded(db: StarroadDatabase, nowMs: Long = System.currentTimeMillis()) {
         db.withTransaction {
             db.appConfigDao().insertIfAbsent(defaultConfigEntries())
-            db.currencyDao().insertIgnoreAll(builtInCurrencies())
+            db.currencyDao().deleteMisplacedCnyRows()
+            db.currencyDao().insertIgnoreAllPreservingIds(builtInCurrencies())
 
             val existingBook = db.bookDao().getById(1L)
             if (existingBook == null) {
