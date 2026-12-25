@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -28,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
@@ -597,6 +600,7 @@ internal fun DetailListRow(
     val isExpense = detail.detailType == 0
     val isIncome = detail.detailType == 1
     val amountColor = when {
+        detail.bx != 0 -> MiuixTheme.colorScheme.onSurfaceVariantSummary
         isExpense -> expenseColor()
         isIncome -> incomeColor()
         else -> MiuixTheme.colorScheme.onSurface
@@ -672,12 +676,20 @@ internal fun DetailListRow(
                 }
             },
             endActions = {
-                Text(
-                    text = amtText,
-                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                    color = amountColor,
-                    maxLines = 1,
-                )
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = amtText,
+                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                        color = amountColor,
+                        maxLines = 1,
+                    )
+                    if (detail.bx == 1 || detail.bx == 2) {
+                        ReimbursementStatusBadge(bx = detail.bx)
+                    }
+                }
             },
             bottomAction = remarkText?.let { remark ->
                 {
@@ -691,6 +703,25 @@ internal fun DetailListRow(
                     )
                 }
             },
+        )
+    }
+}
+
+@Composable
+internal fun ReimbursementStatusBadge(bx: Int) {
+    val isPending = bx == 1
+    val accent = if (isPending) SettingsAccents.Orange else SettingsAccents.Green
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(accent.copy(alpha = 0.14f))
+            .padding(horizontal = 6.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = tr(if (isPending) "reimburse.tab_pending" else "reimburse.tab_completed"),
+            style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
+            color = accent,
+            maxLines = 1,
         )
     }
 }

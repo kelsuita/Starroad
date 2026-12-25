@@ -578,6 +578,7 @@ internal fun HomePage(
                                                 val isExpense = item.detailType == 0
                                                 val isIncome = item.detailType == 1
                                                 val amountColor = when {
+                                                    item.bx != 0 -> MiuixTheme.colorScheme.onSurfaceVariantSummary
                                                     isExpense -> expenseColor()
                                                     isIncome -> incomeColor()
                                                     else -> MiuixTheme.colorScheme.onSurface
@@ -629,12 +630,20 @@ internal fun HomePage(
                                                         )
                                                     },
                                                     endActions = {
-                                                        Text(
-                                                            text = amtText,
-                                                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                                            color = amountColor,
-                                                            maxLines = 1,
-                                                        )
+                                                        Column(
+                                                            horizontalAlignment = Alignment.End,
+                                                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                                                        ) {
+                                                            Text(
+                                                                text = amtText,
+                                                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                                                color = amountColor,
+                                                                maxLines = 1,
+                                                            )
+                                                            if (item.bx == 1 || item.bx == 2) {
+                                                                ReimbursementStatusBadge(bx = item.bx)
+                                                            }
+                                                        }
                                                     },
                                                     bottomAction = remarkText?.let { remark ->
                                                         {
