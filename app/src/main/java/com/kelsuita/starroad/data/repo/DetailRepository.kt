@@ -204,12 +204,15 @@ class DetailRepository(private val database: StarroadDatabase) {
 
             val acc1 = database.accountDao().getById(form.accountId)
             val acc1Rate = acc1?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
-            val acc1Amount = Money.convert(form.amountCents, inputRate, acc1Rate)
+            val acc1Amount = form.overrideAccountAmountCents?.takeIf { it > 0L }
+                ?: Money.convert(form.amountCents, inputRate, acc1Rate)
+            val finalBookAmount = form.overrideBookAmountCents?.takeIf { it > 0L } ?: bookAmount
 
             val acc2Amount = if (form.detailType == 2 || form.detailType == 3) {
                 val acc2 = database.accountDao().getById(form.account2Id)
                 val acc2Rate = acc2?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
-                Money.convert(form.amountCents, inputRate, acc2Rate)
+                form.overrideAccount2AmountCents?.takeIf { it > 0L }
+                    ?: Money.convert(form.amountCents, inputRate, acc2Rate)
             } else {
                 acc1Amount
             }
@@ -220,13 +223,13 @@ class DetailRepository(private val database: StarroadDatabase) {
                 timeMs = form.timeMs,
                 detailType = form.detailType,
                 source = existing?.source ?: form.source,
-                amountCents = bookAmount,
+                amountCents = finalBookAmount,
                 baseCurrencyId = baseCurrencyId,
                 currencyId = form.currencyId,
                 currencyAmountCents = form.amountCents,
                 accountAmountCents = acc1Amount,
                 accountAmount2Cents = acc2Amount,
-                baseCurrencyAmountCents = bookAmount,
+                baseCurrencyAmountCents = finalBookAmount,
                 currencyRate = existing?.currencyRate ?: 0.0,
                 isReimbursement = if (form.isReimbursement) 1 else 0,
                 bx = form.bx,

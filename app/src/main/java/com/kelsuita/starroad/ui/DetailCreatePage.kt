@@ -184,6 +184,9 @@ internal fun DetailCreatePage(
     var selectedAccount2Id by rememberSaveable { mutableLongStateOf(0L) }
     var multiAccounts by remember { mutableStateOf<List<AccountAllocation>>(emptyList()) }
     var currencyId by rememberSaveable { mutableIntStateOf(currentBook?.currencyId ?: 0) }
+    var overrideBookAmountCents by remember { mutableStateOf<Long?>(null) }
+    var overrideAccountAmountCents by remember { mutableStateOf<Long?>(null) }
+    var overrideAccount2AmountCents by remember { mutableStateOf<Long?>(null) }
     var timeMs by rememberSaveable { mutableLongStateOf(initialDateMs ?: System.currentTimeMillis()) }
     var borrowDateMs by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
     var selectedTagId by rememberSaveable { mutableLongStateOf(0L) }
@@ -466,6 +469,9 @@ internal fun DetailCreatePage(
             detailType = detailType,
             amountCents = cents,
             currencyId = currencyId,
+            overrideBookAmountCents = overrideBookAmountCents,
+            overrideAccountAmountCents = overrideAccountAmountCents,
+            overrideAccount2AmountCents = overrideAccount2AmountCents,
             timeMs = timeMs,
             bigTypeId = selectedBigId,
             smallTypeId = selectedSmallId,
@@ -1263,13 +1269,29 @@ internal fun DetailCreatePage(
         },
         onDismiss = { showDatePicker = false },
     )
-    SimpleItemPickerSheet(
+    // Detail Currency Page Sheet (mirrors Xiaoxing DetailCurrencyActivity)
+    DetailCurrencySheet(
         show = showCurrencyPicker,
-        title = tr("picker.currency.title"),
-        items = MasterDataRules.selectableCurrencies(currencies.values, currencyId).map { Triple(it.id, it.name, it.code) },
-        selectedId = currencyId.toLong(),
-        allowClear = false,
-        onSelect = { currencyId = it.toInt() },
+        detailType = detailType,
+        currentCurrencyId = currencyId,
+        currentAmountCents = calcState.amountCentsOrNull() ?: 0L,
+        bookCurrencyId = currentBook?.currencyId ?: 0,
+        account1CurrencyId = selectedAcc1?.currencyId ?: 0,
+        account2CurrencyId = selectedAcc2?.currencyId ?: 0,
+        currencies = currencies,
+        initialBookAmountCents = overrideBookAmountCents,
+        initialAccount1AmountCents = overrideAccountAmountCents,
+        initialAccount2AmountCents = overrideAccount2AmountCents,
+        onSave = { nextCurId, nextCurAmt, nextBookAmt, nextAcc1Amt, nextAcc2Amt ->
+            currencyId = nextCurId
+            if (nextCurAmt > 0L) {
+                calcState = CalculatorEngine.fromCents(nextCurAmt)
+            }
+            overrideBookAmountCents = nextBookAmt
+            overrideAccountAmountCents = nextAcc1Amt
+            overrideAccount2AmountCents = nextAcc2Amt
+            showCurrencyPicker = false
+        },
         onDismiss = { showCurrencyPicker = false },
     )
     SimpleItemPickerSheet(
@@ -1297,16 +1319,17 @@ internal fun DetailCreatePage(
         onDismiss = { showMemberPicker = false },
     )
 
-    // Discount input dialog
-    AmountInputDialog(
+    // Xiaoxing-style Preferential / Discount dialog (supports both "优惠" and "原价" input modes)
+    XiaoxingPreferentialDialog(
         show = showDiscountDialog,
-        title = tr("detail.create.discount_title"),
-        label = tr("detail.create.discount_label"),
-        state = discountInput,
+        actualAmountCents = calcState.amountCentsOrNull() ?: 0L,
+        initialPreferentialCents = preferentialCents,
+        currencyCode = selectedCurrency?.code ?: "CNY",
         onConfirm = { cents ->
-            preferentialCents = (cents ?: 0L).coerceAtLeast(0L)
+            preferentialCents = cents.coerceAtLeast(0L)
             showDiscountDialog = false
         },
+        onInvalidRaw = { onShowNotice("原价不能低于实付金额") },
         onDismiss = { showDiscountDialog = false },
     )
 
@@ -1611,6 +1634,251 @@ internal fun DetailCreatePage(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun DetailCurrencySheet(
+    show: Boolean,
+    detailType: Int,
+    currentCurrencyId: Int,
+    currentAmountCents: Long,
+    bookCurrencyId: Int,
+    account1CurrencyId: Int,
+    account2CurrencyId: Int,
+    currencies: Map<Int, CurrencyEntity>,
+    initialBookAmountCents: Long?,
+    initialAccount1AmountCents: Long?,
+    initialAccount2AmountCents: Long?,
+    onSave: (Int, Long, Long?, Long?, Long?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val curList = remember(currencies, currentCurrencyId) {
+        MasterDataRules.selectableCurrencies(currencies.values, currentCurrencyId)
+    }
+    var draftCurId by remember(show, currentCurrencyId) { mutableIntStateOf(currentCurrencyId) }
+    val curAmtState = rememberTextFieldState()
+    val bookAmtState = rememberTextFieldState()
+    val acc1AmtState = rememberTextFieldState()
+    val acc2AmtState = rememberTextFieldState()
+
+    fun recalcConverted(fromCurId: Int, amtCents: Long) {
+        val fromRate = currencies[fromCurId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+        val bookRate = currencies[bookCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+        val acc1Rate = currencies[account1CurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+        val acc2Rate = currencies[account2CurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+        bookAmtState.setTextAndPlaceCursorAtEnd(
+            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, bookRate), showSymbol = false, grouping = false) else "",
+        )
+        acc1AmtState.setTextAndPlaceCursorAtEnd(
+            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, acc1Rate), showSymbol = false, grouping = false) else "",
+        )
+        acc2AmtState.setTextAndPlaceCursorAtEnd(
+            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, acc2Rate), showSymbol = false, grouping = false) else "",
+        )
+    }
+
+    LaunchedEffect(show) {
+        if (show) {
+            draftCurId = currentCurrencyId
+            curAmtState.setTextAndPlaceCursorAtEnd(
+                if (currentAmountCents > 0L) Money.format(currentAmountCents, showSymbol = false, grouping = false) else "",
+            )
+            recalcConverted(currentCurrencyId, currentAmountCents)
+            initialBookAmountCents?.takeIf { it > 0L }?.let {
+                bookAmtState.setTextAndPlaceCursorAtEnd(Money.format(it, showSymbol = false, grouping = false))
+            }
+            initialAccount1AmountCents?.takeIf { it > 0L }?.let {
+                acc1AmtState.setTextAndPlaceCursorAtEnd(Money.format(it, showSymbol = false, grouping = false))
+            }
+            initialAccount2AmountCents?.takeIf { it > 0L }?.let {
+                acc2AmtState.setTextAndPlaceCursorAtEnd(Money.format(it, showSymbol = false, grouping = false))
+            }
+        }
+    }
+
+    val draftCurCode = currencies[draftCurId]?.code ?: "CNY"
+    val bookCurCode = currencies[bookCurrencyId]?.code ?: "CNY"
+    val acc1CurCode = currencies[account1CurrencyId]?.code ?: "CNY"
+    val acc2CurCode = currencies[account2CurrencyId]?.code ?: "CNY"
+    val showBookRow = draftCurId != bookCurrencyId
+    val showAcc1Row = draftCurId != account1CurrencyId && account1CurrencyId != bookCurrencyId
+    val showAcc2Row = detailType in 2..3 && draftCurId != account2CurrencyId && account2CurrencyId != bookCurrencyId
+
+    AppBottomSheet(
+        show = show,
+        title = "明细币种",
+        onDismissRequest = onDismiss,
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.76f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = p.calculateTopPadding() + 8.dp,
+                    bottom = p.calculateBottomPadding() + 20.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                if (curList.isNotEmpty()) {
+                    val curIdx = curList.indexOfFirst { it.id.toInt() == draftCurId }.coerceAtLeast(0)
+                    AppDropdownPreference(
+                        title = "币种",
+                        items = curList.map { "${it.name} (${it.code})" },
+                        selectedIndex = curIdx,
+                        onSelectedIndexChange = { idx ->
+                            val picked = curList.getOrNull(idx)?.id?.toInt() ?: return@AppDropdownPreference
+                            draftCurId = picked
+                            val curCents = Money.yuanStringToCents(curAmtState.text.toString()) ?: currentAmountCents
+                            recalcConverted(picked, curCents)
+                        },
+                    )
+                }
+            }
+            SheetTextField(
+                state = curAmtState,
+                label = "金额（$draftCurCode）",
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (showBookRow) {
+                SheetTextField(
+                    state = bookAmtState,
+                    label = "折合本位币（$bookCurCode）",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (showAcc1Row) {
+                SheetTextField(
+                    state = acc1AmtState,
+                    label = "折合账户币种（$acc1CurCode）",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (showAcc2Row) {
+                SheetTextField(
+                    state = acc2AmtState,
+                    label = "折合转入账户币种（$acc2CurCode）",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (showBookRow || showAcc1Row || showAcc2Row) {
+                Text(
+                    text = "若折合金额与实际入账不符，可直接手动修正上方数值",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            Button(
+                onClick = {
+                    val nextCurAmt = Money.yuanStringToCents(curAmtState.text.toString()) ?: currentAmountCents
+                    val nextBook = if (showBookRow) Money.yuanStringToCents(bookAmtState.text.toString()) else null
+                    val nextAcc1 = if (showAcc1Row) Money.yuanStringToCents(acc1AmtState.text.toString()) else null
+                    val nextAcc2 = if (showAcc2Row) Money.yuanStringToCents(acc2AmtState.text.toString()) else null
+                    onSave(draftCurId, nextCurAmt, nextBook, nextAcc1, nextAcc2)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun XiaoxingPreferentialDialog(
+    show: Boolean,
+    actualAmountCents: Long,
+    initialPreferentialCents: Long,
+    currencyCode: String,
+    onConfirm: (Long) -> Unit,
+    onInvalidRaw: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var inputMode by remember(show) { mutableIntStateOf(0) } // 0 = 优惠金额, 1 = 原价
+    val inputState = rememberTextFieldState()
+
+    LaunchedEffect(show, inputMode) {
+        if (show) {
+            val initVal = if (inputMode == 0) {
+                initialPreferentialCents.takeIf { it > 0L }
+            } else {
+                (actualAmountCents + initialPreferentialCents).takeIf { it > 0L }
+            }
+            inputState.setTextAndPlaceCursorAtEnd(
+                initVal?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+            )
+        }
+    }
+
+    val typedCents = Money.yuanStringToCents(inputState.text.toString()) ?: 0L
+    val computedPref = if (inputMode == 0) {
+        typedCents.coerceAtLeast(0L)
+    } else {
+        (typedCents - actualAmountCents).coerceAtLeast(0L)
+    }
+    val computedRaw = actualAmountCents + computedPref
+
+    AppDialog(
+        show = show,
+        title = "支出优惠",
+        summary = "可在「搜索 - 筛选」中查看优惠汇总，列表将自动以灰字删除线展示原价",
+        onDismissRequest = onDismiss,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SegmentedTypeRow(
+                tabs = listOf("输入优惠", "输入原价"),
+                selectedIndex = inputMode,
+                onSelect = { inputMode = it },
+                insideCard = true,
+            )
+            SheetCard {
+                SheetTextField(
+                    state = inputState,
+                    label = if (inputMode == 0) "请输入优惠金额（$currencyCode）" else "输入原价，自动计算优惠金额",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (computedPref > 0L || actualAmountCents > 0L) {
+                Text(
+                    text = "优惠 ${Money.format(computedPref, currencyCode)} = 原价 ${Money.format(computedRaw, currencyCode)} - 实付 ${Money.format(actualAmountCents, currencyCode)}",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(
+                    text = "无优惠",
+                    onClick = { onConfirm(0L) },
+                    modifier = Modifier.weight(1f),
+                )
+                DialogTextButton(
+                    text = tr("common.confirm"),
+                    onClick = {
+                        if (inputMode == 1 && typedCents > 0L && typedCents < actualAmountCents) {
+                            onInvalidRaw()
+                        } else {
+                            onConfirm(computedPref)
+                        }
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
     }
 }
 
