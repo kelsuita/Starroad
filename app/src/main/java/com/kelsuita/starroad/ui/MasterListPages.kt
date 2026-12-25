@@ -373,10 +373,6 @@ internal fun CurrencyManagePage(
 
     var rateConfig by remember { mutableStateOf(CurrencyRateService.loadConfig(context)) }
     var syncingRates by remember { mutableStateOf(false) }
-    var showMastercardSheet by remember { mutableStateOf(false) }
-    val mcKeyState = rememberTextFieldState(rateConfig.mastercardConsumerKey)
-    val mcPemState = rememberTextFieldState(rateConfig.mastercardPrivateKeyPem)
-    var mcSandbox by remember { mutableStateOf(rateConfig.mastercardSandbox) }
     val rateTimeFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
     fun syncNow() {
@@ -455,32 +451,20 @@ internal fun CurrencyManagePage(
                                         rateConfig = next
                                     },
                                 )
+                                val sourceOptions = listOf(
+                                    CurrencyRateSource.MASTERCARD to "万事达汇率（默认）",
+                                    CurrencyRateSource.OPEN_ER_API to "公开汇率 (open.er-api.com)",
+                                )
                                 AppDropdownPreference(
                                     title = "汇率数据源",
-                                    items = listOf("公开汇率 (open.er-api.com)", "万事达官方 API (Mastercard)"),
-                                    selectedIndex = rateConfig.source.id,
+                                    items = sourceOptions.map { it.second },
+                                    selectedIndex = sourceOptions.indexOfFirst { it.first == rateConfig.source }.coerceAtLeast(0),
                                     onSelectedIndexChange = { idx ->
-                                        val next = rateConfig.copy(source = CurrencyRateSource.fromId(idx))
+                                        val next = rateConfig.copy(source = sourceOptions[idx].first)
                                         CurrencyRateService.saveConfig(context, next)
                                         rateConfig = next
                                     },
                                 )
-                                if (rateConfig.source == CurrencyRateSource.MASTERCARD) {
-                                    ArrowPreference(
-                                        title = "万事达 API 凭据配置",
-                                        summary = if (rateConfig.mastercardConsumerKey.isNotBlank() && rateConfig.mastercardPrivateKeyPem.isNotBlank()) {
-                                            "已配置 Consumer Key 与 RSA 私钥"
-                                        } else {
-                                            "需填写 Consumer Key 与 PKCS#8 PEM 私钥"
-                                        },
-                                        onClick = {
-                                            mcKeyState.setTextAndPlaceCursorAtEnd(rateConfig.mastercardConsumerKey)
-                                            mcPemState.setTextAndPlaceCursorAtEnd(rateConfig.mastercardPrivateKeyPem)
-                                            mcSandbox = rateConfig.mastercardSandbox
-                                            showMastercardSheet = true
-                                        },
-                                    )
-                                }
                                 BasicComponent(
                                     title = if (syncingRates) "正在更新汇率…" else "立即更新汇率",
                                     summary = if (rateConfig.lastUpdatedMs > 0L) {
@@ -568,57 +552,6 @@ internal fun CurrencyManagePage(
                 }, Modifier.weight(1f), colors = ButtonDefaults.buttonColorsPrimary()) {
                     Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
                 }
-            }
-        }
-    }
-
-    AppBottomSheet(
-        show = showMastercardSheet,
-        title = "万事达官方 API 凭据",
-        onDismissRequest = { showMastercardSheet = false },
-    ) { p ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SheetTextField(
-                state = mcKeyState,
-                label = "Consumer Key",
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            SheetTextField(
-                state = mcPemState,
-                label = "RSA 私钥 (PKCS#8 PEM 内容)",
-                useLabelAsPlaceholder = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            SheetCard(insideMargin = PaddingValues(0.dp)) {
-                SwitchPreference(
-                    title = "使用 Sandbox 测试环境",
-                    checked = mcSandbox,
-                    onCheckedChange = { mcSandbox = it },
-                )
-            }
-            Button(
-                onClick = {
-                    val next = rateConfig.copy(
-                        mastercardConsumerKey = mcKeyState.text.toString().trim(),
-                        mastercardPrivateKeyPem = mcPemState.text.toString().trim(),
-                        mastercardSandbox = mcSandbox,
-                    )
-                    CurrencyRateService.saveConfig(context, next)
-                    rateConfig = next
-                    showMastercardSheet = false
-                    onShowNotice(tr("common.saved"))
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
             }
         }
     }
