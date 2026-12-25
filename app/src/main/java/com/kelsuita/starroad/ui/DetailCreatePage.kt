@@ -272,8 +272,9 @@ internal fun DetailCreatePage(
     var showIncludeDialog by remember { mutableStateOf(false) }
     var showCancelBxConfirm by remember { mutableStateOf(false) }
     val discountInput = rememberTextFieldState()
-    var showRefundDialog by remember { mutableStateOf(false) }
-    val refundInput = rememberTextFieldState()
+    var showRefundListSheet by remember { mutableStateOf(false) }
+    var showRefundEditorSheet by remember { mutableStateOf(false) }
+    var editingRefundIndex by remember { mutableIntStateOf(-1) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showTemplateSheet by remember { mutableStateOf(false) }
     var showSaveTemplateDialog by remember { mutableStateOf(false) }
@@ -906,7 +907,7 @@ internal fun DetailCreatePage(
                                 DetailActionIds.BORROW_DATE -> detailType == 3
                                 DetailActionIds.DISCOUNT, DetailActionIds.REIMBURSE, DetailActionIds.INSTALLMENT -> detailType == 0
                                 DetailActionIds.RECEIVABLE -> detailType in 0..1
-                                DetailActionIds.REFUND -> detailType in 0..1 && !isPre
+                                DetailActionIds.REFUND -> detailType in 0..1 && !isPre && multiAccounts.size < 2
                                 else -> true
                             }
                         }
@@ -1013,11 +1014,18 @@ internal fun DetailCreatePage(
                                     DetailActionIds.REFUND -> {
                                         val rTotal = refunds.sumOf { it.amountCents }
                                         ActionCapsule(
-                                            label = if (rTotal > 0L) tr("detail.create.refund_total", Money.format(rTotal)) else tr("detail.create.chip_refund"),
+                                            label = if (rTotal > 0L) tr("detail.create.refund_total", Money.format(rTotal, selectedCurrency?.code ?: "CNY")) else tr("detail.create.chip_refund"),
                                             selected = rTotal > 0L,
                                             onClick = {
-                                                refundInput.setTextAndPlaceCursorAtEnd("")
-                                                showRefundDialog = true
+                                                val mainAmt = calcState.amountCentsOrNull() ?: 0L
+                                                if (mainAmt <= 0L) {
+                                                    onShowNotice("请先输入金额")
+                                                } else if (refunds.isEmpty()) {
+                                                    editingRefundIndex = -1
+                                                    showRefundEditorSheet = true
+                                                } else {
+                                                    showRefundListSheet = true
+                                                }
                                             },
                                         )
                                     }
@@ -1336,32 +1344,57 @@ internal fun DetailCreatePage(
         onDismiss = { showDiscountDialog = false },
     )
 
-    // Add refund input dialog
-    AmountInputDialog(
-        show = showRefundDialog,
-        title = tr("detail.create.refund_add"),
-        label = tr("detail.create.refund_amount_label"),
-        state = refundInput,
-        onConfirm = { cents ->
-            if (cents == null || cents <= 0L) {
-                onShowNotice(tr("detail.error.invalid_refund"))
-            } else {
-                val totalNow = refunds.sumOf { it.amountCents } + cents
-                val mainAmt = calcState.amountCentsOrNull() ?: 0L
-                if (totalNow > mainAmt) {
-                    onShowNotice(tr("detail.error.refund_exceeds"))
-                } else {
-                    refunds = refunds + RefundDraft(
-                        amountCents = cents,
-                        accountId = selectedAccountId,
-                        timeMs = System.currentTimeMillis(),
-                        currencyId = currencyId,
-                    )
-                    showRefundDialog = false
-                }
-            }
+    // Xiaoxing-style refund list & editor sheets
+    DetailRefundListSheet(
+        show = showRefundListSheet,
+        detailType = detailType,
+        mainAmountCents = calcState.amountCentsOrNull() ?: 0L,
+        currencyCode = selectedCurrency?.code ?: "CNY",
+        refunds = refunds,
+        accounts = accounts,
+        onAddNew = {
+            showRefundListSheet = false
+            editingRefundIndex = -1
+            showRefundEditorSheet = true
         },
-        onDismiss = { showRefundDialog = false },
+        onEdit = { idx ->
+            showRefundListSheet = false
+            editingRefundIndex = idx
+            showRefundEditorSheet = true
+        },
+        onDelete = { idx ->
+            refunds = refunds.filterIndexed { i, _ -> i != idx }
+        },
+        onDismiss = { showRefundListSheet = false },
+    )
+
+    DetailRefundEditorSheet(
+        show = showRefundEditorSheet,
+        detailType = detailType,
+        mainAmountCents = calcState.amountCentsOrNull() ?: 0L,
+        existingOtherRefundsCents = refunds.filterIndexed { i, _ -> i != editingRefundIndex }.sumOf { it.amountCents },
+        initialDraft = refunds.getOrNull(editingRefundIndex),
+        defaultAccountId = selectedAccountId,
+        currencyId = currencyId,
+        currencyCode = selectedCurrency?.code ?: "CNY",
+        accounts = accounts,
+        isEditMode = editingRefundIndex in refunds.indices,
+        onSave = { draft ->
+            refunds = if (editingRefundIndex in refunds.indices) {
+                refunds.mapIndexed { i, old -> if (i == editingRefundIndex) draft else old }
+            } else {
+                refunds + draft
+            }
+            showRefundEditorSheet = false
+        },
+        onDelete = {
+            if (editingRefundIndex in refunds.indices) {
+                refunds = refunds.filterIndexed { i, _ -> i != editingRefundIndex }
+            }
+            showRefundEditorSheet = false
+        },
+        onError = onShowNotice,
+        onDismiss = { showRefundEditorSheet = false },
     )
 
     AppDialog(
@@ -1958,6 +1991,276 @@ private fun AmountInputDialog(
             onConfirm = { onConfirm(Money.yuanStringToCents(state.text.toString())) },
         )
     }
+}
+
+@Composable
+private fun DetailRefundListSheet(
+    show: Boolean,
+    detailType: Int,
+    mainAmountCents: Long,
+    currencyCode: String,
+    refunds: List<RefundDraft>,
+    accounts: List<AccountEntity>,
+    onAddNew: () -> Unit,
+    onEdit: (Int) -> Unit,
+    onDelete: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val accountMap = remember(accounts) { accounts.associateBy { it.id } }
+    val dtFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
+    val sumCents = refunds.sumOf { it.amountCents }
+    val remainCents = (mainAmountCents - sumCents).coerceAtLeast(0L)
+    val isIncomeRefund = detailType == 1
+    val subtitle = when {
+        sumCents <= 0L -> "暂无退款记录"
+        remainCents == 0L -> "已全额退款 ${Money.format(sumCents, currencyCode)}"
+        else -> "已退款 ${Money.format(sumCents, currencyCode)} · 剩余可退 ${Money.format(remainCents, currencyCode)}"
+    }
+
+    AppBottomSheet(
+        show = show,
+        title = "退款明细",
+        onDismissRequest = onDismiss,
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = p.calculateTopPadding() + 8.dp,
+                    bottom = p.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = subtitle,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            if (refunds.isNotEmpty()) {
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
+                    refunds.forEachIndexed { idx, r ->
+                        val accName = accountMap[r.accountId]?.name ?: tr("detail.create.account")
+                        val timeText = dtFmt.format(Date(r.timeMs))
+                        val summaryLine = buildString {
+                            append(accName)
+                            append(" · ")
+                            append(timeText)
+                            if (r.remark.isNotBlank()) {
+                                append("  ")
+                                append(r.remark)
+                            }
+                        }
+                        val sign = if (isIncomeRefund) "-" else "+"
+                        val amtColor = if (isIncomeRefund) expenseColor() else incomeColor()
+                        BasicComponent(
+                            title = "$sign${Money.format(r.amountCents, currencyCode)}",
+                            summary = summaryLine,
+                            endActions = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "编辑",
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = amtColor,
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    IconButton(onClick = { onDelete(idx) }) {
+                                        Icon(iconClose, tr("common.delete"), modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            },
+                            onClick = { onEdit(idx) },
+                        )
+                    }
+                }
+            }
+            if (remainCents > 0L) {
+                Button(
+                    onClick = onAddNew,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("添加退款", color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailRefundEditorSheet(
+    show: Boolean,
+    detailType: Int,
+    mainAmountCents: Long,
+    existingOtherRefundsCents: Long,
+    initialDraft: RefundDraft?,
+    defaultAccountId: Long,
+    currencyId: Int,
+    currencyCode: String,
+    accounts: List<AccountEntity>,
+    isEditMode: Boolean,
+    onSave: (RefundDraft) -> Unit,
+    onDelete: () -> Unit,
+    onError: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val activeAccounts = remember(accounts) { accounts.filter { it.isDeleted == 0 && it.isHidden == 0 } }
+    val maxAllowedCents = (mainAmountCents - existingOtherRefundsCents).coerceAtLeast(0L)
+    val amountState = rememberTextFieldState()
+    val remarkState = rememberTextFieldState()
+    var accountId by remember { mutableLongStateOf(defaultAccountId) }
+    var refundTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var showAccountChooser by remember { mutableStateOf(false) }
+    var showRefundDatePicker by remember { mutableStateOf(false) }
+    val dtFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
+
+    LaunchedEffect(show, initialDraft, defaultAccountId, maxAllowedCents) {
+        if (show) {
+            val initAmt = initialDraft?.amountCents ?: maxAllowedCents
+            amountState.setTextAndPlaceCursorAtEnd(
+                if (initAmt > 0L) Money.format(initAmt, showSymbol = false, grouping = false) else "",
+            )
+            remarkState.setTextAndPlaceCursorAtEnd(initialDraft?.remark.orEmpty())
+            accountId = initialDraft?.accountId?.takeIf { it > 0L }
+                ?: defaultAccountId.takeIf { it > 0L }
+                ?: activeAccounts.firstOrNull()?.id
+                ?: 0L
+            refundTimeMs = initialDraft?.timeMs ?: System.currentTimeMillis()
+            showAccountChooser = false
+            showRefundDatePicker = false
+        }
+    }
+
+    val selectedAccountName = accounts.firstOrNull { it.id == accountId }?.name ?: "请选择账户"
+    val isIncomeRefund = detailType == 1
+
+    AppBottomSheet(
+        show = show,
+        title = if (isEditMode) "编辑退款" else "新增退款",
+        onDismissRequest = onDismiss,
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.8f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = p.calculateTopPadding() + 8.dp,
+                    bottom = p.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            SheetCard {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SheetTextField(
+                        state = amountState,
+                        label = "退款金额（$currencyCode，最多 ${Money.format(maxAllowedCents, currencyCode)}）",
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+            SheetCard(insideMargin = PaddingValues(0.dp)) {
+                BasicComponent(
+                    title = if (isIncomeRefund) "付款账户" else "退款账户",
+                    endActions = {
+                        Text(selectedAccountName, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                    },
+                    onClick = { showAccountChooser = !showAccountChooser },
+                )
+                if (showAccountChooser) {
+                    activeAccounts.forEach { acc ->
+                        BasicComponent(
+                            title = acc.name,
+                            endActions = {
+                                if (acc.id == accountId) {
+                                    Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                                }
+                            },
+                            onClick = {
+                                accountId = acc.id
+                                showAccountChooser = false
+                            },
+                        )
+                    }
+                }
+                BasicComponent(
+                    title = "退款时间",
+                    endActions = {
+                        Text(dtFmt.format(Date(refundTimeMs)), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                    },
+                    onClick = { showRefundDatePicker = true },
+                )
+            }
+            SheetCard {
+                SheetTextField(
+                    state = remarkState,
+                    label = "备注（可选）",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (isEditMode) {
+                    TextButton(
+                        text = tr("common.delete"),
+                        onClick = onDelete,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    TextButton(
+                        text = tr("common.cancel"),
+                        onClick = onDismiss,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Button(
+                    onClick = {
+                        val cents = Money.yuanStringToCents(amountState.text.toString())
+                        when {
+                            cents == null || cents <= 0L -> onError(tr("detail.error.invalid_refund"))
+                            cents > maxAllowedCents -> onError(tr("detail.error.refund_exceeds"))
+                            accountId <= 0L -> onError("请选择退款账户")
+                            else -> onSave(
+                                RefundDraft(
+                                    amountCents = cents,
+                                    accountId = accountId,
+                                    timeMs = refundTimeMs,
+                                    remark = remarkState.text.toString().trim(),
+                                    currencyId = currencyId,
+                                ),
+                            )
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+
+    DateTimePickerSheet(
+        show = showRefundDatePicker,
+        initialTimeMs = refundTimeMs,
+        initialTab = 0,
+        onConfirm = { picked ->
+            refundTimeMs = picked
+            showRefundDatePicker = false
+        },
+        onDismiss = { showRefundDatePicker = false },
+    )
 }
 
 private data class CategoryDefaultEntry(
