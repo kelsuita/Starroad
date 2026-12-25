@@ -566,6 +566,13 @@ internal fun TemplateEditPage(
         canMulti = false,
         totalAmountCents = 0L,
         initialMulti = emptyList(),
+        masterRepo = masterRepo,
+        bookId = currentBook?.id ?: 1L,
+        defaultCurrencyId = currentBook?.currencyId ?: 0,
+        onAccountCreated = { acc ->
+            if (pickingAccount2) account2Id = acc.id else accountId = acc.id
+        },
+        onShowNotice = onShowNotice,
         onSelectSingle = { acc -> if (pickingAccount2) account2Id = acc.id else accountId = acc.id },
         onConfirmMulti = {},
         onDismiss = { showAccountPicker = false },
@@ -584,6 +591,18 @@ internal fun TemplateEditPage(
         title = tr("picker.tag.title"),
         items = tags.map { Triple(it.id, it.name, null) },
         selectedId = tagId,
+        addNewLabel = tr("detail.picker.add_tag"),
+        onAddNew = { name ->
+            val repo = masterRepo ?: return@SimpleItemPickerSheet
+            scope.launch {
+                val id = repo.saveTag(TagEntity(bookId = currentBook?.id ?: 1L, name = name))
+                if (id > 0L) {
+                    tagId = id
+                    tagIdsCsv = id.toString()
+                    onShowNotice(tr("common.saved"))
+                }
+            }
+        },
         onSelect = {
             tagId = it
             tagIdsCsv = if (it > 0L) it.toString() else null
@@ -595,6 +614,17 @@ internal fun TemplateEditPage(
         title = tr("picker.shop.title"),
         items = shops.map { Triple(it.id, it.name, null) },
         selectedId = shopId,
+        addNewLabel = tr("picker.shop.add_new"),
+        onAddNew = { name ->
+            val repo = masterRepo ?: return@SimpleItemPickerSheet
+            scope.launch {
+                val id = repo.saveShop(ShopEntity(bookId = currentBook?.id ?: 1L, name = name))
+                if (id > 0L) {
+                    shopId = id
+                    onShowNotice(tr("common.saved"))
+                }
+            }
+        },
         onSelect = { shopId = it },
         onDismiss = { showShopPicker = false },
     )

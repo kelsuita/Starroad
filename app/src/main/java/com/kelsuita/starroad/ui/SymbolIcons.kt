@@ -23,6 +23,7 @@ import top.yukonga.miuix.kmp.icon.symbol.GridView
 import top.yukonga.miuix.kmp.icon.symbol.Hide
 import top.yukonga.miuix.kmp.icon.symbol.HomeScreen
 import top.yukonga.miuix.kmp.icon.symbol.Import
+import top.yukonga.miuix.kmp.icon.symbol.Location
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.More
@@ -79,6 +80,7 @@ internal val iconStore: ImageVector by lazy { MiuixIcons.Symbol.Store.toImageVec
 internal val iconTags: ImageVector by lazy { MiuixIcons.Symbol.Tags.toImageVector() }
 internal val iconMembers: ImageVector by lazy { MiuixIcons.Symbol.SharedMembers.toImageVector() }
 internal val iconDate: ImageVector by lazy { MiuixIcons.Symbol.Date.toImageVector() }
+internal val iconLocation: ImageVector by lazy { MiuixIcons.Symbol.Location.toImageVector() }
 internal val iconFilter: ImageVector by lazy { MiuixIcons.Symbol.Filter.toImageVector() }
 internal val iconListView: ImageVector by lazy { MiuixIcons.Symbol.ListView.toImageVector() }
 internal val iconGridView: ImageVector by lazy { MiuixIcons.Symbol.GridView.toImageVector() }

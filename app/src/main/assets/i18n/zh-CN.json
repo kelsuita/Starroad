@@ -1640,5 +1640,14 @@
   "detail.member.multi_split_selected": "多成员金额分摊（已选%1$d人）",
   "detail.member.multi_split_summary": "按成员分别录入金额",
   "detail.member.none": "不指定成员",
-  "picker.tag.title_multi": "标签（多选）"
+  "picker.tag.title_multi": "标签（多选）",
+  "picker.add_new": "添加新的",
+  "picker.new_name": "名称",
+  "picker.account.add_new": "添加新账户",
+  "picker.account.add_name": "账户名称",
+  "picker.account.add_type": "账户类型",
+  "picker.account.add_currency": "币种",
+  "picker.shop.add_new": "添加新商家",
+  "detail.picker.add_tag": "添加新标签",
+  "detail.picker.tag_name": "标签名称"
 }

@@ -617,11 +617,21 @@ internal fun AccountPickerSheet(
     canMulti: Boolean = false,
     totalAmountCents: Long = 0L,
     initialMulti: List<AccountAllocation> = emptyList(),
+    masterRepo: MasterDataRepository? = null,
+    bookId: Long = 1L,
+    defaultCurrencyId: Int = 0,
+    onAccountCreated: ((AccountEntity) -> Unit)? = null,
+    onShowNotice: (String) -> Unit = {},
     onSelectSingle: (AccountEntity) -> Unit,
     onConfirmMulti: (List<AccountAllocation>) -> Unit = {},
     onDismiss: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     val searchState = rememberTextFieldState()
+    val newAccNameState = rememberTextFieldState()
+    var newAccType by remember { mutableIntStateOf(0) }
+    var newAccCurrencyId by remember { mutableIntStateOf(defaultCurrencyId) }
+    var showAddAccount by remember { mutableStateOf(false) }
     var layoutStyle by remember { mutableIntStateOf(0) } // 0 = STYLE_SINGLE, 1 = STYLE_GROUP
     var multiModeIndex by remember { mutableIntStateOf(0) } // 0 = Single, 1 = Multi
     var activeGroupKey by remember { mutableStateOf(0L) }
@@ -642,6 +652,8 @@ internal fun AccountPickerSheet(
             multiModeIndex = if (canMulti && initialMulti.size >= 2) 1 else 0
             multiSelected = initialMulti
             multiError = ""
+            showAddAccount = false
+            newAccCurrencyId = defaultCurrencyId
         }
     }
 
@@ -802,6 +814,26 @@ internal fun AccountPickerSheet(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
+            if (masterRepo != null) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = AppCardRadius,
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    BasicComponent(
+                        title = tr("picker.account.add_new"),
+                        startAction = {
+                            Icon(iconAdd, null, tint = MiuixTheme.colorScheme.primary)
+                        },
+                        onClick = {
+                            newAccNameState.setTextAndPlaceCursorAtEnd(searchState.text.toString().trim())
+                            newAccType = 0
+                            newAccCurrencyId = defaultCurrencyId
+                            showAddAccount = true
+                        },
+                    )
+                }
+            }
 
             if (grouped.isEmpty()) {
                 Box(modifier = Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
@@ -987,6 +1019,80 @@ internal fun AccountPickerSheet(
             },
         )
     }
+
+    // Quick-create account dialog
+    val addTypeOptions = remember(accountGroups) {
+        (0..7).map { it to accountTypeLabel(it, accountGroups) }
+    }
+    val addCurrencyOptions = remember(currencies) {
+        currencies.values.sortedBy { it.id }
+    }
+    AppDialog(
+        show = showAddAccount,
+        title = tr("picker.account.add_new"),
+        onDismissRequest = { showAddAccount = false },
+    ) {
+        SheetCard {
+            SheetTextField(
+                state = newAccNameState,
+                label = tr("picker.account.add_name"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        SheetCard(insideMargin = PaddingValues(0.dp)) {
+            AppDropdownPreference(
+                title = tr("picker.account.add_type"),
+                items = addTypeOptions.map { it.second },
+                selectedIndex = addTypeOptions.indexOfFirst { it.first == newAccType }.coerceAtLeast(0),
+                onSelectedIndexChange = { idx ->
+                    addTypeOptions.getOrNull(idx)?.let { newAccType = it.first }
+                },
+            )
+            if (addCurrencyOptions.isNotEmpty()) {
+                AppDropdownPreference(
+                    title = tr("picker.account.add_currency"),
+                    items = addCurrencyOptions.map { "${it.name} (${it.code})" },
+                    selectedIndex = addCurrencyOptions.indexOfFirst { it.id.toInt() == newAccCurrencyId }.coerceAtLeast(0),
+                    onSelectedIndexChange = { idx ->
+                        addCurrencyOptions.getOrNull(idx)?.let { newAccCurrencyId = it.id.toInt() }
+                    },
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        DialogActionRow(
+            onDismiss = { showAddAccount = false },
+            onConfirm = {
+                val name = newAccNameState.text.toString().trim()
+                val repo = masterRepo ?: return@DialogActionRow
+                if (name.isEmpty()) {
+                    onShowNotice(tr("account.edit.name_required"))
+                    return@DialogActionRow
+                }
+                scope.launch {
+                    val base = AccountEntity(
+                        name = name,
+                        type = newAccType,
+                        currencyId = newAccCurrencyId,
+                    )
+                    val id = repo.saveAccount(base, 0L, bookId)
+                    if (id > 0L) {
+                        val saved = base.copy(id = id)
+                        showAddAccount = false
+                        onShowNotice(tr("common.saved"))
+                        if (onAccountCreated != null) {
+                            onAccountCreated(saved)
+                            onDismiss()
+                        } else {
+                            handleAccountClick(saved)
+                        }
+                    }
+                }
+            },
+        )
+    }
 }
 
 @Composable
@@ -1031,11 +1137,20 @@ internal fun SimpleItemPickerSheet(
     items: List<Triple<Long, String, String?>>,
     selectedId: Long,
     allowClear: Boolean = true,
+    addNewLabel: String = tr("picker.add_new"),
+    onAddNew: ((String) -> Unit)? = null,
     onSelect: (Long) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val searchState = rememberTextFieldState()
-    LaunchedEffect(show) { if (show) searchState.setTextAndPlaceCursorAtEnd("") }
+    val newNameState = rememberTextFieldState()
+    var showAddDialog by remember { mutableStateOf(false) }
+    LaunchedEffect(show) {
+        if (show) {
+            searchState.setTextAndPlaceCursorAtEnd("")
+            showAddDialog = false
+        }
+    }
 
     AppBottomSheet(
         show = show,
@@ -1066,6 +1181,20 @@ internal fun SimpleItemPickerSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             LazyColumn(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                if (onAddNew != null) {
+                    item(key = "add_new") {
+                        BasicComponent(
+                            title = addNewLabel,
+                            startAction = {
+                                Icon(iconAdd, null, tint = MiuixTheme.colorScheme.primary)
+                            },
+                            onClick = {
+                                newNameState.setTextAndPlaceCursorAtEnd(searchState.text.toString().trim())
+                                showAddDialog = true
+                            },
+                        )
+                    }
+                }
                 if (allowClear && selectedId != 0L) {
                     item(key = "clear") {
                         BasicComponent(
@@ -1095,6 +1224,34 @@ internal fun SimpleItemPickerSheet(
                     }
                 }
             }
+        }
+    }
+
+    if (onAddNew != null) {
+        AppDialog(
+            show = showAddDialog,
+            title = addNewLabel,
+            onDismissRequest = { showAddDialog = false },
+        ) {
+            SheetCard {
+                SheetTextField(
+                    state = newNameState,
+                    label = tr("picker.new_name"),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            DialogActionRow(
+                onDismiss = { showAddDialog = false },
+                onConfirm = {
+                    val name = newNameState.text.toString().trim()
+                    if (name.isEmpty()) return@DialogActionRow
+                    onAddNew(name)
+                    showAddDialog = false
+                },
+            )
         }
     }
 }

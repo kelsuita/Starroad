@@ -997,25 +997,6 @@ internal fun DetailCreatePage(
                         }
                     }
 
-                    // Location row (moved below remark, matching Xiaoxing edit address row)
-                    if (editDetailId != null || locationId > 0L) {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            BasicComponent(
-                                title = tr("detail.create.location"),
-                                summary = locationAddress?.takeIf { it.isNotBlank() } ?: tr("detail.create.location_hint"),
-                                onClick = {
-                                    if (locationId > 0L) {
-                                        showLocationMenu = true
-                                    } else if (DetailMediaAndFilterStore.hasLocationPermission(appContext)) {
-                                        fetchAndSaveLocation()
-                                    } else {
-                                        locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                                    }
-                                },
-                            )
-                        }
-                    }
-
                     // Configurable ActionChip horizontal rows (Row 1 & Row 2 order + visibility from AccountingSettings)
                     val row1Options = remember(accountingSettings.actionOptionsRow1) {
                         accountingSettings.actionOptionsRow1.filter { it.visible }
@@ -1269,6 +1250,29 @@ internal fun DetailCreatePage(
 
                     ActionOptionChipsRow(row1Options)
                     ActionOptionChipsRow(row2Options)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        val locLabel = locationAddress
+                            ?.takeIf { it.isNotBlank() }
+                            ?.let { if (it.length > 14) it.take(14) + "…" else it }
+                            ?: tr("detail.create.location")
+                        ActionCapsule(
+                            label = locLabel,
+                            icon = iconLocation,
+                            selected = locationId > 0L,
+                            onClick = {
+                                if (locationId > 0L) {
+                                    showLocationMenu = true
+                                } else if (DetailMediaAndFilterStore.hasLocationPermission(appContext)) {
+                                    fetchAndSaveLocation()
+                                } else {
+                                    locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                }
+                            },
+                        )
+                    }
 
                     // Attached bill photo preview
                     val imgRel = attachedImagePath
@@ -1433,6 +1437,18 @@ internal fun DetailCreatePage(
                 refunds = emptyList()
             }
         },
+        masterRepo = masterRepo,
+        bookId = currentBook?.id ?: 1L,
+        defaultCurrencyId = currentBook?.currencyId ?: 0,
+        onAccountCreated = { acc ->
+            if (pickingAccount2) {
+                selectedAccount2Id = acc.id
+            } else {
+                selectedAccountId = acc.id
+                multiAccounts = emptyList()
+            }
+        },
+        onShowNotice = onShowNotice,
         onDismiss = { showAccountPicker = false },
     )
     DateTimePickerSheet(
@@ -1474,6 +1490,9 @@ internal fun DetailCreatePage(
         tags = tags,
         selectedIds = selectedTagIds,
         multiSelect = accountingSettings.tagDefaultMulti,
+        masterRepo = masterRepo,
+        bookId = currentBook?.id ?: 1L,
+        onShowNotice = onShowNotice,
         onConfirm = { selectedTagIds = it },
         onDismiss = { showTagPicker = false },
     )
@@ -1482,6 +1501,17 @@ internal fun DetailCreatePage(
         title = tr("picker.shop.title"),
         items = shops.map { Triple(it.id, it.name, null) },
         selectedId = selectedShopId,
+        addNewLabel = tr("picker.shop.add_new"),
+        onAddNew = { name ->
+            val repo = masterRepo ?: return@SimpleItemPickerSheet
+            scope.launch {
+                val id = repo.saveShop(ShopEntity(bookId = currentBook?.id ?: 1L, name = name))
+                if (id > 0L) {
+                    selectedShopId = id
+                    onShowNotice(tr("common.saved"))
+                }
+            }
+        },
         onSelect = { selectedShopId = it },
         onDismiss = { showShopPicker = false },
     )
@@ -2874,10 +2904,16 @@ private fun DetailTagPickerSheet(
     tags: List<TagEntity>,
     selectedIds: List<Long>,
     multiSelect: Boolean,
+    masterRepo: MasterDataRepository? = null,
+    bookId: Long = 1L,
+    onShowNotice: (String) -> Unit = {},
     onConfirm: (List<Long>) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     var draftIds by remember(show, selectedIds) { mutableStateOf(selectedIds) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    val newNameState = rememberTextFieldState()
     AppBottomSheet(
         show = show,
         title = if (multiSelect) tr("picker.tag.title_multi") else tr("picker.tag.title"),
@@ -2946,6 +2982,18 @@ private fun DetailTagPickerSheet(
                         },
                     )
                 }
+                if (masterRepo != null) {
+                    BasicComponent(
+                        title = tr("detail.picker.add_tag"),
+                        startAction = {
+                            Icon(iconAdd, null, tint = MiuixTheme.colorScheme.primary)
+                        },
+                        onClick = {
+                            newNameState.setTextAndPlaceCursorAtEnd("")
+                            showAddDialog = true
+                        },
+                    )
+                }
             }
             if (multiSelect) {
                 Button(
@@ -2960,6 +3008,44 @@ private fun DetailTagPickerSheet(
                 }
             }
         }
+    }
+    AppDialog(
+        show = showAddDialog,
+        title = tr("detail.picker.add_tag"),
+        onDismissRequest = { showAddDialog = false },
+    ) {
+        SheetCard {
+            SheetTextField(
+                state = newNameState,
+                label = tr("detail.picker.tag_name"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        DialogActionRow(
+            onDismiss = { showAddDialog = false },
+            onConfirm = {
+                val name = newNameState.text.toString().trim()
+                val repo = masterRepo ?: return@DialogActionRow
+                if (name.isEmpty()) return@DialogActionRow
+                scope.launch {
+                    val newId = repo.saveTag(TagEntity(bookId = bookId, name = name))
+                    showAddDialog = false
+                    if (newId > 0L) {
+                        onShowNotice(tr("common.saved"))
+                        if (multiSelect) {
+                            draftIds = (draftIds + newId).distinct()
+                            onConfirm(draftIds)
+                        } else {
+                            onConfirm(listOf(newId))
+                            onDismiss()
+                        }
+                    }
+                }
+            },
+        )
     }
 }
 

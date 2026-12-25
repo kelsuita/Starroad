@@ -1457,6 +1457,13 @@ internal fun CycleEditPage(
         canMulti = false,
         totalAmountCents = parsedAmount ?: 0L,
         initialMulti = emptyList(),
+        masterRepo = masterRepo,
+        bookId = currentBook?.id ?: 1L,
+        defaultCurrencyId = currentBook?.currencyId ?: 0,
+        onAccountCreated = { acc ->
+            if (pickingAccount2) selectedAccount2Id = acc.id else selectedAccountId = acc.id
+        },
+        onShowNotice = onShowNotice,
         onSelectSingle = { acc ->
             if (pickingAccount2) selectedAccount2Id = acc.id else selectedAccountId = acc.id
         },
