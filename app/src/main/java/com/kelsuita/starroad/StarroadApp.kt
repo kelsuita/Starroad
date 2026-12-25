@@ -1226,6 +1226,8 @@ internal fun StarroadApp(
                         AccountDetailPage(
                             account = acc,
                             accountGroups = accountGroups,
+                            allAccounts = accounts,
+                            balances = balances,
                             allDetails = allDetails,
                             currencies = currencies,
                             balanceCents = balances[route.accountId] ?: 0L,

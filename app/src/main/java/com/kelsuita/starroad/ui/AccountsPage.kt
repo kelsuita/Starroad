@@ -57,6 +57,8 @@ import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountLinkRules
+import com.kelsuita.starroad.domain.CreditShareSummary
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.NetAssetsSummary
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -237,6 +239,13 @@ internal fun AccountsPage(
                 .then(if (blurActive) Modifier.layerBackdrop(contentBackdrop) else Modifier),
         ) {
             CenteredContentBox {
+                val creditShares = remember(accounts, balances) {
+                    accounts.filter { it.isDeleted == 0 && it.type == 2 }
+                        .mapNotNull { acc ->
+                            AccountLinkRules.computeCreditShare(acc, accounts, balances)?.let { acc.id to it }
+                        }
+                        .toMap()
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier
@@ -336,6 +345,7 @@ internal fun AccountsPage(
                                 amountsHidden = amountsHidden,
                                 balances = balances,
                                 currencies = currencies,
+                                creditShares = creditShares,
                                 onToggle = { toggle(!expanded) },
                                 onAccountClick = onOpenAccountDetail,
                             )
@@ -513,6 +523,7 @@ private fun AccountExpandableGroupCard(
     amountsHidden: Boolean,
     balances: Map<Long, Long>,
     currencies: Map<Int, CurrencyEntity>,
+    creditShares: Map<Long, CreditShareSummary> = emptyMap(),
     onToggle: () -> Unit,
     onAccountClick: (Long) -> Unit,
 ) {
@@ -570,12 +581,18 @@ private fun AccountExpandableGroupCard(
                 val summaryParts = buildList {
                     if (!account.remark.isNullOrBlank()) add(account.remark)
                     if (!account.cardNum.isNullOrBlank()) add(account.cardNum)
-                    if (account.type == 2 && account.creditLimitCents > 0L) {
-                        add(tr("accounts.credit_limit", Money.format(account.creditLimitCents, code, hidden = amountsHidden)))
+                    if (account.type == 2) {
+                        val share = creditShares[account.id]
+                        val effLimit = share?.effectiveLimitCents ?: account.creditLimitCents
+                        if (effLimit > 0L) {
+                            val avail = share?.availableLimitCents ?: (effLimit + bal)
+                            add(tr("accounts.credit_available", Money.format(avail, code, hidden = amountsHidden)))
+                            if (share?.isShared == true) add(tr("accounts.credit_shared_badge"))
+                        }
                     }
                     if (account.isRecordNetAssets == 0) add(tr("accounts.not_in_net_assets"))
                 }
-                val summaryText = summaryParts.joinToString(" 路 ").ifEmpty { null }
+                val summaryText = summaryParts.joinToString(" · ").ifEmpty { null }
                 BasicComponent(
                     modifier = Modifier.alpha(if (account.isRecordNetAssets == 0) 0.5f else 1f),
                     title = account.name,

@@ -39,6 +39,7 @@ import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.DatePeriods
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
@@ -68,6 +69,8 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 internal fun AccountDetailPage(
     account: AccountEntity?,
     accountGroups: List<AccountGroupEntity> = emptyList(),
+    allAccounts: List<AccountEntity> = emptyList(),
+    balances: Map<Long, Long> = emptyMap(),
     allDetails: List<DetailEntity>,
     currencies: Map<Int, CurrencyEntity>,
     balanceCents: Long,
@@ -205,6 +208,30 @@ internal fun AccountDetailPage(
                                         style = MiuixTheme.textStyles.footnote1,
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
+                                }
+                                val creditShare = remember(account, allAccounts, balances) {
+                                    AccountLinkRules.computeCreditShare(account, allAccounts, balances)
+                                }
+                                if (creditShare != null && creditShare.effectiveLimitCents > 0L) {
+                                    Text(
+                                        text = tr(
+                                            "account.detail.credit_limit_available",
+                                            Money.format(creditShare.effectiveLimitCents, accCode, hidden = amountsHidden),
+                                            Money.format(creditShare.availableLimitCents, accCode, hidden = amountsHidden),
+                                        ),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                    if (creditShare.isShared && creditShare.partnerNames.isNotEmpty()) {
+                                        Text(
+                                            text = tr(
+                                                "account.detail.credit_shared_with",
+                                                creditShare.partnerNames.joinToString("、"),
+                                            ),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
                                 if (account.type == 2 && (account.billingDate > 0 || account.repayDate > 0)) {
                                     Text(

@@ -2,19 +2,24 @@ package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -27,8 +32,10 @@ import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.Money
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -38,6 +45,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -97,7 +105,25 @@ internal fun AccountEditPage(
     }
     var recordNetAssets by remember { mutableStateOf((existing?.isRecordNetAssets ?: 1) != 0) }
     var isHidden by remember { mutableStateOf((existing?.isHidden ?: 0) != 0) }
+    var shareId by remember(existing?.id, existing?.shareId) { mutableLongStateOf(existing?.shareId ?: 0L) }
+    var showShareDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    val selectedCurId = curList.getOrNull(currencyIndex)?.id?.toInt() ?: 0
+    val isSharedByOthers = remember(existing?.id, shareId, accounts) {
+        existing != null && shareId == 0L && AccountLinkRules.isSharedByOthers(existing.id, accounts)
+    }
+    val shareCandidates = remember(existing?.id, accounts) {
+        AccountLinkRules.creditShareCandidates(existing?.id, accounts)
+    }
+    val shareDisplayLabel = remember(shareId, isSharedByOthers, accounts) {
+        when {
+            shareId > 0L -> accounts.firstOrNull { it.id == shareId && it.isDeleted == 0 }?.name
+                ?: tr("account.edit.credit_share_none")
+            isSharedByOthers -> tr("account.edit.credit_share_linked")
+            else -> tr("account.edit.credit_share_none")
+        }
+    }
 
     fun save() {
         val name = nameState.text.toString().trim()
@@ -105,10 +131,15 @@ internal fun AccountEditPage(
             onShowNotice(tr("account.edit.name_required"))
             return
         }
-        val selectedCurId = curList.getOrNull(currencyIndex)?.id?.toInt() ?: 0
         val limitCents = Money.yuanStringToCents(creditLimitState.text.toString()) ?: 0L
         val billing = billingState.text.toString().toIntOrNull()?.coerceIn(0, 28) ?: 0
         val repay = repayState.text.toString().toIntOrNull()?.coerceIn(0, 28) ?: 0
+        val effectiveShareId = if (selectedType == 2 && shareId > 0L) {
+            val target = accounts.firstOrNull { it.id == shareId && it.isDeleted == 0 && it.type == 2 }
+            if (target != null && target.currencyId == selectedCurId) shareId else 0L
+        } else {
+            0L
+        }
         val entity = (existing ?: AccountEntity(name = name)).copy(
             name = name,
             type = selectedType,
@@ -118,6 +149,7 @@ internal fun AccountEditPage(
             creditLimitCents = if (selectedType == 2) limitCents else 0L,
             billingDate = if (selectedType == 2) billing else 0,
             repayDate = if (selectedType == 2) repay else 0,
+            shareId = effectiveShareId,
             cardNum = cardNumState.text.toString().trim().ifEmpty { null },
             remark = remarkState.text.toString().trim().ifEmpty { null },
         )
@@ -199,7 +231,17 @@ internal fun AccountEditPage(
                                     title = tr("account.edit.currency"),
                                     items = curList.map { "${it.name} (${it.code})" },
                                     selectedIndex = currencyIndex,
-                                    onSelectedIndexChange = { currencyIndex = it },
+                                    onSelectedIndexChange = { newIdx ->
+                                        currencyIndex = newIdx
+                                        val newCurId = curList.getOrNull(newIdx)?.id?.toInt() ?: 0
+                                        if (shareId > 0L) {
+                                            val target = accounts.firstOrNull { it.id == shareId && it.isDeleted == 0 }
+                                            if (target != null && target.currencyId != newCurId) {
+                                                shareId = 0L
+                                                onShowNotice(tr("account.edit.credit_share_currency_mismatch"))
+                                            }
+                                        }
+                                    },
                                 )
                             }
                             SwitchPreference(
@@ -230,7 +272,7 @@ internal fun AccountEditPage(
                     if (selectedType == 2) {
                         item {
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
-                                androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     TextField(
                                         state = creditLimitState,
                                         label = tr("account.edit.credit_limit"),
@@ -253,6 +295,30 @@ internal fun AccountEditPage(
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                 }
+                            }
+                        }
+                        item {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                ArrowPreference(
+                                    title = tr("account.edit.credit_share"),
+                                    summary = tr("account.edit.credit_share_sub"),
+                                    endActions = {
+                                        Text(
+                                            text = shareDisplayLabel,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                    onClick = {
+                                        if (isSharedByOthers) {
+                                            onShowNotice(tr("account.edit.credit_share_locked_tip"))
+                                        } else if (shareCandidates.isEmpty() && shareId == 0L) {
+                                            onShowNotice(tr("account.edit.credit_share_empty"))
+                                        } else {
+                                            showShareDialog = true
+                                        }
+                                    },
+                                )
                             }
                         }
                     }
@@ -285,6 +351,61 @@ internal fun AccountEditPage(
                             Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
                         }
                     }
+                }
+            }
+        }
+    }
+
+    AppDialog(
+        show = showShareDialog,
+        title = tr("account.edit.credit_share"),
+        summary = tr("account.edit.credit_share_sub"),
+        onDismissRequest = { showShareDialog = false },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth()) {
+                BasicComponent(
+                    title = tr("account.edit.credit_share_none"),
+                    endActions = {
+                        if (shareId == 0L) {
+                            Icon(iconOk, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                        }
+                    },
+                    onClick = {
+                        shareId = 0L
+                        showShareDialog = false
+                    },
+                )
+                shareCandidates.forEach { cand ->
+                    val candCur = currencies.firstOrNull { it.id.toInt() == cand.currencyId }?.code ?: "CNY"
+                    val limitLabel = if (cand.creditLimitCents > 0L) {
+                        tr("accounts.credit_limit", Money.format(cand.creditLimitCents, candCur))
+                    } else {
+                        null
+                    }
+                    BasicComponent(
+                        title = cand.name,
+                        summary = limitLabel,
+                        endActions = {
+                            if (shareId == cand.id) {
+                                Icon(iconOk, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                            }
+                        },
+                        onClick = {
+                            if (cand.currencyId != selectedCurId) {
+                                onShowNotice(tr("account.edit.credit_share_currency_mismatch"))
+                            } else {
+                                shareId = cand.id
+                                showShareDialog = false
+                            }
+                        },
+                    )
                 }
             }
         }
