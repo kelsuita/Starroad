@@ -121,6 +121,8 @@ data class ReminderSettings(
     val borrowDueEnabled: Boolean = true,
     val borrowDueHour: Int = 6,
     val updateNotifications: Boolean = true,
+    val persistentQuickBarEnabled: Boolean = false,
+    val persistentQuickBarMode: Int = 0, // 0: today, 1: month, 2: simple
 )
 
 @Serializable

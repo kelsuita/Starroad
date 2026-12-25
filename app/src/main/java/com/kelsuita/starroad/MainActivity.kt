@@ -46,6 +46,7 @@ import com.kelsuita.starroad.data.UpdateNotifications
 import com.kelsuita.starroad.data.normalizeUiScale
 import com.kelsuita.starroad.data.withMonet
 import com.kelsuita.starroad.sync.LocalBackupService
+import com.kelsuita.starroad.sync.QuickRecordNotification
 import com.kelsuita.starroad.sync.QuickSync
 import com.kelsuita.starroad.sync.QuickSyncOutcome
 import com.kelsuita.starroad.sync.ReminderNotifications
@@ -503,6 +504,10 @@ class MainActivity : ComponentActivity() {
                 val monthStart = app.database.appConfigDao().get(com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_MONTH_START)?.toIntOrNull() ?: 1
                 val weekStart = app.database.appConfigDao().get(com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_WEEK_START)?.toIntOrNull() ?: 1
                 app.budgetRepository.runDueCarryOvers(monthStart, weekStart)
+            } catch (_: Exception) {
+            }
+            try {
+                QuickRecordNotification.sync(this@MainActivity, app.database, prefs.reminderSettings())
             } catch (_: Exception) {
             }
             LocalBackupService.autoBackupIfDue(this@MainActivity, app.database, prefs)

@@ -28,9 +28,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.StarroadApplication
 import com.kelsuita.starroad.data.ReminderSettings
 import com.kelsuita.starroad.data.notificationsAllowed
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.sync.QuickRecordNotification
 import com.kelsuita.starroad.sync.ReminderScheduler
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -206,6 +208,44 @@ internal fun NotificationSettingsPage(
                                     if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
                                 },
                             )
+                        }
+                    }
+
+                    CardSection(tr("notify.section_quick_bar")) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            val app = context.applicationContext as? StarroadApplication
+                            fun syncQuickBar(next: ReminderSettings) {
+                                if (app != null) {
+                                    QuickRecordNotification.syncAsync(app.appScope, context, app.database, next)
+                                }
+                            }
+                            SwitchPreference(
+                                title = tr("notify.quick_bar_title"),
+                                summary = tr("notify.quick_bar_summary"),
+                                checked = settings.persistentQuickBarEnabled,
+                                onCheckedChange = { enable ->
+                                    val next = settings.copy(persistentQuickBarEnabled = enable)
+                                    if (enable) ensurePermissionAndUpdate(next) else applyUpdate(next)
+                                    syncQuickBar(next)
+                                },
+                            )
+                            if (settings.persistentQuickBarEnabled) {
+                                val modeLabels = listOf(
+                                    tr("notify.quick_bar_mode_today"),
+                                    tr("notify.quick_bar_mode_month"),
+                                    tr("notify.quick_bar_mode_simple"),
+                                )
+                                AppDropdownPreference(
+                                    title = tr("notify.quick_bar_mode"),
+                                    items = modeLabels,
+                                    selectedIndex = settings.persistentQuickBarMode.coerceIn(0, modeLabels.lastIndex),
+                                    onSelectedIndexChange = { idx ->
+                                        val next = settings.copy(persistentQuickBarMode = idx)
+                                        applyUpdate(next)
+                                        syncQuickBar(next)
+                                    },
+                                )
+                            }
                         }
                     }
                 }
