@@ -59,7 +59,12 @@ class CategoryCatalogAndIconsTest {
     @Test
     fun homeActiveModulesAreCleanAndNonEmpty() {
         assertEquals(
-            listOf(HomeModuleIds.TODAY_CALENDAR, HomeModuleIds.BUDGET, HomeModuleIds.DETAIL_LIST),
+            listOf(
+                HomeModuleIds.TODAY_CALENDAR,
+                HomeModuleIds.BUDGET,
+                HomeModuleIds.OTHER,
+                HomeModuleIds.DETAIL_LIST,
+            ),
             HomeModuleIds.activeModules,
         )
         assertEquals(HomeModuleIds.activeModules, HomeModuleIds.defaultOrder)
