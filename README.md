@@ -18,6 +18,6 @@
 
 ## License
 
-本项目采用 **MIT + NO CLAUDE License（MITNC-1.0，SPDX：`LicenseRef-MITNC-1.0`）** 开源许可协议。
+本项目采用 **MIT + No Capture License（MITNC-1.1，SPDX：`LicenseRef-MITNC-1.1`）** 源码可见许可协议（非 OSI 开源协议）。
 
 详情请见仓库根目录的 [LICENSE](LICENSE) 文件以及上游协议说明：<https://github.com/the-shop/mitnc>。
