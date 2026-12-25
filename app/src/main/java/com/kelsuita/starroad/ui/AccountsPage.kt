@@ -411,7 +411,7 @@ internal fun AccountsPage(
                         val summary = listOfNotNull(
                             acc.remark?.takeIf { it.isNotBlank() },
                             acc.cardNum?.takeIf { it.isNotBlank() },
-                        ).joinToString(" 路 ").ifEmpty { null }
+                        ).joinToString(" · ").ifEmpty { null }
                         BasicComponent(
                             modifier = Modifier.alpha(if (acc.isRecordNetAssets == 0) 0.5f else 1f),
                             title = acc.name,
@@ -472,7 +472,7 @@ internal fun AccountsPage(
                         val summary = listOfNotNull(
                             acc.remark?.takeIf { it.isNotBlank() },
                             acc.cardNum?.takeIf { it.isNotBlank() },
-                        ).joinToString(" 路 ").ifEmpty { null }
+                        ).joinToString(" · ").ifEmpty { null }
                         BasicComponent(
                             modifier = Modifier.alpha(if (acc.isRecordNetAssets == 0) 0.5f else 1f),
                             title = acc.name,
