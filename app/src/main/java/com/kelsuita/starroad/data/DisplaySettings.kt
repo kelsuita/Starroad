@@ -15,8 +15,13 @@ object HomeModuleIds {
 
     val activeModules: List<String> = listOf(
         TODAY_CALENDAR,
+        QUICK_ENTRY,
         BUDGET,
         OTHER,
+        EXPENSE_CHART,
+        INCOME_CHART,
+        COMPARE_CHART,
+        REPORT_SUMMARY,
         DETAIL_LIST,
     )
 
@@ -46,6 +51,10 @@ data class HomeCustomConfig(
     val pullRefreshAction: Int = 0, // 0 refresh, 1 backup, 2 auto backup, 3 create, 4 detail list
     val showQuickEntry: Boolean = false,
     val showBudgetCard: Boolean = true,
+    val showExpenseChart: Boolean = false,
+    val showIncomeChart: Boolean = false,
+    val showCompareChart: Boolean = false,
+    val showReportSummary: Boolean = false,
     val hideBudgetMore: Boolean = false,
     val coverClickToBook: Boolean = false,
     val moduleOrder: List<String> = HomeModuleIds.defaultOrder,

@@ -5,6 +5,9 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -57,6 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import com.kelsuita.starroad.data.HomeCustomConfig
 import com.kelsuita.starroad.data.HomeModuleIds
+import com.kelsuita.starroad.data.HomeQuickEntryIds
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
@@ -64,6 +68,8 @@ import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BudgetProgress
+import com.kelsuita.starroad.domain.DatePeriods
+import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.HomeSummaryCalculator
 import com.kelsuita.starroad.domain.Money
@@ -128,6 +134,8 @@ internal fun HomePage(
     onOpenReceivablePayable: () -> Unit = {},
     onOpenBudgetList: () -> Unit = {},
     onOpenTemplateList: () -> Unit = {},
+    onOpenCyclePlans: () -> Unit = {},
+    onOpenChart: () -> Unit = {},
     onUseTemplate: (TemplateEntity) -> Unit = {},
     onUpdateFabLongPressAction: (Int) -> Unit = {},
     onUpdateQuickEntries: (List<String>) -> Unit = {},
@@ -218,6 +226,29 @@ internal fun HomePage(
     }
     val pendingBxItems = remember(details, currentBook?.id) {
         ReimbursementEngine.pendingItems(details, currentBook?.id)
+    }
+    val monthRange = remember(nowMs, monthStart) { DatePeriods.monthRange(nowMs, monthStart) }
+    val monthActiveDetails = remember(details, monthRange) {
+        details.filter {
+            it.isDeleted == 0 && it.isPre == 0 && it.isNotInclude == 0 && monthRange.contains(it.timeMs)
+        }
+    }
+    val monthSummary = remember(monthActiveDetails) {
+        DetailFilterEngine.summarize(monthActiveDetails)
+    }
+    val monthExpenseTop = remember(monthActiveDetails) {
+        monthActiveDetails.filter { it.detailType == 0 }
+            .groupBy { it.bigTypeName.orEmpty().ifBlank { it.smallTypeName.orEmpty().ifBlank { tr("common.uncategorized") } } }
+            .map { (name, list) -> name to list.sumOf { it.baseCurrencyAmountCents } }
+            .sortedByDescending { it.second }
+            .take(5)
+    }
+    val monthIncomeTop = remember(monthActiveDetails) {
+        monthActiveDetails.filter { it.detailType == 1 }
+            .groupBy { it.bigTypeName.orEmpty().ifBlank { it.smallTypeName.orEmpty().ifBlank { tr("common.uncategorized") } } }
+            .map { (name, list) -> name to list.sumOf { it.baseCurrencyAmountCents } }
+            .sortedByDescending { it.second }
+            .take(5)
     }
     val pendingBxTotal = remember(pendingBxItems) {
         pendingBxItems.sumOf { ReimbursementEngine.remainingCents(it) }
@@ -409,6 +440,80 @@ internal fun HomePage(
                                             maxLines = 1,
                                         )
                                     }
+                                }
+                            }
+
+                            HomeModuleIds.QUICK_ENTRY -> if (homeConfig.showQuickEntry && homeConfig.quickEntries.isNotEmpty()) {
+                                item(key = "home_quick_entry") {
+                                    HomeQuickEntryCard(
+                                        entries = homeConfig.quickEntries,
+                                        onSelect = { entryId ->
+                                            when (entryId) {
+                                                HomeQuickEntryIds.BUDGET -> onOpenBudgetList()
+                                                HomeQuickEntryIds.TEMPLATE -> onOpenTemplateList()
+                                                HomeQuickEntryIds.CYCLE -> onOpenCyclePlans()
+                                                HomeQuickEntryIds.REIMBURSE -> onOpenReimbursement()
+                                                HomeQuickEntryIds.PRE -> onOpenReceivablePayable()
+                                                HomeQuickEntryIds.SEARCH -> onOpenSearch()
+                                                HomeQuickEntryIds.CALENDAR -> onOpenCalendar()
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+
+                            HomeModuleIds.EXPENSE_CHART -> if (homeConfig.showExpenseChart) {
+                                item(key = "home_expense_chart") {
+                                    HomeCategoryBreakdownCard(
+                                        title = tr("home.chart.month_expense_title"),
+                                        items = monthExpenseTop,
+                                        totalCents = monthSummary.expenseCents,
+                                        barColor = expenseColor(),
+                                        currencyCode = baseCurrencyCode,
+                                        amountsHidden = amountsHidden,
+                                        onClick = onOpenChart,
+                                    )
+                                }
+                            }
+
+                            HomeModuleIds.INCOME_CHART -> if (homeConfig.showIncomeChart) {
+                                item(key = "home_income_chart") {
+                                    HomeCategoryBreakdownCard(
+                                        title = tr("home.chart.month_income_title"),
+                                        items = monthIncomeTop,
+                                        totalCents = monthSummary.incomeCents,
+                                        barColor = incomeColor(),
+                                        currencyCode = baseCurrencyCode,
+                                        amountsHidden = amountsHidden,
+                                        onClick = onOpenChart,
+                                    )
+                                }
+                            }
+
+                            HomeModuleIds.COMPARE_CHART -> if (homeConfig.showCompareChart) {
+                                item(key = "home_compare_chart") {
+                                    HomeCompareChartCard(
+                                        expenseCents = monthSummary.expenseCents,
+                                        incomeCents = monthSummary.incomeCents,
+                                        currencyCode = baseCurrencyCode,
+                                        amountsHidden = amountsHidden,
+                                        onClick = onOpenChart,
+                                    )
+                                }
+                            }
+
+                            HomeModuleIds.REPORT_SUMMARY -> if (homeConfig.showReportSummary) {
+                                item(key = "home_report_summary") {
+                                    val elapsedDays = (((nowMs - monthRange.startMs) / 86_400_000L) + 1L).coerceAtLeast(1L)
+                                    HomeReportSummaryCard(
+                                        expenseCents = monthSummary.expenseCents,
+                                        incomeCents = monthSummary.incomeCents,
+                                        dailyAvgExpenseCents = monthSummary.expenseCents / elapsedDays,
+                                        recordCount = monthActiveDetails.size,
+                                        currencyCode = baseCurrencyCode,
+                                        amountsHidden = amountsHidden,
+                                        onClick = onOpenChart,
+                                    )
                                 }
                             }
 
@@ -843,6 +948,281 @@ private fun HomeCoverCard(
     }
 }
 
+
+@Composable
+private fun HomeQuickEntryCard(
+    entries: List<String>,
+    onSelect: (String) -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(horizontal = 10.dp, vertical = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            entries.forEach { entryId ->
+                val (label, icon, accent) = when (entryId) {
+                    HomeQuickEntryIds.BUDGET -> Triple(tr("home.quick.budget"), iconChart, SettingsAccents.Blue)
+                    HomeQuickEntryIds.TEMPLATE -> Triple(tr("home.quick.template"), iconListView, SettingsAccents.Purple)
+                    HomeQuickEntryIds.CYCLE -> Triple(tr("home.quick.cycle"), iconDate, SettingsAccents.Teal)
+                    HomeQuickEntryIds.REIMBURSE -> Triple(tr("home.quick.reimburse"), iconAccounting, SettingsAccents.Green)
+                    HomeQuickEntryIds.PRE -> Triple(tr("home.quick.pre"), iconWallet, SettingsAccents.Orange)
+                    HomeQuickEntryIds.SEARCH -> Triple(tr("home.quick.search"), iconSearch, SettingsAccents.Blue)
+                    else -> Triple(tr("home.quick.calendar"), iconDate, SettingsAccents.Red)
+                }
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable { onSelect(entryId) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    ColoredSymbolBadge(
+                        icon = icon,
+                        color = accent,
+                        sizeDp = 36,
+                        iconSizeDp = 18,
+                        cornerDp = 11,
+                    )
+                    Text(
+                        text = label,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCategoryBreakdownCard(
+    title: String,
+    items: List<Pair<String, Long>>,
+    totalCents: Long,
+    barColor: Color,
+    currencyCode: String,
+    amountsHidden: Boolean,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(16.dp),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = onClick,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = title,
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = Money.format(totalCents, currencyCode, hidden = amountsHidden),
+                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                    color = barColor,
+                )
+            }
+            if (items.isEmpty() || totalCents <= 0L) {
+                Text(
+                    text = tr("home.chart.empty"),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            } else {
+                items.forEach { (name, cents) ->
+                    val ratio = (cents.toFloat() / totalCents.toFloat()).coerceIn(0.02f, 1f)
+                    val pct = (cents * 100.0 / totalCents).coerceIn(0.0, 100.0)
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "$name (${"%.0f".format(pct)}%)",
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = Money.format(cents, currencyCode, hidden = amountsHidden),
+                                style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(ratio)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(3.dp))
+                                    .background(barColor),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCompareChartCard(
+    expenseCents: Long,
+    incomeCents: Long,
+    currencyCode: String,
+    amountsHidden: Boolean,
+    onClick: () -> Unit,
+) {
+    val maxVal = maxOf(expenseCents, incomeCents, 1L)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(16.dp),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = onClick,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = tr("home.chart.month_compare_title"),
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = Money.format(incomeCents - expenseCents, currencyCode, hidden = amountsHidden),
+                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+            listOf(
+                Triple(tr("detail.type.income"), incomeCents, incomeColor()),
+                Triple(tr("detail.type.expense"), expenseCents, expenseColor()),
+            ).forEach { (label, cents, color) ->
+                val ratio = if (cents <= 0L) 0f else (cents.toFloat() / maxVal.toFloat()).coerceIn(0.03f, 1f)
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(label, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurface)
+                        Text(
+                            Money.format(cents, currencyCode, hidden = amountsHidden),
+                            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                            color = color,
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                    ) {
+                        if (ratio > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(ratio)
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(color),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeReportSummaryCard(
+    expenseCents: Long,
+    incomeCents: Long,
+    dailyAvgExpenseCents: Long,
+    recordCount: Int,
+    currencyCode: String,
+    amountsHidden: Boolean,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = AppCardRadius,
+        insideMargin = PaddingValues(16.dp),
+        pressFeedbackType = PressFeedbackType.Sink,
+        showIndication = true,
+        onClick = onClick,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = tr("home.chart.month_summary_title"),
+                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.SemiBold),
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(tr("detail.type.expense"), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text(
+                        Money.format(expenseCents, currencyCode, hidden = amountsHidden),
+                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+                        color = expenseColor(),
+                        maxLines = 1,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(tr("detail.type.income"), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text(
+                        Money.format(incomeCents, currencyCode, hidden = amountsHidden),
+                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+                        color = incomeColor(),
+                        maxLines = 1,
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(tr("home.chart.daily_avg_expense"), style = MiuixTheme.textStyles.footnote2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                    Text(
+                        Money.format(dailyAvgExpenseCents, currencyCode, hidden = amountsHidden),
+                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.SemiBold),
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                }
+            }
+            Text(
+                text = "${tr("home.chart.record_count")}：$recordCount",
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+    }
+}
 
 @Composable
 private fun rememberFabLongPressModifier(onLongClick: () -> Unit): Modifier {

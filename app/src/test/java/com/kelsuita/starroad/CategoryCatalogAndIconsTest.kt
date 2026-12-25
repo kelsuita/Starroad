@@ -61,8 +61,13 @@ class CategoryCatalogAndIconsTest {
         assertEquals(
             listOf(
                 HomeModuleIds.TODAY_CALENDAR,
+                HomeModuleIds.QUICK_ENTRY,
                 HomeModuleIds.BUDGET,
                 HomeModuleIds.OTHER,
+                HomeModuleIds.EXPENSE_CHART,
+                HomeModuleIds.INCOME_CHART,
+                HomeModuleIds.COMPARE_CHART,
+                HomeModuleIds.REPORT_SUMMARY,
                 HomeModuleIds.DETAIL_LIST,
             ),
             HomeModuleIds.activeModules,

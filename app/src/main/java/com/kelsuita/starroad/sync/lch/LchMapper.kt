@@ -1315,7 +1315,12 @@ object LchMapper {
                 val order = obj.int("order", default = 0)
                 val id = when (type) {
                     0 -> HomeModuleIds.DETAIL_LIST
+                    1 -> HomeModuleIds.QUICK_ENTRY
                     2 -> HomeModuleIds.BUDGET
+                    3 -> HomeModuleIds.EXPENSE_CHART
+                    4 -> HomeModuleIds.INCOME_CHART
+                    5 -> HomeModuleIds.COMPARE_CHART
+                    7 -> HomeModuleIds.REPORT_SUMMARY
                     8 -> HomeModuleIds.TODAY_CALENDAR
                     else -> null
                 } ?: return@mapNotNull null

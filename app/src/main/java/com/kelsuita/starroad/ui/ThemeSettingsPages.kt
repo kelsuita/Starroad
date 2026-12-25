@@ -11,6 +11,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +48,7 @@ import com.kelsuita.starroad.PredictiveBack
 import com.kelsuita.starroad.data.Appearance
 import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.HomeModuleIds
+import com.kelsuita.starroad.data.HomeQuickEntryIds
 import com.kelsuita.starroad.data.KEY_COLOR_LABELS
 import com.kelsuita.starroad.data.Spec2025SupportedPaletteStyles
 import com.kelsuita.starroad.data.db.BookEntity
@@ -677,6 +682,76 @@ internal fun CustomHomeSettingsPage(
                                 checked = home.hideBudgetMore,
                                 onCheckedChange = { updateHome { copy(hideBudgetMore = it) } },
                             )
+                            SwitchPreference(
+                                title = tr("custom_home.show_quick_entry"),
+                                checked = home.showQuickEntry,
+                                onCheckedChange = { updateHome { copy(showQuickEntry = it) } },
+                            )
+                            if (home.showQuickEntry) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState())
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    HomeQuickEntryIds.all.forEach { entryId ->
+                                        val selected = entryId in home.quickEntries
+                                        val label = when (entryId) {
+                                            HomeQuickEntryIds.BUDGET -> tr("home.quick.budget")
+                                            HomeQuickEntryIds.TEMPLATE -> tr("home.quick.template")
+                                            HomeQuickEntryIds.CYCLE -> tr("home.quick.cycle")
+                                            HomeQuickEntryIds.REIMBURSE -> tr("home.quick.reimburse")
+                                            HomeQuickEntryIds.PRE -> tr("home.quick.pre")
+                                            HomeQuickEntryIds.SEARCH -> tr("home.quick.search")
+                                            else -> tr("home.quick.calendar")
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(
+                                                    if (selected) selectedContainerColor()
+                                                    else MiuixTheme.colorScheme.surfaceContainerHigh,
+                                                )
+                                                .clickable {
+                                                    val next = if (selected) {
+                                                        home.quickEntries.filterNot { it == entryId }
+                                                    } else {
+                                                        home.quickEntries + entryId
+                                                    }
+                                                    if (next.isNotEmpty()) updateHome { copy(quickEntries = next) }
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        ) {
+                                            Text(
+                                                text = label,
+                                                style = MiuixTheme.textStyles.footnote1,
+                                                color = if (selected) selectedContentColor() else MiuixTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            SwitchPreference(
+                                title = tr("custom_home.show_expense_chart"),
+                                checked = home.showExpenseChart,
+                                onCheckedChange = { updateHome { copy(showExpenseChart = it) } },
+                            )
+                            SwitchPreference(
+                                title = tr("custom_home.show_income_chart"),
+                                checked = home.showIncomeChart,
+                                onCheckedChange = { updateHome { copy(showIncomeChart = it) } },
+                            )
+                            SwitchPreference(
+                                title = tr("custom_home.show_compare_chart"),
+                                checked = home.showCompareChart,
+                                onCheckedChange = { updateHome { copy(showCompareChart = it) } },
+                            )
+                            SwitchPreference(
+                                title = tr("custom_home.show_report_summary"),
+                                checked = home.showReportSummary,
+                                onCheckedChange = { updateHome { copy(showReportSummary = it) } },
+                            )
                         }
                     }
 
@@ -689,6 +764,15 @@ internal fun CustomHomeSettingsPage(
                             itemKey = { it },
                             onReorder = { next -> updateHome { copy(moduleOrder = next) } },
                         ) { id, _ ->
+                            val moduleEnabled = when (id) {
+                                HomeModuleIds.QUICK_ENTRY -> home.showQuickEntry
+                                HomeModuleIds.BUDGET -> home.showBudgetCard
+                                HomeModuleIds.EXPENSE_CHART -> home.showExpenseChart
+                                HomeModuleIds.INCOME_CHART -> home.showIncomeChart
+                                HomeModuleIds.COMPARE_CHART -> home.showCompareChart
+                                HomeModuleIds.REPORT_SUMMARY -> home.showReportSummary
+                                else -> true
+                            }
                             BasicComponent(
                                 title = homeModuleLabel(id),
                                 startAction = {
@@ -698,6 +782,15 @@ internal fun CustomHomeSettingsPage(
                                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                         modifier = Modifier.padding(end = 6.dp).size(18.dp),
                                     )
+                                },
+                                endActions = {
+                                    if (!moduleEnabled) {
+                                        Text(
+                                            text = tr("custom_home.mod_state_off"),
+                                            style = MiuixTheme.textStyles.footnote1,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    }
                                 },
                             )
                         }
