@@ -60,12 +60,10 @@ import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
-import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BudgetProgress
-import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.HomeSummaryCalculator
 import com.kelsuita.starroad.domain.Money
@@ -105,7 +103,6 @@ internal fun HomePage(
     currentBook: BookEntity?,
     accounts: List<AccountEntity>,
     details: List<DetailEntity>,
-    cyclePlans: List<CyclePlanEntity> = emptyList(),
     budgets: List<BudgetProgress> = emptyList(),
     templates: List<TemplateEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
@@ -127,7 +124,6 @@ internal fun HomePage(
     onOpenCalendar: () -> Unit,
     onOpenBackup: () -> Unit,
     onOpenDetailList: () -> Unit,
-    onOpenCycle: () -> Unit = {},
     onOpenReimbursement: () -> Unit = {},
     onOpenReceivablePayable: () -> Unit = {},
     onOpenBudgetList: () -> Unit = {},
@@ -231,12 +227,6 @@ internal fun HomePage(
     }
     val prePayables = remember(details, currentBook?.id) {
         ReceivablePayableEngine.payables(details, currentBook?.id)
-    }
-    val activeCycleCount = remember(cyclePlans, currentBook?.id) {
-        cyclePlans.count {
-            it.isDeleted == 0 && it.isPaused == 0 && !CycleEngine.isFinished(it) &&
-                (currentBook == null || it.bookId == currentBook.id)
-        }
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val timeFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
@@ -442,7 +432,7 @@ internal fun HomePage(
                             }
 
                             HomeModuleIds.DETAIL_LIST -> {
-                                if (pendingBxItems.isNotEmpty() || preReceivables.isNotEmpty() || prePayables.isNotEmpty() || activeCycleCount > 0) {
+                                if (pendingBxItems.isNotEmpty() || preReceivables.isNotEmpty() || prePayables.isNotEmpty()) {
                                     item(key = "home_summary_shortcuts") {
                                         Card(
                                             modifier = Modifier.fillMaxWidth(),
@@ -484,17 +474,6 @@ internal fun HomePage(
                                                                 )
                                                             },
                                                             onClick = onOpenReceivablePayable,
-                                                        )
-                                                    }
-                                                }
-                                                if (activeCycleCount > 0) {
-                                                    add {
-                                                        BasicComponent(
-                                                            title = tr("home.shortcut.cycle", activeCycleCount),
-                                                            startAction = {
-                                                                ColoredSymbolBadge(iconRefresh, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                                                            },
-                                                            onClick = onOpenCycle,
                                                         )
                                                     }
                                                 }
