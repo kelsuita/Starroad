@@ -358,12 +358,21 @@ internal fun CurrencyManagePage(
     val codeState = rememberTextFieldState()
     val nameState = rememberTextFieldState()
     val rateState = rememberTextFieldState()
+    var enabledInPicker by remember { mutableStateOf(true) }
+
+    val enabledCurrencies = remember(currencies) {
+        currencies.filter { it.id == 0L || it.isUsed != 0 }
+    }
+    val disabledCurrencies = remember(currencies) {
+        currencies.filter { it.id != 0L && it.isUsed == 0 }
+    }
 
     fun openEdit(cur: CurrencyEntity?) {
         editing = cur
         codeState.setTextAndPlaceCursorAtEnd(cur?.code.orEmpty())
         nameState.setTextAndPlaceCursorAtEnd(cur?.name.orEmpty())
         rateState.setTextAndPlaceCursorAtEnd(cur?.rate?.toString().orEmpty())
+        enabledInPicker = cur == null || cur.id == 0L || cur.isUsed != 0
         showEditor = true
     }
 
@@ -396,16 +405,36 @@ internal fun CurrencyManagePage(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     item {
-                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                            currencies.forEachIndexed { idx, cur ->
-                                BasicComponent(
-                                    title = "${cur.name} (${cur.code})",
-                                    summary = if (cur.isCustom == 0) tr("master.currency.builtin") else null,
-                                    endActions = {
-                                        Text("${cur.rate}", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                                    },
-                                    onClick = { openEdit(cur) },
-                                )
+                        CardSection(tr("master.currency.enabled_section")) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                enabledCurrencies.forEach { cur ->
+                                    BasicComponent(
+                                        title = "${cur.name} (${cur.code})",
+                                        summary = if (cur.isCustom == 0) tr("master.currency.builtin") else null,
+                                        endActions = {
+                                            Text("${cur.rate}", style = MiuixTheme.textStyles.body2, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                        },
+                                        onClick = { openEdit(cur) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (disabledCurrencies.isNotEmpty()) {
+                        item {
+                            CardSection(tr("master.currency.other_section")) {
+                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    disabledCurrencies.forEach { cur ->
+                                        SwitchPreference(
+                                            title = "${cur.name} (${cur.code})",
+                                            summary = "${cur.rate}",
+                                            checked = false,
+                                            onCheckedChange = { checked ->
+                                                scope.launch { masterRepo.setCurrencyUsed(cur.id, checked) }
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -421,6 +450,15 @@ internal fun CurrencyManagePage(
             SheetTextField(codeState, label = tr("master.currency.code"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             SheetTextField(nameState, label = tr("master.currency.name"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             SheetTextField(rateState, label = tr("master.currency.rate"), enabled = !isCny, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            if (!isCny) {
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
+                    SwitchPreference(
+                        title = tr("master.currency.enabled"),
+                        checked = enabledInPicker,
+                        onCheckedChange = { enabledInPicker = it },
+                    )
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val c = editing
                 if (c != null && MasterDataRules.canDeleteCurrency(c)) {
@@ -434,7 +472,7 @@ internal fun CurrencyManagePage(
                     val rate = rateState.text.toString().toDoubleOrNull() ?: 1.0
                     if ((code.isEmpty() || name.isEmpty()) && !builtIn) return@Button
                     scope.launch {
-                        masterRepo.saveCurrency(code, name, rate, editing)
+                        masterRepo.saveCurrency(code, name, rate, editing, isUsed = if (isCny) true else enabledInPicker)
                         showEditor = false
                         onShowNotice(tr("common.saved"))
                     }

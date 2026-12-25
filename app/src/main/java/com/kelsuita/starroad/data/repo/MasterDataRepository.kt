@@ -36,6 +36,24 @@ object MasterDataRules {
 
     fun canDeleteCurrency(currency: CurrencyEntity): Boolean = currency.isCustom != 0 && currency.id != 0L
 
+    /**
+     * Returns active currencies eligible for selection in account/book/detail pickers:
+     * CNY (id=0), any currency marked as enabled (`isUsed != 0`), and the currently
+     * selected currency (so editing an item using a disabled currency never drops it).
+     */
+    fun selectableCurrencies(
+        currencies: Collection<CurrencyEntity>,
+        selectedCurrencyId: Int? = null,
+    ): List<CurrencyEntity> = currencies
+        .filter {
+            it.isDeleted == 0 && (
+                it.id == 0L ||
+                    it.isUsed != 0 ||
+                    (selectedCurrencyId != null && it.id.toInt() == selectedCurrencyId)
+                )
+        }
+        .sortedWith(compareBy<CurrencyEntity> { it.sortOrder }.thenBy { it.id })
+
     fun canDeleteOrRenameCategory(isSystem: Int): Boolean = isSystem == 0
 
     fun balanceAdjustmentDelta(targetCents: Long, currentCents: Long): Long = targetCents - currentCents
@@ -425,6 +443,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         name: String,
         rate: Double,
         existing: CurrencyEntity? = null,
+        isUsed: Boolean = true,
     ): Long = withContext(Dispatchers.IO) {
         database.withTransaction {
             if (existing == null) {
@@ -437,7 +456,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                         name = name.trim(),
                         rate = rate.takeIf { it.isFinite() && it > 0.0 } ?: 1.0,
                         isCustom = 1,
-                        isUsed = 1,
+                        isUsed = if (isUsed) 1 else 0,
                         sortOrder = order,
                     ),
                 )
@@ -446,9 +465,21 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                 val finalCode = if (existing.isCustom == 0) existing.code else code.trim().uppercase()
                 val finalName = if (existing.isCustom == 0) existing.name else name.trim()
                 val finalRate = if (existing.id == 0L) 1.0 else rate.takeIf { it.isFinite() && it > 0.0 } ?: existing.rate
-                database.currencyDao().updateCurrency(existing.copy(code = finalCode, name = finalName, rate = finalRate))
+                val finalUsed = if (existing.id == 0L) 1 else if (isUsed) 1 else 0
+                database.currencyDao().updateCurrency(
+                    existing.copy(code = finalCode, name = finalName, rate = finalRate, isUsed = finalUsed),
+                )
                 existing.id
             }
+        }
+    }
+
+    suspend fun setCurrencyUsed(id: Long, used: Boolean) = withContext(Dispatchers.IO) {
+        if (id == 0L) return@withContext
+        val old = database.currencyDao().getById(id) ?: return@withContext
+        val nextUsed = if (used) 1 else 0
+        if (old.isUsed != nextUsed) {
+            database.currencyDao().updateCurrency(old.copy(isUsed = nextUsed))
         }
     }
 

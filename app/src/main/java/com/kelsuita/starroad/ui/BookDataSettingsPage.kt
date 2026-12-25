@@ -18,6 +18,7 @@ import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.TagEntity
+import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -55,6 +56,7 @@ internal fun BookDataSettingsPage(
     }
     val sysCount = remember(smallCategories) { smallCategories.count { it.isDeleted == 0 && it.isSystem != 0 } }
     val baseCur = currencies.firstOrNull { it.id.toInt() == (currentBook?.currencyId ?: 0) }
+    val enabledCurrencyCount = remember(currencies) { MasterDataRules.selectableCurrencies(currencies).size }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -171,7 +173,7 @@ internal fun BookDataSettingsPage(
                             SettingsEntryRow(
                                 title = tr("book_data.currency_manage"),
                                 icon = { SettingsEntryIcon(SettingsAccents.Green, iconCurrency) },
-                                endText = tr("book_data.count_suffix", currencies.size),
+                                endText = tr("book_data.count_suffix", enabledCurrencyCount),
                                 onClick = onOpenCurrencies,
                             )
                         }

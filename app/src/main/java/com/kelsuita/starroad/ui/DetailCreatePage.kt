@@ -74,6 +74,7 @@ import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
+import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.data.tr
@@ -1098,7 +1099,7 @@ internal fun DetailCreatePage(
     SimpleItemPickerSheet(
         show = showCurrencyPicker,
         title = tr("picker.currency.title"),
-        items = currencies.values.sortedBy { it.sortOrder }.map { Triple(it.id, it.name, it.code) },
+        items = MasterDataRules.selectableCurrencies(currencies.values, currencyId).map { Triple(it.id, it.name, it.code) },
         selectedId = currencyId.toLong(),
         allowClear = false,
         onSelect = { currencyId = it.toInt() },

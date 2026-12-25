@@ -73,9 +73,11 @@ internal fun BookManagePage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
-    val curList = remember(currencies) { currencies.sortedBy { it.sortOrder } }
-
+    val allCurrencyById = remember(currencies) { currencies.associateBy { it.id.toInt() } }
     var editingBook by remember { mutableStateOf<BookEntity?>(null) }
+    val curList = remember(currencies, editingBook?.currencyId) {
+        MasterDataRules.selectableCurrencies(currencies, editingBook?.currencyId)
+    }
     var showEditor by remember { mutableStateOf(false) }
     val nameState = rememberTextFieldState()
     var currencyIndex by remember { mutableIntStateOf(0) }
@@ -99,7 +101,8 @@ internal fun BookManagePage(
     fun openEditor(book: BookEntity?) {
         editingBook = book
         nameState.setTextAndPlaceCursorAtEnd(book?.name.orEmpty())
-        currencyIndex = curList.indexOfFirst { it.id.toInt() == (book?.currencyId ?: 0) }.coerceAtLeast(0)
+        val pickerList = MasterDataRules.selectableCurrencies(currencies, book?.currencyId)
+        currencyIndex = pickerList.indexOfFirst { it.id.toInt() == (book?.currencyId ?: 0) }.coerceAtLeast(0)
         isHidden = (book?.isHidden ?: 0) != 0
         showEditor = true
     }
@@ -174,7 +177,7 @@ internal fun BookManagePage(
                                 },
                             ) { book, _ ->
                                 val isCurrent = book.id == currentBookId
-                                val curCode = curList.firstOrNull { it.id.toInt() == book.currencyId }?.code ?: "CNY"
+                                val curCode = allCurrencyById[book.currencyId]?.code ?: "CNY"
                                 BasicComponent(
                                     title = book.name,
                                     summary = curCode,

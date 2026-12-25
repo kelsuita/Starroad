@@ -49,6 +49,7 @@ import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.repo.CycleRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
+import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.Money
@@ -1124,7 +1125,7 @@ internal fun CycleEditPage(
     SimpleItemPickerSheet(
         show = showCurrencyPicker,
         title = tr("picker.currency.title"),
-        items = currencies.values.sortedBy { it.sortOrder }.map { Triple(it.id, it.name, it.code) },
+        items = MasterDataRules.selectableCurrencies(currencies.values, currencyId).map { Triple(it.id, it.name, it.code) },
         selectedId = currencyId.toLong(),
         allowClear = false,
         onSelect = { currencyId = it.toInt() },

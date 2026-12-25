@@ -25,6 +25,7 @@ import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
+import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.Money
 import kotlinx.coroutines.launch
@@ -84,7 +85,9 @@ internal fun AccountEditPage(
     }
     var selectedType by remember(existing?.type) { mutableIntStateOf(existing?.type ?: 0) }
     val selectedTypeIndex = typeOptions.indexOf(selectedType).coerceAtLeast(0)
-    val curList = remember(currencies) { currencies.sortedBy { it.sortOrder } }
+    val curList = remember(currencies, existing?.currencyId) {
+        MasterDataRules.selectableCurrencies(currencies, existing?.currencyId)
+    }
     var currencyIndex by remember(curList) {
         mutableIntStateOf(curList.indexOfFirst { it.id.toInt() == (existing?.currencyId ?: 0) }.coerceAtLeast(0))
     }
