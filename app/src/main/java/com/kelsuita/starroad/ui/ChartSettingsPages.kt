@@ -53,6 +53,7 @@ internal fun ChartSettingsPage(
     var showMonthPicker by remember { mutableStateOf(false) }
     var draftMonthStart by remember(monthStart) { mutableIntStateOf(monthStart.coerceIn(1, 28)) }
     var showWeekPicker by remember { mutableStateOf(false) }
+    var draftWeekStart by remember(weekStart) { mutableIntStateOf(weekStart.coerceIn(1, 7)) }
 
     val weekNames = listOf(
         tr("chart.weekday.1"),
@@ -139,7 +140,10 @@ internal fun ChartSettingsPage(
                                         color = MiuixTheme.colorScheme.onSurfaceVariantActions,
                                     )
                                 },
-                                onClick = { showWeekPicker = true },
+                                onClick = {
+                                    draftWeekStart = weekStart.coerceIn(1, 7)
+                                    showWeekPicker = true
+                                },
                             )
                         }
                     }
@@ -198,20 +202,29 @@ internal fun ChartSettingsPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 16.dp)
                 .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            weekNames.forEachIndexed { idx, name ->
-                val day = idx + 1
-                BasicComponent(
-                    title = name,
-                    endActions = {
-                        if (weekStart == day) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
-                    },
-                    onClick = {
-                        onUpdateWeekStart(day)
-                        showWeekPicker = false
-                    },
-                )
+            NumberPicker(
+                value = draftWeekStart,
+                onValueChange = { draftWeekStart = it },
+                range = 1..7,
+                visibleItemCount = 5,
+                wrapAround = true,
+                label = { weekNames[(it - 1).coerceIn(0, 6)] },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Button(
+                onClick = {
+                    onUpdateWeekStart(draftWeekStart.coerceIn(1, 7))
+                    showWeekPicker = false
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
             }
         }
     }
