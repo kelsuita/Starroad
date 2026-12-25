@@ -53,9 +53,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kelsuita.starroad.data.AccountExtrasStore
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
+import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.CreditShareSummary
@@ -95,6 +97,7 @@ private data class AccountDisplayGroup(
 internal fun AccountsPage(
     accounts: List<AccountEntity>,
     accountGroups: List<AccountGroupEntity>,
+    allDetails: List<DetailEntity> = emptyList(),
     balances: Map<Long, Long>,
     currencies: Map<Int, CurrencyEntity>,
     netAssets: NetAssetsSummary,
@@ -132,6 +135,7 @@ internal fun AccountsPage(
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSearchSheet by remember { mutableStateOf(false) }
     var showHiddenSheet by remember { mutableStateOf(false) }
+    var showAssetTrendSheet by remember { mutableStateOf(false) }
     val searchState = rememberTextFieldState()
     val moreAnchor = rememberGlassPopupAnchor()
 
@@ -165,6 +169,7 @@ internal fun AccountsPage(
         DropdownEntry(
             listOf(
                 DropdownItem(text = tr("account.title_new"), onClick = onOpenAddAccount),
+                DropdownItem(text = "资产走势报表", onClick = { showAssetTrendSheet = true }),
                 DropdownItem(text = tr("account.sort.title"), onClick = onOpenSortAccounts),
                 DropdownItem(text = tr("accounts.menu.hidden"), onClick = { showHiddenSheet = true }),
                 DropdownItem(text = tr("accounts.menu.expand_toggle"), onClick = ::toggleAllGroups),
@@ -370,6 +375,38 @@ internal fun AccountsPage(
                 // trigger self-sampling guard and lose blur/fill). Matches official Miuix MainPage.
                 backdrop = pageBackdrop,
                 collapseOnSelection = true,
+            )
+        }
+    }
+
+    AppBottomSheet(
+        show = showAssetTrendSheet,
+        title = "净资产近 12 个月走势",
+        onDismissRequest = { showAssetTrendSheet = false },
+    ) { p ->
+        val points = remember(accounts, netAssets.netAssetsCents, allDetails) {
+            AccountExtrasStore.computeNetAssetsMonthlyTrend(
+                accounts = accounts,
+                currentNetAssetsCents = netAssets.netAssetsCents,
+                allDetails = allDetails,
+                months = 12,
+            )
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BalanceTrendLineChart(
+                points = points,
+                lineColor = MiuixTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().height(220.dp),
+            )
+            Text(
+                text = "当前净资产：${Money.format(netAssets.netAssetsCents, hidden = amountsHidden)} · 总资产 ${Money.format(netAssets.totalAssetsCents, hidden = amountsHidden)} · 总负债 ${Money.format(netAssets.totalLiabilitiesCents, hidden = amountsHidden)}",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
         }
     }

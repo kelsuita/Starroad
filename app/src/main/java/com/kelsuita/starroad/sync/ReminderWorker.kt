@@ -14,6 +14,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.kelsuita.starroad.MainActivity
 import com.kelsuita.starroad.R
+import com.kelsuita.starroad.data.AccountExtrasStore
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.ReminderSettings
@@ -189,6 +190,53 @@ class ReminderWorker(
                     "account_detail:${acc.id}",
                 )
                 sp.edit().putString(dedupeKey, todayKey).apply()
+            }
+
+            // Account expiry & balance threshold alerts
+            for (acc in accounts) {
+                if (acc.isDeleted != 0) continue
+                val code = currencies[acc.currencyId]?.code ?: "CNY"
+                if (acc.expireDateMs > 0L && acc.notifyType > 0) {
+                    val expDate = java.time.Instant.ofEpochMilli(acc.expireDateMs).atZone(zone).toLocalDate()
+                    val daysToExpire = java.time.temporal.ChronoUnit.DAYS.between(today, expDate).toInt()
+                    val shouldNotify = when (acc.notifyType) {
+                        1 -> daysToExpire == 0
+                        2 -> daysToExpire == 0 || daysToExpire == 3
+                        3 -> daysToExpire == 0 || daysToExpire == 7
+                        else -> false
+                    }
+                    val expKey = "last_notified_day_expire_${acc.id}"
+                    if (shouldNotify && sp.getString(expKey, null) != todayKey) {
+                        ReminderNotifications.post(
+                            ctx,
+                            ReminderNotifications.CHANNEL_CREDIT,
+                            6200 + (acc.id % 500).toInt(),
+                            if (daysToExpire == 0) "${acc.name} 今日到期" else "${acc.name} 将在 $daysToExpire 天后到期",
+                            "账户到期日：$expDate",
+                            "account_detail:${acc.id}",
+                        )
+                        sp.edit().putString(expKey, todayKey).apply()
+                    }
+                }
+                val alertCfg = AccountExtrasStore.loadBalanceAlert(ctx, acc.id)
+                if (alertCfg.enabled) {
+                    val bal = balances[acc.id] ?: 0L
+                    val hitLow = alertCfg.minBalanceCents != null && bal < alertCfg.minBalanceCents
+                    val hitHigh = alertCfg.maxBalanceCents != null && bal > alertCfg.maxBalanceCents
+                    val balKey = "last_notified_day_bal_${acc.id}"
+                    if ((hitLow || hitHigh) && sp.getString(balKey, null) != todayKey) {
+                        val reason = if (hitLow) "低于预警阈值" else "高于预警阈值"
+                        ReminderNotifications.post(
+                            ctx,
+                            ReminderNotifications.CHANNEL_CREDIT,
+                            6700 + (acc.id % 500).toInt(),
+                            "${acc.name} 余额提醒",
+                            "当前余额 ${Money.format(bal, code)}（$reason）",
+                            "account_detail:${acc.id}",
+                        )
+                        sp.edit().putString(balKey, todayKey).apply()
+                    }
+                }
             }
         }
 

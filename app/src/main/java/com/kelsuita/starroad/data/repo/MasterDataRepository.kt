@@ -467,6 +467,24 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         }
     }
 
+    suspend fun createCustomAccountGroup(name: String): Long = withContext(Dispatchers.IO) {
+        val clean = name.trim()
+        require(clean.isNotEmpty()) { "Invalid group name" }
+        database.withTransaction {
+            val all = database.accountDao().getAllGroups()
+            val nextId = maxOf(100L, (all.maxOfOrNull { it.id } ?: 99L) + 1L)
+            val nextOrder = (all.maxOfOrNull { it.sortOrder } ?: 0L) + 1L
+            database.accountDao().insertGroup(
+                AccountGroupEntity(
+                    id = nextId,
+                    name = clean,
+                    sortOrder = nextOrder,
+                ),
+            )
+            nextId
+        }
+    }
+
     // ---------------------------------------------------------------- Categories
     suspend fun saveBigCategory(
         entity: CategoryBigEntity,
@@ -714,5 +732,33 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                 ),
             )
         }
+    }
+
+    suspend fun toggleDetailReconciled(detailId: Long) = withContext(Dispatchers.IO) {
+        val key = "detail_reconciled_ids"
+        val existing = database.appConfigDao().get(key)
+            ?.split(",")
+            ?.mapNotNull { it.toLongOrNull() }
+            ?.toMutableSet()
+            ?: mutableSetOf()
+        if (!existing.remove(detailId)) existing.add(detailId)
+        database.appConfigDao().put(AppConfigEntity(key, existing.sorted().joinToString(",")))
+    }
+
+    suspend fun markAccountReconciled(accountId: Long): Int = withContext(Dispatchers.IO) {
+        val key = "detail_reconciled_ids"
+        val existing = database.appConfigDao().get(key)
+            ?.split(",")
+            ?.mapNotNull { it.toLongOrNull() }
+            ?.toMutableSet()
+            ?: mutableSetOf()
+        val accIds = database.detailDao().getAllActive()
+            .filter { it.accountId == accountId || it.account2Id == accountId }
+            .map { it.id }
+        val toAdd = accIds.filter { it !in existing }
+        if (toAdd.isEmpty()) return@withContext 0
+        existing.addAll(toAdd)
+        database.appConfigDao().put(AppConfigEntity(key, existing.sorted().joinToString(",")))
+        toAdd.size
     }
 }

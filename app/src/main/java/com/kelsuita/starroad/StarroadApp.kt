@@ -777,6 +777,7 @@ internal fun StarroadApp(
                                     1 -> AccountsPage(
                                         accounts = accounts,
                                         accountGroups = accountGroups,
+                                        allDetails = allDetails,
                                         balances = balances,
                                         currencies = currencies,
                                         netAssets = netAssets,
@@ -1243,6 +1244,11 @@ internal fun StarroadApp(
                             accountGroups = accountGroups,
                             allAccounts = accounts,
                             balances = balances,
+                            reconciledIds = configMap["detail_reconciled_ids"]
+                                ?.split(",")
+                                ?.mapNotNull { it.toLongOrNull() }
+                                ?.toSet()
+                                .orEmpty(),
                             allDetails = allDetails,
                             currencies = currencies,
                             balanceCents = balances[route.accountId] ?: 0L,
