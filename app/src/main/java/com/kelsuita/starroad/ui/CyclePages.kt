@@ -37,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import com.kelsuita.starroad.sync.ChinaHolidayService
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -894,6 +896,28 @@ internal fun CycleEditPage(
                                 },
                                 onClick = { showFreqSheet = true },
                             )
+                            if (frequencyType == CycleEngine.FREQ_LEGAL_WORKDAY) {
+                                val ctx = LocalContext.current
+                                var syncingHoliday by remember { mutableStateOf(false) }
+                                val lastSync = ChinaHolidayService.lastSyncMs(ctx)
+                                BasicComponent(
+                                    title = if (syncingHoliday) "正在更新法定节假日…" else "联网更新法定节假日日历",
+                                    summary = if (lastSync > 0L) "上次更新：${dayFmt.format(Date(lastSync))}" else "支持自动同步当年与次年调休安排",
+                                    onClick = {
+                                        if (syncingHoliday) return@BasicComponent
+                                        syncingHoliday = true
+                                        scope.launch {
+                                            val res = ChinaHolidayService.syncIfNeeded(ctx, force = true)
+                                            syncingHoliday = false
+                                            if (res.errorMessage != null) {
+                                                onShowNotice("更新节假日失败：${res.errorMessage}")
+                                            } else {
+                                                onShowNotice("已更新 ${res.holidayCount} 天节假日与 ${res.makeupWorkdayCount} 天补班日")
+                                            }
+                                        }
+                                    },
+                                )
+                            }
                             BasicComponent(
                                 title = tr("cycle.field.start_date"),
                                 endActions = {

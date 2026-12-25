@@ -81,9 +81,23 @@ object CycleEngine {
         LocalDate.of(2026, 5, 9), LocalDate.of(2026, 9, 20), LocalDate.of(2026, 10, 10),
     )
 
+    @Volatile
+    private var dynamicHolidays: Set<LocalDate> = emptySet()
+
+    @Volatile
+    private var dynamicMakeupWorkdays: Set<LocalDate> = emptySet()
+
+    fun updateDynamicHolidayCalendar(
+        holidays: Set<LocalDate>,
+        makeupWorkdays: Set<LocalDate>,
+    ) {
+        dynamicHolidays = holidays.toSet()
+        dynamicMakeupWorkdays = makeupWorkdays.toSet()
+    }
+
     fun isChinaLegalWorkday(date: LocalDate): Boolean {
-        if (date in chinaMakeupWorkdays) return true
-        if (date in chinaLegalHolidays) return false
+        if (date in dynamicMakeupWorkdays || date in chinaMakeupWorkdays) return true
+        if (date in dynamicHolidays || date in chinaLegalHolidays) return false
         return date.dayOfWeek != DayOfWeek.SATURDAY && date.dayOfWeek != DayOfWeek.SUNDAY
     }
 
