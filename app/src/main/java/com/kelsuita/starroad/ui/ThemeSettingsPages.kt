@@ -717,6 +717,7 @@ private fun homeModuleLabel(id: String): String = when (id) {
     HomeModuleIds.COMPARE_CHART -> tr("custom_home.mod_compare_chart")
     HomeModuleIds.REPORT_SUMMARY -> tr("custom_home.mod_report_summary")
     HomeModuleIds.TODAY_CALENDAR -> tr("custom_home.mod_today_calendar")
+    HomeModuleIds.OTHER -> tr("custom_home.mod_other")
     else -> id
 }
 

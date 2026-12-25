@@ -11,10 +11,12 @@ object HomeModuleIds {
     const val COMPARE_CHART = "compare_chart"
     const val REPORT_SUMMARY = "report_summary"
     const val TODAY_CALENDAR = "today_calendar"
+    const val OTHER = "other"
 
     val activeModules: List<String> = listOf(
         TODAY_CALENDAR,
         BUDGET,
+        OTHER,
         DETAIL_LIST,
     )
 

@@ -431,58 +431,58 @@ internal fun HomePage(
                                 }
                             }
 
-                            HomeModuleIds.DETAIL_LIST -> {
-                                if (pendingBxItems.isNotEmpty() || preReceivables.isNotEmpty() || prePayables.isNotEmpty()) {
-                                    item(key = "home_summary_shortcuts") {
-                                        Card(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            cornerRadius = AppCardRadius,
-                                            insideMargin = PaddingValues(0.dp),
-                                        ) {
-                                            val rows = buildList<@Composable () -> Unit> {
-                                                if (pendingBxItems.isNotEmpty()) {
-                                                    add {
-                                                        BasicComponent(
-                                                            title = tr("home.shortcut.reimburse", pendingBxItems.size),
-                                                            startAction = {
-                                                                ColoredSymbolBadge(iconAccounting, SettingsAccents.Green, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                                                            },
-                                                            endActions = {
-                                                                Text(
-                                                                    Money.format(pendingBxTotal, baseCurrencyCode, hidden = amountsHidden),
-                                                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                                                    color = SettingsAccents.Orange,
-                                                                )
-                                                            },
-                                                            onClick = onOpenReimbursement,
-                                                        )
-                                                    }
-                                                }
-                                                if (preReceivables.isNotEmpty() || prePayables.isNotEmpty()) {
-                                                    val preTotal = preReceivables.sumOf { it.amountCents } - prePayables.sumOf { it.amountCents }
-                                                    add {
-                                                        BasicComponent(
-                                                            title = tr("home.shortcut.pre", preReceivables.size, prePayables.size),
-                                                            startAction = {
-                                                                ColoredSymbolBadge(iconDate, SettingsAccents.Orange, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                                                            },
-                                                            endActions = {
-                                                                Text(
-                                                                    Money.format(preTotal, baseCurrencyCode, hidden = amountsHidden),
-                                                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                                )
-                                                            },
-                                                            onClick = onOpenReceivablePayable,
-                                                        )
-                                                    }
+                            HomeModuleIds.OTHER -> if (pendingBxItems.isNotEmpty() || preReceivables.isNotEmpty() || prePayables.isNotEmpty()) {
+                                item(key = "home_summary_shortcuts") {
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        cornerRadius = AppCardRadius,
+                                        insideMargin = PaddingValues(0.dp),
+                                    ) {
+                                        val rows = buildList<@Composable () -> Unit> {
+                                            if (pendingBxItems.isNotEmpty()) {
+                                                add {
+                                                    BasicComponent(
+                                                        title = tr("home.shortcut.reimburse", pendingBxItems.size),
+                                                        startAction = {
+                                                            ColoredSymbolBadge(iconAccounting, SettingsAccents.Green, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                                        },
+                                                        endActions = {
+                                                            Text(
+                                                                Money.format(pendingBxTotal, baseCurrencyCode, hidden = amountsHidden),
+                                                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                                color = SettingsAccents.Orange,
+                                                            )
+                                                        },
+                                                        onClick = onOpenReimbursement,
+                                                    )
                                                 }
                                             }
-                                            rows.forEach { row -> row() }
+                                            if (preReceivables.isNotEmpty() || prePayables.isNotEmpty()) {
+                                                val preTotal = preReceivables.sumOf { it.amountCents } - prePayables.sumOf { it.amountCents }
+                                                add {
+                                                    BasicComponent(
+                                                        title = tr("home.shortcut.pre", preReceivables.size, prePayables.size),
+                                                        startAction = {
+                                                            ColoredSymbolBadge(iconDate, SettingsAccents.Orange, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                                        },
+                                                        endActions = {
+                                                            Text(
+                                                                Money.format(preTotal, baseCurrencyCode, hidden = amountsHidden),
+                                                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                            )
+                                                        },
+                                                        onClick = onOpenReceivablePayable,
+                                                    )
+                                                }
+                                            }
                                         }
+                                        rows.forEach { row -> row() }
                                     }
                                 }
+                            }
 
+                            HomeModuleIds.DETAIL_LIST -> {
                                 if (accounts.isEmpty()) {
                                     item(key = "home_empty_accounts") {
                                         Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
