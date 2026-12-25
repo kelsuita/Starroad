@@ -740,6 +740,8 @@ internal fun StarroadApp(
                                         onOpenBudgetList = { pushRoute(StarroadRoute.BudgetList) },
                                         onOpenTemplateList = { pushRoute(StarroadRoute.TemplateList) },
                                         onOpenCyclePlans = { pushRoute(StarroadRoute.CycleList) },
+                                        onOpenRecycle = { pushRoute(StarroadRoute.RecycleBin) },
+                                        onOpenSettings = { pushRoute(StarroadRoute.SettingsRoot) },
                                         onOpenChart = {
                                             val chartIdx = tabOrder.indexOf(2).coerceAtLeast(0)
                                             scope.launch { pagerState.animateScrollToPage(chartIdx) }
@@ -780,6 +782,7 @@ internal fun StarroadApp(
                                         allDetails = allDetails,
                                         balances = balances,
                                         currencies = currencies,
+                                        baseCurrencyId = currentBook?.currencyId ?: 0,
                                         netAssets = netAssets,
                                         amountsHidden = appearance.amountsHidden,
                                         accountSortMode = accountingSettings.accountSortMode,
@@ -826,6 +829,14 @@ internal fun StarroadApp(
                                         onSaveChartSummary = { key, value ->
                                             scope.launch {
                                                 database.appConfigDao().put(AppConfigEntity(key, value))
+                                            }
+                                        },
+                                        onSaveChartBooks = { raw ->
+                                            val bookId = currentBook?.id
+                                            if (bookId != null) {
+                                                scope.launch {
+                                                    database.bookDao().updateChartBooks(bookId, raw)
+                                                }
                                             }
                                         },
                                         onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
@@ -911,6 +922,7 @@ internal fun StarroadApp(
                             accountingSettings = accountingSettings,
                             showRecordTime = displaySettings.dataDisplay.showRecordTime,
                             onOpenInstallmentPlans = { pushRoute(StarroadRoute.CycleList) },
+                            cycleRepository = cycleRepository,
                             currentBook = currentBook,
                             books = books,
                             accounts = accounts,
@@ -965,6 +977,8 @@ internal fun StarroadApp(
                             currencies = currencies,
                             bigCategories = bigCategories,
                             smallCategories = smallCategories,
+                            tags = tags,
+                            members = members,
                             plans = cyclePlans,
                             amountsHidden = appearance.amountsHidden,
                             onToggleAmountsHidden = onToggleAmountsHidden,
