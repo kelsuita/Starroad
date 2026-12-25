@@ -40,6 +40,7 @@ import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.Money
 import java.time.Instant
 import java.time.LocalDateTime
@@ -68,9 +69,11 @@ data class ImportedLchSettings(
     val metric1Id: Int? = null,
     val metric2Id: Int? = null,
     val metric3Id: Int? = null,
+    val recentCount: Int? = null,
     val pullRefreshAction: Int? = null,
     val showBudgetCard: Boolean? = null,
     val hideBudgetMore: Boolean? = null,
+    val coverClickToBook: Boolean? = null,
     val showQuickEntry: Boolean? = null,
     val homeModuleOrder: List<String>? = null,
     val homeQuickEntries: List<String>? = null,
@@ -101,9 +104,11 @@ data class ImportedLchSettings(
             metric1Id,
             metric2Id,
             metric3Id,
+            recentCount,
             pullRefreshAction,
             showBudgetCard,
             hideBudgetMore,
+            coverClickToBook,
             showQuickEntry,
             homeModuleOrder,
             homeQuickEntries,
@@ -135,9 +140,11 @@ data class ImportedLchSettings(
             metric1Id = metric1Id ?: current.home.metric1Id,
             metric2Id = metric2Id ?: current.home.metric2Id,
             metric3Id = metric3Id ?: current.home.metric3Id,
+            recentCount = recentCount ?: current.home.recentCount,
             pullRefreshAction = pullRefreshAction ?: current.home.pullRefreshAction,
             showBudgetCard = showBudgetCard ?: current.home.showBudgetCard,
             hideBudgetMore = hideBudgetMore ?: current.home.hideBudgetMore,
+            coverClickToBook = coverClickToBook ?: current.home.coverClickToBook,
             showQuickEntry = showQuickEntry ?: current.home.showQuickEntry,
             moduleOrder = homeModuleOrder ?: current.home.moduleOrder,
             quickEntries = homeQuickEntries ?: current.home.quickEntries,
@@ -515,6 +522,16 @@ object LchMapper {
                 expireShowOnly = r.boolInt("expireShowOnly"),
             )
         }
+
+        val activeUsedCurrencyIds = buildSet {
+            add(0)
+            books.filter { it.isDeleted == 0 }.forEach { add(it.currencyId) }
+            accounts.filter { it.isDeleted == 0 }.forEach { add(it.currencyId) }
+        }
+        val finalCurrencies = currencies.map { cur ->
+            if (cur.id.toInt() in activeUsedCurrencyIds && cur.isUsed == 0) cur.copy(isUsed = 1) else cur
+        }
+        val activeAccountIds = accounts.filter { it.isDeleted == 0 }.mapTo(HashSet()) { it.id }
 
         val categoryBigs = records["TypeEntity"].orEmpty().map { r ->
             val id = r.long("id")
@@ -942,7 +959,9 @@ object LchMapper {
             configMap[DatabaseSeeder.KEY_CURRENT_BOOK_ID] = validBookId.toString()
             configMap[DatabaseSeeder.KEY_MONTH_START] = monthStart.toString()
             configMap[DatabaseSeeder.KEY_WEEK_START] = weekStart.toString()
-            configMap[DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID] = configRow.long("defaultAccountId").toString()
+            val rawDefaultAccount = configRow.long("defaultAccountId")
+            val validDefaultAccount = if (rawDefaultAccount in activeAccountIds) rawDefaultAccount else 0L
+            configMap[DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID] = validDefaultAccount.toString()
         }
 
         // ChartSummaryEntity -> app_config (`chart_summary:<bookId>:<key>`)
@@ -972,11 +991,16 @@ object LchMapper {
         }
 
         // ItemTypeAccountMapEntity / ItemTypeMemberMapEntity / ItemTypeShopMapEntity -> app_config (`category_defaults_json`)
+        val activeMemberIds = members.filter { it.isDeleted == 0 }.mapTo(HashSet()) { it.id }
+        val activeShopIds = shops.filter { it.isDeleted == 0 }.mapTo(HashSet()) { it.id }
         val catDefaultsMap = buildCategoryDefaultsJson(
             accountMaps = records["ItemTypeAccountMapEntity"].orEmpty(),
             memberMaps = records["ItemTypeMemberMapEntity"].orEmpty(),
             memberRels = relations["ItemTypeMemberMapEntity.members"].orEmpty(),
             shopMaps = records["ItemTypeShopMapEntity"].orEmpty(),
+            activeAccountIds = activeAccountIds,
+            activeMemberIds = activeMemberIds,
+            activeShopIds = activeShopIds,
         )
         if (catDefaultsMap.isNotEmpty()) {
             configMap[DatabaseSeeder.KEY_CATEGORY_DEFAULTS] = JsonObject(catDefaultsMap).toString()
@@ -1046,7 +1070,7 @@ object LchMapper {
 
         return MappedLchData(
             configEntries = configMap.entries.map { AppConfigEntity(it.key, it.value) },
-            currencies = currencies,
+            currencies = finalCurrencies,
             books = books,
             accountGroups = accountGroups,
             accounts = accounts,
@@ -1108,23 +1132,27 @@ object LchMapper {
         memberMaps: List<JsonObject>,
         memberRels: Map<Long, List<Long>>,
         shopMaps: List<JsonObject>,
+        activeAccountIds: Set<Long>,
+        activeMemberIds: Set<Long>,
+        activeShopIds: Set<Long>,
     ): Map<String, JsonElement> {
         val byCat = LinkedHashMap<Long, LinkedHashMap<String, JsonElement>>()
         for (r in accountMaps) {
             val catId = r.long("id")
             val accId = r.long("accountId")
-            if (catId > 0L && accId > 0L) {
+            if (catId > 0L && accId > 0L && accId in activeAccountIds) {
                 byCat.getOrPut(catId) { LinkedHashMap() }["accountId"] = JsonPrimitive(accId)
             }
         }
         for (r in memberMaps) {
             val catId = r.long("id")
-            val mids = memberRels[catId].orEmpty()
+            val mids = memberRels[catId].orEmpty().filter { it in activeMemberIds }
             if (catId > 0L && mids.isNotEmpty()) {
                 byCat.getOrPut(catId) { LinkedHashMap() }["memberIds"] = JsonArray(mids.map { JsonPrimitive(it) })
             }
         }
-        for ((catId, mids) in memberRels) {
+        for ((catId, rawMids) in memberRels) {
+            val mids = rawMids.filter { it in activeMemberIds }
             if (catId > 0L && mids.isNotEmpty()) {
                 byCat.getOrPut(catId) { LinkedHashMap() }
                     .putIfAbsent("memberIds", JsonArray(mids.map { JsonPrimitive(it) }))
@@ -1133,7 +1161,7 @@ object LchMapper {
         for (r in shopMaps) {
             val catId = r.long("id")
             val shopId = r.long("shopId")
-            if (catId > 0L && shopId > 0L) {
+            if (catId > 0L && shopId > 0L && shopId in activeShopIds) {
                 byCat.getOrPut(catId) { LinkedHashMap() }["shopId"] = JsonPrimitive(shopId)
             }
         }
@@ -1164,13 +1192,13 @@ object LchMapper {
 
         fun kvInt(key: String): Int? = kv[key]?.toIntOrNull()
 
-        // Book dataConfig or fallback ConfigEntity.voiceMapData -> h1/h2/h3
+        // Book dataConfig or fallback ConfigEntity.voiceMapData -> h1/h2/h3 (Xiaoxing metric IDs -> Starroad HomeMetric IDs)
         val dataConfigObj = (defaultBook?.dataConfig ?: configRow?.str("voiceMapData"))?.let { raw ->
             runCatching { JSON.parseToJsonElement(raw) as? JsonObject }.getOrNull()
         }
-        val m1 = dataConfigObj?.get("h1")?.let { (it as? JsonPrimitive)?.intOrNull }?.takeIf { it in 0..23 }
-        val m2 = dataConfigObj?.get("h2")?.let { (it as? JsonPrimitive)?.intOrNull }?.takeIf { it in 0..23 }
-        val m3 = dataConfigObj?.get("h3")?.let { (it as? JsonPrimitive)?.intOrNull }?.takeIf { it in 0..23 }
+        val m1 = dataConfigObj?.get("h1")?.let { (it as? JsonPrimitive)?.intOrNull }?.let(::mapXiaoxingMetricId)
+        val m2 = dataConfigObj?.get("h2")?.let { (it as? JsonPrimitive)?.intOrNull }?.let(::mapXiaoxingMetricId)
+        val m3 = dataConfigObj?.get("h3")?.let { (it as? JsonPrimitive)?.intOrNull }?.let(::mapXiaoxingMetricId)
 
         val homeOrder = configRow?.str("homeOrder")?.let(::parseHomeModuleOrder)
         val chartOrder = configRow?.str("chartOrder")?.let(::parseChartCardOrder)
@@ -1199,12 +1227,15 @@ object LchMapper {
             metric1Id = m1,
             metric2Id = m2,
             metric3Id = m3,
+            recentCount = kvInt("home_detail_count")?.takeIf { it in 4..6 },
             pullRefreshAction = configRow?.get("homeRefresh")
                 ?.let { (it as? JsonPrimitive)?.intOrNull }
                 ?.takeIf { it in 0..4 },
-            showBudgetCard = configRow?.get("hideBudget")?.let { configRow.boolInt("hideBudget") == 0 },
-            hideBudgetMore = configRow?.get("hideBudgetItem")?.let { configRow.boolInt("hideBudgetItem") != 0 },
-            showQuickEntry = configRow?.get("hideQuickEntry")?.let { configRow.boolInt("hideQuickEntry") == 0 },
+            showBudgetCard = configRow?.get("hideBudgetItem")?.let { configRow.boolInt("hideBudgetItem") == 0 },
+            hideBudgetMore = kvBool("hide_budget_more"),
+            coverClickToBook = kvBool("click_cover_to_book"),
+            showQuickEntry = kvBool("home_show_quick_entry")
+                ?: configRow?.get("hideQuickEntry")?.let { configRow.boolInt("hideQuickEntry") == 0 },
             homeModuleOrder = homeOrder,
             homeQuickEntries = quickEntries,
             chartCardOrder = chartOrder,
@@ -1233,6 +1264,39 @@ object LchMapper {
         )
     }
 
+    /**
+     * Maps Xiaoxing `ConfigEntity` home header metric IDs (0..23) onto Starroad's [HomeMetric.id].
+     * Xiaoxing assigns 9..23 in a different order than Starroad's enum (e.g. NET_ASSETS is 13 in
+     * Xiaoxing vs 18 in Starroad; WEEK_EXPENSE is 16 in Xiaoxing vs 9 in Starroad).
+     */
+    internal fun mapXiaoxingMetricId(raw: Int): Int? = when (raw) {
+        0 -> HomeMetric.TODAY_EXPENSE.id
+        1 -> HomeMetric.TODAY_INCOME.id
+        2 -> HomeMetric.TODAY_BALANCE.id
+        3 -> HomeMetric.MONTH_EXPENSE.id
+        4 -> HomeMetric.MONTH_INCOME.id
+        5 -> HomeMetric.MONTH_BALANCE.id
+        6 -> HomeMetric.YEAR_EXPENSE.id
+        7 -> HomeMetric.YEAR_INCOME.id
+        8 -> HomeMetric.YEAR_BALANCE.id
+        9 -> HomeMetric.REMAINING_BUDGET.id
+        10 -> HomeMetric.REMAINING_DAILY_BUDGET.id
+        11 -> HomeMetric.DAILY_AVG_EXPENSE.id
+        12 -> HomeMetric.DAILY_AVG_INCOME.id
+        13 -> HomeMetric.NET_ASSETS.id
+        14 -> HomeMetric.TOTAL_ASSETS.id
+        15 -> HomeMetric.TOTAL_LIABILITIES.id
+        16 -> HomeMetric.WEEK_EXPENSE.id
+        17 -> HomeMetric.WEEK_INCOME.id
+        18 -> HomeMetric.WEEK_BALANCE.id
+        19 -> HomeMetric.DAILY_AVG_BALANCE.id
+        20 -> HomeMetric.ALL_EXPENSE.id
+        21 -> HomeMetric.ALL_INCOME.id
+        22 -> HomeMetric.ALL_BALANCE.id
+        23 -> HomeMetric.TODAY_BUDGET.id
+        else -> null
+    }
+
     private fun parseHomeModuleOrder(raw: String): List<String>? = runCatching {
         val root = JSON.parseToJsonElement(raw) as? JsonObject ?: return null
         val arr = root["list"] as? JsonArray ?: return null
@@ -1244,11 +1308,6 @@ object LchMapper {
                 val id = when (type) {
                     0 -> HomeModuleIds.DETAIL_LIST
                     2 -> HomeModuleIds.BUDGET
-                    3 -> HomeModuleIds.QUICK_ENTRY
-                    4 -> HomeModuleIds.EXPENSE_CHART
-                    5 -> HomeModuleIds.INCOME_CHART
-                    6 -> HomeModuleIds.COMPARE_CHART
-                    7 -> HomeModuleIds.REPORT_SUMMARY
                     8 -> HomeModuleIds.TODAY_CALENDAR
                     else -> null
                 } ?: return@mapNotNull null
@@ -1256,6 +1315,7 @@ object LchMapper {
             }
             .sortedBy { it.first }
             .map { it.second }
+            .filter { it in HomeModuleIds.activeModules }
             .distinct()
         if (mapped.isEmpty()) null else (mapped + HomeModuleIds.defaultOrder).distinct()
     }.getOrNull()
@@ -1322,19 +1382,22 @@ object LchMapper {
             else -> null
         }
 
+        val seen = HashSet<String>()
         fun parseGroup(idx: Int, defaults: List<DetailActionOption>): List<DetailActionOption> {
-            val g = groups.getOrNull(idx) as? JsonObject ?: return defaults
-            val items = g["items"] as? JsonArray ?: return defaults
-            val parsed = items.mapNotNull { el ->
+            val g = groups.getOrNull(idx) as? JsonObject
+            val items = g?.get("items") as? JsonArray
+            val parsed = items?.mapNotNull { el ->
                 val obj = el as? JsonObject ?: return@mapNotNull null
                 val id = mapActionId(obj.int("type", default = -1)) ?: return@mapNotNull null
                 val order = obj.int("order", default = 0)
-                val visible = obj.boolInt("hide") == 0
+                val visible = if (id == DetailActionIds.INSTALLMENT) false else obj.boolInt("hide") == 0
                 order to DetailActionOption(id, visible)
-            }.sortedBy { it.first }.map { it.second }
-            if (parsed.isEmpty()) return defaults
-            val present = parsed.map { it.id }.toSet()
-            return parsed + defaults.filter { it.id !in present }
+            }?.sortedBy { it.first }
+                ?.map { it.second }
+                ?.filter { seen.add(it.id) }
+                .orEmpty()
+            val fallback = defaults.filter { seen.add(it.id) }
+            return if (parsed.isEmpty()) fallback else parsed + fallback
         }
 
         val row1 = parseGroup(0, DetailActionIds.defaultRow1)

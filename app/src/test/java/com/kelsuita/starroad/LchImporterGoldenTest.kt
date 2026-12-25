@@ -2,15 +2,18 @@ package com.kelsuita.starroad.sync.lch
 
 import com.kelsuita.starroad.data.AccountingSettings
 import com.kelsuita.starroad.data.ChartCardIds
+import com.kelsuita.starroad.data.DetailActionIds
 import com.kelsuita.starroad.data.DisplaySettings
 import com.kelsuita.starroad.data.ExtensionSettings
 import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.ReminderSettings
 import com.kelsuita.starroad.data.RestartResetKeys
 import com.kelsuita.starroad.data.db.DatabaseSeeder
+import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.ChartDimension
 import com.kelsuita.starroad.domain.ChartEngine
+import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.NetAssetsCalculator
 import java.io.File
 import java.time.Instant
@@ -134,6 +137,8 @@ class LchImporterGoldenTest {
         assertEquals(3, mergedDisplay.home.metric3Id) // h3 = 3
         assertEquals(2, mergedDisplay.home.pullRefreshAction)
         assertEquals(HomeModuleIds.BUDGET, mergedDisplay.home.moduleOrder.first())
+        assertTrue(mergedDisplay.home.moduleOrder.all { it in HomeModuleIds.activeModules })
+        assertEquals(HomeModuleIds.activeModules.size, mergedDisplay.home.moduleOrder.size)
         assertEquals(listOf(ChartCardIds.EXPENSE, ChartCardIds.INCOME, ChartCardIds.COMPARE, ChartCardIds.SUMMARY), mergedDisplay.chart.cardOrder)
         assertTrue(mergedDisplay.dataDisplay.detailStyle.showMember)
         assertTrue(mergedDisplay.dataDisplay.detailStyle.showBigCategory)
@@ -145,6 +150,9 @@ class LchImporterGoldenTest {
         assertTrue(mergedAcct.keypadShowOperatorsByDefault)
         assertTrue(mergedAcct.showCommonRemark)
         assertEquals(setOf(RestartResetKeys.AMOUNT, RestartResetKeys.REMARK, RestartResetKeys.IMAGE), mergedAcct.restartResetItems)
+        val allActionIds = (mergedAcct.actionOptionsRow1 + mergedAcct.actionOptionsRow2).map { it.id }
+        assertEquals(allActionIds.size, allActionIds.distinct().size)
+        assertFalse((mergedAcct.actionOptionsRow1 + mergedAcct.actionOptionsRow2).first { it.id == DetailActionIds.INSTALLMENT }.visible)
 
         val mergedReminder = mapped.importedSettings.mergeIntoReminder(ReminderSettings())
         assertTrue(mergedReminder.creditRepayEnabled)
@@ -195,6 +203,11 @@ class LchImporterGoldenTest {
         assertTrue(mapped.accounts.all { it.currencyId in currencyIds })
         assertTrue(mapped.books.all { it.currencyId in currencyIds })
         assertTrue(mapped.cyclePlans.all { it.currencyId in currencyIds })
+        val selectable = MasterDataRules.selectableCurrencies(mapped.currencies)
+        assertEquals(9, selectable.size) // CNY + 8 enabled currencies from Xiaoxing backup
+        assertTrue(selectable.any { it.id == 0L && it.code == "CNY" })
+        assertTrue(selectable.any { it.code == "USD" })
+        assertFalse(selectable.any { it.code == "UGX" })
     }
 
     @Test
@@ -386,5 +399,75 @@ class LchImporterGoldenTest {
         val mapped = LchMapper.map(ObjectBoxSnapshot(schema, records, 1), "test.lch", "4.0.8")
         assertTrue(mapped.legacyLockDiscarded)
         assertTrue(mapped.configEntries.none { it.key.contains("lock", ignoreCase = true) })
+    }
+
+    @Test
+    fun mapsXiaoxingMetricsBudgetFlagsAndActiveDefaults() {
+        assertEquals(HomeMetric.REMAINING_BUDGET.id, LchMapper.mapXiaoxingMetricId(9))
+        assertEquals(HomeMetric.REMAINING_DAILY_BUDGET.id, LchMapper.mapXiaoxingMetricId(10))
+        assertEquals(HomeMetric.DAILY_AVG_EXPENSE.id, LchMapper.mapXiaoxingMetricId(11))
+        assertEquals(HomeMetric.DAILY_AVG_INCOME.id, LchMapper.mapXiaoxingMetricId(12))
+        assertEquals(HomeMetric.NET_ASSETS.id, LchMapper.mapXiaoxingMetricId(13))
+        assertEquals(HomeMetric.TOTAL_ASSETS.id, LchMapper.mapXiaoxingMetricId(14))
+        assertEquals(HomeMetric.TOTAL_LIABILITIES.id, LchMapper.mapXiaoxingMetricId(15))
+        assertEquals(HomeMetric.WEEK_EXPENSE.id, LchMapper.mapXiaoxingMetricId(16))
+        assertEquals(HomeMetric.WEEK_INCOME.id, LchMapper.mapXiaoxingMetricId(17))
+        assertEquals(HomeMetric.WEEK_BALANCE.id, LchMapper.mapXiaoxingMetricId(18))
+        assertEquals(HomeMetric.DAILY_AVG_BALANCE.id, LchMapper.mapXiaoxingMetricId(19))
+        assertEquals(HomeMetric.ALL_EXPENSE.id, LchMapper.mapXiaoxingMetricId(20))
+        assertEquals(HomeMetric.ALL_INCOME.id, LchMapper.mapXiaoxingMetricId(21))
+        assertEquals(HomeMetric.ALL_BALANCE.id, LchMapper.mapXiaoxingMetricId(22))
+        assertEquals(HomeMetric.TODAY_BUDGET.id, LchMapper.mapXiaoxingMetricId(23))
+        assertNull(LchMapper.mapXiaoxingMetricId(99))
+
+        val records = mapOf(
+            "AccountBookEntity" to listOf(
+                JsonObject(
+                    mapOf(
+                        "id" to JsonPrimitive(1L),
+                        "name" to JsonPrimitive("主账本"),
+                        "isDelete" to JsonPrimitive(false),
+                        "dataConfig" to JsonPrimitive("""{"h1":13,"h2":16,"h3":9}"""),
+                    ),
+                ),
+            ),
+            "AccountEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(1L), "name" to JsonPrimitive("已删账户"), "isDelete" to JsonPrimitive(true))),
+                JsonObject(mapOf("id" to JsonPrimitive(2L), "name" to JsonPrimitive("活跃账户"), "isDelete" to JsonPrimitive(false))),
+            ),
+            "ConfigEntity" to listOf(
+                JsonObject(
+                    mapOf(
+                        "id" to JsonPrimitive(1L),
+                        "defaultBookId" to JsonPrimitive(1L),
+                        "defaultAccountId" to JsonPrimitive(1L),
+                        "hideBudget" to JsonPrimitive(false),
+                        "hideBudgetItem" to JsonPrimitive(true),
+                    ),
+                ),
+            ),
+            "AppConfigEntity" to listOf(
+                JsonObject(mapOf("key" to JsonPrimitive("hide_budget_more"), "value" to JsonPrimitive("true"))),
+                JsonObject(mapOf("key" to JsonPrimitive("home_detail_count"), "value" to JsonPrimitive("6"))),
+            ),
+            "ItemTypeAccountMapEntity" to listOf(
+                JsonObject(mapOf("id" to JsonPrimitive(10L), "accountId" to JsonPrimitive(1L))),
+                JsonObject(mapOf("id" to JsonPrimitive(11L), "accountId" to JsonPrimitive(2L))),
+            ),
+        )
+        val mapped = LchMapper.map(ObjectBoxSnapshot(emptyMap(), records, 6), "metrics.lch", "4.0.8")
+        val display = mapped.importedSettings.mergeIntoDisplay(DisplaySettings())
+        assertEquals(HomeMetric.NET_ASSETS.id, display.home.metric1Id)
+        assertEquals(HomeMetric.WEEK_EXPENSE.id, display.home.metric2Id)
+        assertEquals(HomeMetric.REMAINING_BUDGET.id, display.home.metric3Id)
+        assertFalse(display.home.showBudgetCard)
+        assertTrue(display.home.hideBudgetMore)
+        assertEquals(6, display.home.recentCount)
+
+        val cfg = mapped.configEntries.associate { it.key to it.value }
+        assertEquals("0", cfg[DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID])
+        val catDefaults = cfg[DatabaseSeeder.KEY_CATEGORY_DEFAULTS].orEmpty()
+        assertFalse(catDefaults.contains("\"10\""))
+        assertTrue(catDefaults.contains("\"11\""))
     }
 }
