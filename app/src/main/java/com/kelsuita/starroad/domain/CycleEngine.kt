@@ -3,6 +3,7 @@ package com.kelsuita.starroad.domain
 import com.kelsuita.starroad.data.db.CyclePlanEntity
 import java.time.DayOfWeek
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 data class InstallmentPeriod(
@@ -40,6 +41,51 @@ object CycleEngine {
     const val FREQ_YEARLY = 4
     const val FREQ_CUSTOM_DAYS = 5
     const val FREQ_WEEKDAYS = 6
+    const val FREQ_LEGAL_WORKDAY = 7
+
+    // China official statutory holidays & make-up workdays (2025-2026)
+    private val chinaLegalHolidays: Set<LocalDate> = setOf(
+        // 2025
+        LocalDate.of(2025, 1, 1),
+        LocalDate.of(2025, 1, 28), LocalDate.of(2025, 1, 29), LocalDate.of(2025, 1, 30),
+        LocalDate.of(2025, 1, 31), LocalDate.of(2025, 2, 1), LocalDate.of(2025, 2, 2),
+        LocalDate.of(2025, 2, 3), LocalDate.of(2025, 2, 4),
+        LocalDate.of(2025, 4, 4), LocalDate.of(2025, 4, 5), LocalDate.of(2025, 4, 6),
+        LocalDate.of(2025, 5, 1), LocalDate.of(2025, 5, 2), LocalDate.of(2025, 5, 3),
+        LocalDate.of(2025, 5, 4), LocalDate.of(2025, 5, 5),
+        LocalDate.of(2025, 5, 31), LocalDate.of(2025, 6, 1), LocalDate.of(2025, 6, 2),
+        LocalDate.of(2025, 10, 1), LocalDate.of(2025, 10, 2), LocalDate.of(2025, 10, 3),
+        LocalDate.of(2025, 10, 4), LocalDate.of(2025, 10, 5), LocalDate.of(2025, 10, 6),
+        LocalDate.of(2025, 10, 7), LocalDate.of(2025, 10, 8),
+        // 2026
+        LocalDate.of(2026, 1, 1), LocalDate.of(2026, 1, 2), LocalDate.of(2026, 1, 3),
+        LocalDate.of(2026, 2, 15), LocalDate.of(2026, 2, 16), LocalDate.of(2026, 2, 17),
+        LocalDate.of(2026, 2, 18), LocalDate.of(2026, 2, 19), LocalDate.of(2026, 2, 20),
+        LocalDate.of(2026, 2, 21), LocalDate.of(2026, 2, 22), LocalDate.of(2026, 2, 23),
+        LocalDate.of(2026, 4, 4), LocalDate.of(2026, 4, 5), LocalDate.of(2026, 4, 6),
+        LocalDate.of(2026, 5, 1), LocalDate.of(2026, 5, 2), LocalDate.of(2026, 5, 3),
+        LocalDate.of(2026, 5, 4), LocalDate.of(2026, 5, 5),
+        LocalDate.of(2026, 6, 19), LocalDate.of(2026, 6, 20), LocalDate.of(2026, 6, 21),
+        LocalDate.of(2026, 9, 25), LocalDate.of(2026, 9, 26), LocalDate.of(2026, 9, 27),
+        LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 2), LocalDate.of(2026, 10, 3),
+        LocalDate.of(2026, 10, 4), LocalDate.of(2026, 10, 5), LocalDate.of(2026, 10, 6),
+        LocalDate.of(2026, 10, 7),
+    )
+
+    private val chinaMakeupWorkdays: Set<LocalDate> = setOf(
+        // 2025
+        LocalDate.of(2025, 1, 26), LocalDate.of(2025, 2, 8),
+        LocalDate.of(2025, 4, 27), LocalDate.of(2025, 9, 28), LocalDate.of(2025, 10, 11),
+        // 2026
+        LocalDate.of(2026, 1, 4), LocalDate.of(2026, 2, 14), LocalDate.of(2026, 2, 28),
+        LocalDate.of(2026, 5, 9), LocalDate.of(2026, 9, 20), LocalDate.of(2026, 10, 10),
+    )
+
+    fun isChinaLegalWorkday(date: LocalDate): Boolean {
+        if (date in chinaMakeupWorkdays) return true
+        if (date in chinaLegalHolidays) return false
+        return date.dayOfWeek != DayOfWeek.SATURDAY && date.dayOfWeek != DayOfWeek.SUNDAY
+    }
 
     const val END_NEVER = 0
     const val END_BY_DATE = 1
@@ -86,6 +132,13 @@ object CycleEngine {
             FREQ_WEEKDAYS -> {
                 var next = cur.plusDays(1)
                 while (next.dayOfWeek == DayOfWeek.SATURDAY || next.dayOfWeek == DayOfWeek.SUNDAY) {
+                    next = next.plusDays(1)
+                }
+                next
+            }
+            FREQ_LEGAL_WORKDAY -> {
+                var next = cur.plusDays(1)
+                while (!isChinaLegalWorkday(next.toLocalDate())) {
                     next = next.plusDays(1)
                 }
                 next

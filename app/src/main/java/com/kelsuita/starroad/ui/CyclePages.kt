@@ -98,6 +98,7 @@ internal fun CycleListPage(
     var selectedTab by remember { mutableIntStateOf(0) } // 0 all, 1 periodic, 2 installment
     var showCreateSheet by remember { mutableStateOf(false) }
     var actionTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
+    var scheduleTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
     var repayTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
     var finishedExpanded by remember { mutableStateOf(false) }
@@ -367,6 +368,14 @@ internal fun CycleListPage(
                     }
                     if (isInst) {
                         BasicComponent(
+                            title = "查看分期明细",
+                            summary = "查看每期本金、手续费与执行状态",
+                            onClick = {
+                                actionTarget = null
+                                scheduleTarget = currentAction
+                            },
+                        )
+                        BasicComponent(
                             title = tr("cycle.action.early_repay"),
                             summary = tr("cycle.action.early_repay_summary"),
                             onClick = {
@@ -390,6 +399,62 @@ internal fun CycleListPage(
                         deleteTarget = currentAction
                     },
                 )
+            }
+        }
+    }
+
+    // Installment per-period schedule viewer sheet
+    var lastSchedule by remember { mutableStateOf<CyclePlanEntity?>(null) }
+    if (scheduleTarget != null) lastSchedule = scheduleTarget
+    val currentSchedule = scheduleTarget ?: lastSchedule
+    AppBottomSheet(
+        show = scheduleTarget != null,
+        title = "${currentSchedule?.name.orEmpty()} · 分期明细",
+        onDismissRequest = { scheduleTarget = null },
+    ) { sheetPadding ->
+        if (currentSchedule != null) {
+            val periods = remember(currentSchedule) { CycleEngine.installmentSchedule(currentSchedule) }
+            val code = currencies[currentSchedule.currencyId]?.code ?: "CNY"
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sheetMaxHeight(0.72f)
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = sheetPadding.calculateTopPadding() + 8.dp,
+                        bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(periods.size, key = { periods[it].index }) { idx ->
+                    val p = periods[idx]
+                    val periodNo = p.index + 1
+                    val executed = periodNo <= currentSchedule.executedCount
+                    SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                        BasicComponent(
+                            title = "第 $periodNo/${periods.size} 期 · ${dateFmt.format(Date(p.dueTimeMs))}",
+                            summary = buildString {
+                                append("本金 ${Money.format(p.principalCents, code)}")
+                                if (p.feeCents > 0L) append(" · 手续费 ${Money.format(p.feeCents, code)}")
+                            },
+                            endActions = {
+                                Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
+                                    Text(
+                                        text = Money.format(p.principalCents + p.feeCents, code),
+                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                    Text(
+                                        text = if (executed) "已入账" else "待执行",
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = if (executed) SettingsAccents.Green else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -1073,6 +1138,7 @@ internal fun CycleEditPage(
                 CycleEngine.FREQ_YEARLY,
                 CycleEngine.FREQ_CUSTOM_DAYS,
                 CycleEngine.FREQ_WEEKDAYS,
+                CycleEngine.FREQ_LEGAL_WORKDAY,
             ).forEachIndexed { idx, f ->
                 BasicComponent(
                     title = frequencyLabel(f, parsedCustomDays),
@@ -1173,5 +1239,6 @@ private fun frequencyLabel(freq: Int, customDays: Int): String = when (freq) {
     CycleEngine.FREQ_YEARLY -> tr("cycle.freq.yearly")
     CycleEngine.FREQ_CUSTOM_DAYS -> tr("cycle.freq.custom_days", customDays.coerceAtLeast(1))
     CycleEngine.FREQ_WEEKDAYS -> tr("cycle.freq.weekdays")
+    CycleEngine.FREQ_LEGAL_WORKDAY -> "中国法定工作日"
     else -> tr("cycle.freq.monthly")
 }
