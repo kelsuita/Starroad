@@ -7,15 +7,22 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -25,8 +32,16 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.auto.AutoAssetManager
+import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.ImportLogEntity
+import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.sync.bill.ExternalAccountMapStore
+import com.kelsuita.starroad.sync.bill.ExternalBillImporter
+import com.kelsuita.starroad.sync.bill.ExternalBillSource
+import com.kelsuita.starroad.sync.bill.ParsedExternalBill
 import com.kelsuita.starroad.sync.lch.LchImportException
 import com.kelsuita.starroad.sync.lch.LchImportRepository
 import com.kelsuita.starroad.sync.lch.LchImportStage
@@ -38,12 +53,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -52,6 +71,11 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 internal fun BackupPage(
     importRepository: LchImportRepository,
     importLogs: List<ImportLogEntity>,
+    database: StarroadDatabase? = null,
+    currentBookId: Long = 1L,
+    accounts: List<AccountEntity> = emptyList(),
+    currencies: Map<Int, CurrencyEntity> = emptyMap(),
+    smallCategories: List<CategorySmallEntity> = emptyList(),
     onImported: () -> Unit = {},
     onBack: () -> Unit,
     onOpenLocalBackup: () -> Unit,
@@ -78,6 +102,46 @@ internal fun BackupPage(
     var resultTitle by remember { mutableStateOf("") }
     var resultBody by remember { mutableStateOf("") }
     var showResult by remember { mutableStateOf(false) }
+
+    // External CSV bill import (WeChat / Alipay / CSV) with Xiaoxing-style account linking
+    var parsedBill by remember { mutableStateOf<ParsedExternalBill?>(null) }
+    var showExternalLinkSheet by remember { mutableStateOf(false) }
+    var pickingExtAccountName by remember { mutableStateOf<String?>(null) }
+    val externalAccountMap = remember { mutableStateMapOf<String, Long>() }
+    val activeAccounts = remember(accounts) { accounts.filter { it.isDeleted == 0 } }
+    val accountNameMap = remember(activeAccounts) { activeAccounts.associate { it.id to it.name } }
+
+    val csvPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            importing = true
+            progressText = tr("backup.import_progress_reading")
+            val parsed = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: ByteArray(0)
+                    ExternalBillImporter.parseBytes(bytes)
+                }.getOrNull()
+            }
+            importing = false
+            if (parsed == null || parsed.records.isEmpty()) {
+                onShowNotice(tr("backup.import_bill_empty"))
+                return@launch
+            }
+            val saved = ExternalAccountMapStore.loadMappings(context)
+            val suggested = ExternalBillImporter.suggestAccountMappings(
+                externalAccountNames = parsed.externalAccountNames,
+                accounts = activeAccounts,
+                savedMappings = saved,
+            )
+            externalAccountMap.clear()
+            externalAccountMap.putAll(suggested)
+            parsedBill = parsed
+            showExternalLinkSheet = true
+        }
+    }
 
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -222,6 +286,14 @@ internal fun BackupPage(
                                 icon = { SettingsEntryIcon(SettingsAccents.Orange, iconImport) },
                                 onClick = { filePicker.launch(arrayOf("*/*")) },
                             )
+                            if (database != null) {
+                                SettingsEntryRow(
+                                    title = tr("backup.import_bill_title"),
+                                    summary = tr("backup.import_bill_summary"),
+                                    icon = { SettingsEntryIcon(SettingsAccents.Green, iconImport) },
+                                    onClick = { csvPicker.launch(arrayOf("text/*", "application/csv", "*/*")) },
+                                )
+                            }
                         }
                     }
 
@@ -308,6 +380,148 @@ internal fun BackupPage(
         summary = resultBody,
         onDismiss = { showResult = false },
     )
+
+    // External CSV bill account linking sheet (mirrors Xiaoxing ImportAccountActivity)
+    AppBottomSheet(
+        show = showExternalLinkSheet,
+        title = tr("backup.import_bill_link_title"),
+        onDismissRequest = { showExternalLinkSheet = false },
+    ) { sheetPadding ->
+        val bill = parsedBill
+        val sourceLabel = when (bill?.source) {
+            ExternalBillSource.WECHAT -> tr("backup.import_bill_source_wechat")
+            ExternalBillSource.ALIPAY -> tr("backup.import_bill_source_alipay")
+            else -> tr("backup.import_bill_source_csv")
+        }
+        val unlinkedCount = bill?.externalAccountNames?.count { (externalAccountMap[it] ?: 0L) <= 0L } ?: 0
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.76f)
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (bill != null) {
+                Text(
+                    text = tr(
+                        "backup.import_bill_link_summary",
+                        sourceLabel,
+                        bill.records.size,
+                        bill.externalAccountNames.size,
+                    ),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(bill.externalAccountNames, key = { it }) { extName ->
+                        val mappedId = externalAccountMap[extName] ?: 0L
+                        val mappedName = accountNameMap[mappedId]
+                        SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = extName,
+                                endActions = {
+                                    Text(
+                                        text = mappedName ?: tr("backup.import_bill_need_link"),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = if (mappedName != null) {
+                                            MiuixTheme.colorScheme.primary
+                                        } else {
+                                            SettingsAccents.Orange
+                                        },
+                                    )
+                                },
+                                onClick = { pickingExtAccountName = extName },
+                            )
+                        }
+                    }
+                }
+                Button(
+                    onClick = {
+                        val db = database ?: return@Button
+                        if (activeAccounts.isEmpty()) {
+                            onShowNotice(tr("backup.import_bill_no_account"))
+                            return@Button
+                        }
+                        if (unlinkedCount > 0) {
+                            onShowNotice(tr("backup.import_bill_unlinked_tip", unlinkedCount))
+                            return@Button
+                        }
+                        showExternalLinkSheet = false
+                        val mappingsCopy = externalAccountMap.toMap()
+                        scope.launch {
+                            importing = true
+                            progressText = tr("backup.import_progress_writing")
+                            ExternalAccountMapStore.saveMappings(context, mappingsCopy)
+                            val res = ExternalBillImporter.importIntoDatabase(
+                                database = db,
+                                bookId = currentBookId,
+                                records = bill.records,
+                                accountMappings = mappingsCopy,
+                                fallbackAccountId = activeAccounts.first().id,
+                                accounts = activeAccounts,
+                                currencies = currencies,
+                                smallCategories = smallCategories,
+                            )
+                            importing = false
+                            onShowNotice(tr("backup.import_bill_done", res.importedCount, res.skippedCount + bill.skippedRows))
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(
+                        text = tr("backup.import_bill_confirm", bill.records.size),
+                        color = MiuixTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+        }
+    }
+
+    AppDialog(
+        show = pickingExtAccountName != null,
+        title = tr("backup.import_bill_pick_account"),
+        summary = pickingExtAccountName,
+        onDismissRequest = { pickingExtAccountName = null },
+    ) {
+        val currentExt = pickingExtAccountName
+        val currentMappedId = currentExt?.let { externalAccountMap[it] } ?: 0L
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth()) {
+                activeAccounts.forEach { acc ->
+                    BasicComponent(
+                        title = acc.name,
+                        summary = acc.cardNum?.takeIf { it.isNotBlank() } ?: acc.remark?.takeIf { it.isNotBlank() },
+                        endActions = {
+                            if (currentMappedId == acc.id) {
+                                Icon(iconOk, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                            }
+                        },
+                        onClick = {
+                            if (currentExt != null) {
+                                externalAccountMap[currentExt] = acc.id
+                            }
+                            pickingExtAccountName = null
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun queryDisplayName(context: Context, uri: Uri): String? = runCatching {

@@ -1245,15 +1245,25 @@ internal fun SettingsDetailContent(
             onShowNotice = deps.onShowNotice,
         )
 
-        StarroadRoute.Backup -> BackupPage(
-            importRepository = deps.importRepository,
-            importLogs = deps.importLogs,
-            onImported = deps.onReloadAllSettings,
-            onBack = onBack,
-            onOpenLocalBackup = { onNavigate(StarroadRoute.LocalBackup) },
-            onOpenWebDavBackup = { onNavigate(StarroadRoute.WebDavBackup) },
-            onShowNotice = deps.onShowNotice,
-        )
+        StarroadRoute.Backup -> {
+            val activeAccounts by remember(deps.database) {
+                deps.database.accountDao().observeActiveAccounts()
+            }.collectAsState(initial = emptyList())
+            BackupPage(
+                importRepository = deps.importRepository,
+                importLogs = deps.importLogs,
+                database = deps.database,
+                currentBookId = deps.effectiveBookId,
+                accounts = activeAccounts,
+                currencies = deps.currencies,
+                smallCategories = deps.smallCategories,
+                onImported = deps.onReloadAllSettings,
+                onBack = onBack,
+                onOpenLocalBackup = { onNavigate(StarroadRoute.LocalBackup) },
+                onOpenWebDavBackup = { onNavigate(StarroadRoute.WebDavBackup) },
+                onShowNotice = deps.onShowNotice,
+            )
+        }
 
         StarroadRoute.LocalBackup -> LocalBackupPage(
             database = deps.database,
