@@ -20,6 +20,12 @@ import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.Money
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
 
 /**
  * Pure domain guards reusable by unit tests and [MasterDataRepository].
@@ -59,6 +65,56 @@ object MasterDataRules {
     fun balanceAdjustmentDelta(targetCents: Long, currentCents: Long): Long = targetCents - currentCents
 
     fun bookCoverConfigKey(bookId: Long): String = "book_cover_$bookId"
+}
+
+object CategoryDefaultsRules {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun parseAccountIds(raw: String?): Map<Long, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching {
+            val root = json.parseToJsonElement(raw) as? JsonObject ?: return emptyMap()
+            buildMap {
+                for ((k, v) in root) {
+                    val catId = k.toLongOrNull() ?: continue
+                    val obj = v as? JsonObject ?: continue
+                    val accId = (obj["accountId"] as? JsonPrimitive)?.longOrNull ?: 0L
+                    if (accId > 0L) put(catId, accId)
+                }
+            }
+        }.getOrDefault(emptyMap())
+    }
+
+    /**
+     * Updates the `accountId` for [smallCategoryId] inside `category_defaults_json` while
+     * preserving existing `shopId` / `memberIds` fields on that category and all other categories.
+     */
+    fun updateAccountIdJson(raw: String?, smallCategoryId: Long, accountId: Long): String {
+        val existingRoot = raw?.takeIf { it.isNotBlank() }?.let {
+            runCatching { json.parseToJsonElement(it) as? JsonObject }.getOrNull()
+        } ?: JsonObject(emptyMap())
+        val key = smallCategoryId.toString()
+        val updated = buildJsonObject {
+            for ((k, v) in existingRoot) {
+                if (k != key) put(k, v)
+            }
+            val oldEntry = existingRoot[key] as? JsonObject
+            val newEntry = buildJsonObject {
+                if (oldEntry != null) {
+                    for ((ek, ev) in oldEntry) {
+                        if (ek != "accountId") put(ek, ev)
+                    }
+                }
+                if (accountId > 0L) {
+                    put("accountId", accountId)
+                }
+            }
+            if (newEntry.isNotEmpty()) {
+                put(key, newEntry)
+            }
+        }
+        return updated.toString()
+    }
 }
 
 /**
@@ -519,5 +575,23 @@ class MasterDataRepository(private val database: StarroadDatabase) {
 
     suspend fun hardDeleteBook(id: Long) = withContext(Dispatchers.IO) {
         database.bookDao().hardDeleteBook(id)
+    }
+
+    // ---------------------------------------------------------------- Category Defaults
+    suspend fun saveCategoryDefaultAccount(
+        smallCategoryId: Long,
+        accountId: Long,
+    ) = withContext(Dispatchers.IO) {
+        if (smallCategoryId <= 0L) return@withContext
+        database.withTransaction {
+            val existing = database.appConfigDao().get(DatabaseSeeder.KEY_CATEGORY_DEFAULTS)
+            val updated = CategoryDefaultsRules.updateAccountIdJson(existing, smallCategoryId, accountId)
+            database.appConfigDao().put(
+                AppConfigEntity(
+                    key = DatabaseSeeder.KEY_CATEGORY_DEFAULTS,
+                    value = updated,
+                ),
+            )
+        }
     }
 }

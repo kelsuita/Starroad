@@ -44,10 +44,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
+import com.kelsuita.starroad.data.repo.CategoryDefaultsRules
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountLinkRules
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -62,6 +65,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -74,6 +78,8 @@ internal fun CategoryManagePage(
     bookId: Long,
     bigCategories: List<CategoryBigEntity>,
     smallCategories: List<CategorySmallEntity>,
+    accounts: List<AccountEntity> = emptyList(),
+    categoryDefaultsJson: String? = null,
     masterRepo: MasterDataRepository,
     onBack: () -> Unit,
     onShowNotice: (String) -> Unit,
@@ -124,8 +130,18 @@ internal fun CategoryManagePage(
     val nameState = rememberTextFieldState()
     var pickedTint by remember { mutableIntStateOf(1) }
     var syncTint by remember { mutableStateOf(false) }
+    var pickedDefaultAccountId by remember { mutableLongStateOf(0L) }
+    var showAccountLinkDialog by remember { mutableStateOf(false) }
     var showDeleteBigConfirm by remember { mutableStateOf(false) }
     var showDeleteSmallConfirm by remember { mutableStateOf(false) }
+
+    val linkedAccountIds = remember(categoryDefaultsJson) {
+        CategoryDefaultsRules.parseAccountIds(categoryDefaultsJson)
+    }
+    val selectableAccounts = remember(accounts, bookId) {
+        AccountLinkRules.filterForBook(accounts.filter { it.isDeleted == 0 }, bookId)
+    }
+    val accountById = remember(accounts) { accounts.filter { it.isDeleted == 0 }.associateBy { it.id } }
 
     val typeTitle = when (detailType) {
         0 -> tr("category.manage.title_expense")
@@ -149,6 +165,7 @@ internal fun CategoryManagePage(
         nameState.setTextAndPlaceCursorAtEnd(small?.name.orEmpty())
         pickedTint = small?.tint ?: activeBig?.tint ?: 1
         pickedIcon = small?.icon
+        pickedDefaultAccountId = small?.id?.let { linkedAccountIds[it] } ?: 0L
         showSmallEditor = true
     }
 
@@ -295,9 +312,14 @@ internal fun CategoryManagePage(
                                     }
                                 } else {
                                     items(searchSmalls, key = { it.id }) { sm ->
+                                        val linkedAccName = linkedAccountIds[sm.id]?.let { accountById[it]?.name }
+                                        val summaryParts = listOfNotNull(
+                                            bigMap[sm.bigTypeId]?.name,
+                                            linkedAccName?.let { tr("category.manage.default_account_tag", it) },
+                                        )
                                         BasicComponent(
                                             title = sm.name,
-                                            summary = bigMap[sm.bigTypeId]?.name,
+                                            summary = summaryParts.joinToString(" · ").ifEmpty { null },
                                             startAction = {
                                                 ColoredSymbolBadge(
                                                     icon = CategoryIcons.resolve(sm.icon, sm.name, bigMap[sm.bigTypeId]?.name, sm.detailType),
@@ -321,8 +343,10 @@ internal fun CategoryManagePage(
                                                 scope.launch { masterRepo.reorderSmallCategories(ordered.map { it.id }) }
                                             },
                                         ) { sm, _ ->
+                                            val linkedAccName = linkedAccountIds[sm.id]?.let { accountById[it]?.name }
                                             BasicComponent(
                                                 title = sm.name,
+                                                summary = linkedAccName?.let { tr("category.manage.default_account_tag", it) },
                                                 startAction = {
                                                     ColoredSymbolBadge(
                                                         icon = CategoryIcons.resolve(sm.icon, sm.name, activeBig?.name, sm.detailType),
@@ -467,6 +491,23 @@ internal fun CategoryManagePage(
             CategoryIconGrid(selectedIcon = pickedIcon, onSelect = { pickedIcon = it })
             Text(tr("category.manage.color"), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             ColorSwatchRow(selectedTint = pickedTint, onSelect = { pickedTint = it })
+            if (detailType in 0..3 && selectableAccounts.isNotEmpty()) {
+                val linkedName = accountById[pickedDefaultAccountId]?.name ?: tr("category.manage.default_account_none")
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
+                    ArrowPreference(
+                        title = tr("category.manage.default_account"),
+                        summary = tr("category.manage.default_account_sub"),
+                        endActions = {
+                            Text(
+                                text = linkedName,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        },
+                        onClick = { showAccountLinkDialog = true },
+                    )
+                }
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (editingSmall != null && !isSys) {
                     TextButton(
@@ -484,7 +525,10 @@ internal fun CategoryManagePage(
                         val entity = (currentSmall ?: CategorySmallEntity(bookId = bookId, bigTypeId = activeBigId, name = name, detailType = detailType))
                             .copy(name = if (isSys && currentSmall != null) currentSmall.name else name, tint = pickedTint, icon = pickedIcon)
                         scope.launch {
-                            masterRepo.saveSmallCategory(entity)
+                            val savedId = masterRepo.saveSmallCategory(entity)
+                            if (detailType in 0..3 && savedId > 0L) {
+                                masterRepo.saveCategoryDefaultAccount(savedId, pickedDefaultAccountId)
+                            }
                             showSmallEditor = false
                             onShowNotice(tr("common.saved"))
                         }
@@ -493,6 +537,51 @@ internal fun CategoryManagePage(
                     colors = ButtonDefaults.buttonColorsPrimary(),
                 ) {
                     Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+
+    AppDialog(
+        show = showAccountLinkDialog,
+        title = tr("category.manage.default_account"),
+        summary = tr("category.manage.default_account_sub"),
+        onDismissRequest = { showAccountLinkDialog = false },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth()) {
+                BasicComponent(
+                    title = tr("category.manage.default_account_none"),
+                    endActions = {
+                        if (pickedDefaultAccountId == 0L) {
+                            Icon(iconOk, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                        }
+                    },
+                    onClick = {
+                        pickedDefaultAccountId = 0L
+                        showAccountLinkDialog = false
+                    },
+                )
+                selectableAccounts.forEach { acc ->
+                    BasicComponent(
+                        title = acc.name,
+                        summary = acc.remark?.takeIf { it.isNotBlank() },
+                        endActions = {
+                            if (pickedDefaultAccountId == acc.id) {
+                                Icon(iconOk, contentDescription = null, tint = MiuixTheme.colorScheme.primary)
+                            }
+                        },
+                        onClick = {
+                            pickedDefaultAccountId = acc.id
+                            showAccountLinkDialog = false
+                        },
+                    )
                 }
             }
         }

@@ -1,6 +1,8 @@
 package com.kelsuita.starroad.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.kelsuita.starroad.BuildConfig
@@ -987,15 +989,22 @@ internal fun SettingsDetailContent(
             onShowNotice = deps.onShowNotice,
         )
 
-        is StarroadRoute.CategoryManage -> CategoryManagePage(
-            detailType = route.detailType,
-            bookId = deps.effectiveBookId,
-            bigCategories = deps.bigCategories,
-            smallCategories = deps.smallCategories,
-            masterRepo = deps.masterDataRepository,
-            onBack = onBack,
-            onShowNotice = deps.onShowNotice,
-        )
+        is StarroadRoute.CategoryManage -> {
+            val activeAccounts by remember(deps.database) {
+                deps.database.accountDao().observeActiveAccounts()
+            }.collectAsState(initial = emptyList())
+            CategoryManagePage(
+                detailType = route.detailType,
+                bookId = deps.effectiveBookId,
+                bigCategories = deps.bigCategories,
+                smallCategories = deps.smallCategories,
+                accounts = activeAccounts,
+                categoryDefaultsJson = deps.configMap[com.kelsuita.starroad.data.db.DatabaseSeeder.KEY_CATEGORY_DEFAULTS],
+                masterRepo = deps.masterDataRepository,
+                onBack = onBack,
+                onShowNotice = deps.onShowNotice,
+            )
+        }
 
         StarroadRoute.TagManage -> TagManagePage(
             bookId = deps.effectiveBookId,

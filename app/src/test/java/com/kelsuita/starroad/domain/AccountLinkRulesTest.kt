@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.domain
 
 import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.repo.CategoryDefaultsRules
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -93,5 +94,18 @@ class AccountLinkRulesTest {
             includeAccountId = 10L,
         )
         assertEquals(listOf(10L, 11L), filtered.map { it.id })
+    }
+
+    @Test
+    fun categoryDefaultsPreservesShopAndMembersWhenUpdatingAccount() {
+        val initial = """{"101":{"accountId":5,"shopId":9,"memberIds":[1,2]},"202":{"accountId":7}}"""
+        val updated = CategoryDefaultsRules.updateAccountIdJson(initial, 101L, 12L)
+        assertEquals(mapOf(101L to 12L, 202L to 7L), CategoryDefaultsRules.parseAccountIds(updated))
+        assertTrue(updated.contains("\"shopId\":9"))
+        assertTrue(updated.contains("\"memberIds\":[1,2]"))
+
+        val cleared = CategoryDefaultsRules.updateAccountIdJson(updated, 202L, 0L)
+        assertEquals(mapOf(101L to 12L), CategoryDefaultsRules.parseAccountIds(cleared))
+        assertFalse(cleared.contains("\"202\""))
     }
 }
