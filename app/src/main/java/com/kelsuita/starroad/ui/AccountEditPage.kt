@@ -88,6 +88,10 @@ internal fun AccountEditPage(
     val creditLimitState = rememberTextFieldState(
         existing?.creditLimitCents?.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
     )
+    val maxLimitState = rememberTextFieldState(
+        existing?.maxLimitCents?.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+    )
+    var showCreditFeeMark by remember { mutableStateOf((existing?.showCreditFeeMark ?: 0) != 0) }
     val billingState = rememberTextFieldState(existing?.billingDate?.takeIf { it > 0 }?.toString().orEmpty())
     val repayState = rememberTextFieldState(existing?.repayDate?.takeIf { it > 0 }?.toString().orEmpty())
     val cardNumState = rememberTextFieldState(existing?.cardNum.orEmpty())
@@ -171,6 +175,7 @@ internal fun AccountEditPage(
             return
         }
         val limitCents = Money.yuanStringToCents(creditLimitState.text.toString()) ?: 0L
+        val maxLimitCents = Money.yuanStringToCents(maxLimitState.text.toString()) ?: 0L
         val billing = billingState.text.toString().toIntOrNull()?.coerceIn(0, 28) ?: 0
         val repay = repayState.text.toString().toIntOrNull()?.coerceIn(0, if (repayDayType == 1) 60 else 28) ?: 0
         val effectiveShareId = if (selectedType == 2 && shareId > 0L) {
@@ -187,6 +192,8 @@ internal fun AccountEditPage(
             isHidden = if (isHidden) 1 else 0,
             isNotRanking = if (isNotRanking) 1 else 0,
             creditLimitCents = if (selectedType == 2) limitCents else 0L,
+            maxLimitCents = if (selectedType == 2) maxLimitCents else 0L,
+            showCreditFeeMark = if (selectedType == 2 && showCreditFeeMark) 1 else 0,
             billingDate = if (selectedType == 2) billing else 0,
             repayDate = if (selectedType == 2) repay else 0,
             repayDayType = if (selectedType == 2) repayDayType else 0,
@@ -265,7 +272,7 @@ internal fun AccountEditPage(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     ) {
                                         bankPresets.forEach { bank ->
-                                            val suffix = if (selectedType == 2) "信用卡" else "储蓄卡"
+                                            val suffix = if (selectedType == 2) tr("account.edit.card_credit") else tr("account.edit.card_debit")
                                             Box(
                                                 modifier = Modifier
                                                     .clip(CircleShape)
@@ -296,8 +303,8 @@ internal fun AccountEditPage(
                                 },
                             )
                             BasicComponent(
-                                title = "新建自定义账户类型",
-                                summary = "如公积金、校园卡、海外钱包等",
+                                title = tr("account.edit.custom_type_title"),
+                                summary = tr("account.edit.custom_type_summary"),
                                 onClick = {
                                     newGroupNameState.setTextAndPlaceCursorAtEnd("")
                                     showNewGroupDialog = true
@@ -346,17 +353,17 @@ internal fun AccountEditPage(
                                 onCheckedChange = { isHidden = it },
                             )
                             SwitchPreference(
-                                title = "不参与排行统计",
-                                summary = "在资产排行与统计对比中排除此账户",
+                                title = tr("account.edit.not_ranking"),
+                                summary = tr("account.edit.not_ranking_summary"),
                                 checked = isNotRanking,
                                 onCheckedChange = { isNotRanking = it },
                             )
                             ArrowPreference(
-                                title = "账户到期日（可选）",
-                                summary = "设置银行卡/理财/会员到期提醒日期",
+                                title = tr("account.edit.expire_date"),
+                                summary = tr("account.edit.expire_date_summary"),
                                 endActions = {
                                     Text(
-                                        text = if (expireDateMs > 0L) dayFmt.format(Date(expireDateMs)) else "未设置",
+                                        text = if (expireDateMs > 0L) dayFmt.format(Date(expireDateMs)) else tr("account.edit.not_set"),
                                         style = MiuixTheme.textStyles.body2,
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
@@ -365,8 +372,13 @@ internal fun AccountEditPage(
                             )
                             if (expireDateMs > 0L || selectedType == 2) {
                                 AppDropdownPreference(
-                                    title = "到期/还款提醒时机",
-                                    items = listOf("不提醒", "当日提醒", "提前 3 天及当日", "提前 7 天及当日"),
+                                    title = tr("account.edit.remind_timing"),
+                                    items = listOf(
+                                        tr("account.edit.remind_none"),
+                                        tr("account.edit.remind_same_day"),
+                                        tr("account.edit.remind_3_days"),
+                                        tr("account.edit.remind_7_days"),
+                                    ),
                                     selectedIndex = notifyType.coerceIn(0, 3),
                                     onSelectedIndexChange = { notifyType = it },
                                 )
@@ -398,6 +410,13 @@ internal fun AccountEditPage(
                                         modifier = Modifier.fillMaxWidth(),
                                     )
                                     TextField(
+                                        state = maxLimitState,
+                                        label = tr("account.edit.max_limit"),
+                                        useLabelAsPlaceholder = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    TextField(
                                         state = billingState,
                                         label = tr("account.edit.billing_date"),
                                         useLabelAsPlaceholder = true,
@@ -406,10 +425,15 @@ internal fun AccountEditPage(
                                     )
                                     TextField(
                                         state = repayState,
-                                        label = if (repayDayType == 1) "账单日后第几天还款（天）" else tr("account.edit.repay_date"),
+                                        label = if (repayDayType == 1) tr("account.edit.repay_after_billing") else tr("account.edit.repay_date"),
                                         useLabelAsPlaceholder = true,
                                         lineLimits = TextFieldLineLimits.SingleLine,
                                         modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    SwitchPreference(
+                                        title = tr("account.edit.show_credit_fee_mark"),
+                                        checked = showCreditFeeMark,
+                                        onCheckedChange = { showCreditFeeMark = it },
                                     )
                                 }
                             }
@@ -417,8 +441,11 @@ internal fun AccountEditPage(
                         item {
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                                 AppDropdownPreference(
-                                    title = "还款日计算方式",
-                                    items = listOf("每月固定还款日", "账单日后固定天数"),
+                                    title = tr("account.edit.repay_day_type"),
+                                    items = listOf(
+                                        tr("account.edit.repay_day_fixed"),
+                                        tr("account.edit.repay_day_after_billing"),
+                                    ),
                                     selectedIndex = repayDayType.coerceIn(0, 1),
                                     onSelectedIndexChange = { repayDayType = it },
                                 )
@@ -489,13 +516,13 @@ internal fun AccountEditPage(
 
     AppDialog(
         show = showNewGroupDialog,
-        title = "新建自定义账户类型",
+        title = tr("account.edit.custom_type_title"),
         onDismissRequest = { showNewGroupDialog = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTextField(
                 state = newGroupNameState,
-                label = "类型名称",
+                label = tr("account.edit.type_name"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),

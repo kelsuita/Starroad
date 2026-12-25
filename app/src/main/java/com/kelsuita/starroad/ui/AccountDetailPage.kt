@@ -185,13 +185,13 @@ internal fun AccountDetailPage(
                     TopBarIconButton(
                         onClick = { showTrendSheet = true },
                         icon = iconChart,
-                        contentDescription = "余额走势",
+                        contentDescription = tr("account.detail.balance_trend"),
                         tint = MiuixTheme.colorScheme.onSurface,
                     )
                     TopBarIconButton(
                         onClick = { reconcileMode = !reconcileMode },
                         icon = iconOk,
-                        contentDescription = "对账模式",
+                        contentDescription = tr("account.detail.reconcile_mode"),
                         tint = if (reconcileMode) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
                     )
                     TopBarIconButton(onClick = { onEditAccount(account.id) }, icon = iconEdit, contentDescription = tr("account.title_edit"), tint = MiuixTheme.colorScheme.onSurface)
@@ -287,6 +287,16 @@ internal fun AccountDetailPage(
                                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
                                 }
+                                if (account.type == 2 && account.maxLimitCents > 0L) {
+                                    Text(
+                                        text = tr(
+                                            "account.detail.max_limit",
+                                            Money.format(account.maxLimitCents, accCode, hidden = amountsHidden),
+                                        ),
+                                        style = MiuixTheme.textStyles.footnote1,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                }
                                 Spacer(Modifier.height(2.dp))
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -313,7 +323,7 @@ internal fun AccountDetailPage(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     TextButton(
-                                        text = if (alertConfig.enabled) "余额提醒(已开)" else "余额提醒",
+                                        text = if (alertConfig.enabled) tr("account.detail.balance_alert_on") else tr("account.detail.balance_alert_off"),
                                         onClick = {
                                             alertEnabledDraft = alertConfig.enabled
                                             minAlertState.setTextAndPlaceCursorAtEnd(
@@ -328,7 +338,7 @@ internal fun AccountDetailPage(
                                     )
                                     if (account.type == 2) {
                                         TextButton(
-                                            text = "年费追踪",
+                                            text = tr("account.detail.annual_fee"),
                                             onClick = {
                                                 feeAmountState.setTextAndPlaceCursorAtEnd(
                                                     feeConfig.annualFeeCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
@@ -346,14 +356,23 @@ internal fun AccountDetailPage(
                                     }
                                 }
                                 if (account.type == 2 && (feeConfig.waiveTargetCount > 0 || feeConfig.waiveTargetAmountCents > 0L)) {
-                                    val countPart = if (feeConfig.waiveTargetCount > 0) "本年刷卡 $yearSwipeCount/${feeConfig.waiveTargetCount} 笔" else null
+                                    val countPart = if (feeConfig.waiveTargetCount > 0) tr("account.detail.year_swipe_count", yearSwipeCount, feeConfig.waiveTargetCount) else null
                                     val amtPart = if (feeConfig.waiveTargetAmountCents > 0L) {
-                                        "消费 ${Money.format(yearSwipeCents, accCode, hidden = amountsHidden)}/${Money.format(feeConfig.waiveTargetAmountCents, accCode, hidden = amountsHidden)}"
+                                        tr(
+                                            "account.detail.year_swipe_amount",
+                                            Money.format(yearSwipeCents, accCode, hidden = amountsHidden),
+                                            Money.format(feeConfig.waiveTargetAmountCents, accCode, hidden = amountsHidden),
+                                        )
                                     } else null
                                     val waived = (feeConfig.waiveTargetCount > 0 && yearSwipeCount >= feeConfig.waiveTargetCount) ||
                                         (feeConfig.waiveTargetAmountCents > 0L && yearSwipeCents >= feeConfig.waiveTargetAmountCents)
                                     Text(
-                                        text = listOfNotNull("年费追踪", countPart, amtPart, if (waived) "已达标免年费" else null).joinToString(" · "),
+                                        text = listOfNotNull(
+                                            tr("account.detail.annual_fee"),
+                                            countPart,
+                                            amtPart,
+                                            if (waived) tr("account.detail.annual_fee_waived") else null,
+                                        ).joinToString(" · "),
                                         style = MiuixTheme.textStyles.footnote1,
                                         color = if (waived) SettingsAccents.Green else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
@@ -375,16 +394,16 @@ internal fun AccountDetailPage(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("对账模式（点击明细切换核对状态）", style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium))
-                                        Text("当前未核对：$unreconciledCount 笔", style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+                                        Text(tr("account.detail.reconcile_hint"), style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium))
+                                        Text(tr("account.detail.unreconciled_count", unreconciledCount), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                                     }
                                     if (unreconciledCount > 0) {
                                         TextButton(
-                                            text = "全部已核对",
+                                            text = tr("account.detail.reconcile_all"),
                                             onClick = {
                                                 scope.launch {
                                                     val n = masterRepo.markAccountReconciled(account.id)
-                                                    onShowNotice("已标记 $n 笔明细为已核对")
+                                                    onShowNotice(tr("account.detail.reconcile_marked", n))
                                                 }
                                             },
                                         )
@@ -466,7 +485,11 @@ internal fun AccountDetailPage(
                                         DetailListRow(
                                             detail = d,
                                             accountName = if (reconcileMode) {
-                                                if (d.id in reconciledIds) "已核对 · ${account.name}" else "未核对 · ${account.name}"
+                                                if (d.id in reconciledIds) {
+                                                    tr("account.detail.reconciled_item", account.name)
+                                                } else {
+                                                    tr("account.detail.unreconciled_item", account.name)
+                                                }
                                             } else {
                                                 account.name
                                             },
@@ -530,7 +553,7 @@ internal fun AccountDetailPage(
 
     AppBottomSheet(
         show = showTrendSheet,
-        title = "${account.name} · 近 12 个月余额走势",
+        title = tr("account.detail.trend_title", account.name),
         onDismissRequest = { showTrendSheet = false },
     ) { p ->
         Column(
@@ -545,7 +568,7 @@ internal fun AccountDetailPage(
                 modifier = Modifier.fillMaxWidth().height(220.dp),
             )
             Text(
-                text = "当前余额：${Money.format(balanceCents, accCode, hidden = amountsHidden)}",
+                text = tr("account.detail.current_balance", Money.format(balanceCents, accCode, hidden = amountsHidden)),
                 style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
             )
@@ -554,7 +577,7 @@ internal fun AccountDetailPage(
 
     AppBottomSheet(
         show = showAlertSheet,
-        title = "账户余额阈值提醒",
+        title = tr("account.detail.alert_title"),
         onDismissRequest = { showAlertSheet = false },
     ) { p ->
         Column(
@@ -565,21 +588,21 @@ internal fun AccountDetailPage(
         ) {
             SheetCard(insideMargin = PaddingValues(0.dp)) {
                 SwitchPreference(
-                    title = "开启余额提醒",
+                    title = tr("account.detail.alert_enable"),
                     checked = alertEnabledDraft,
                     onCheckedChange = { alertEnabledDraft = it },
                 )
             }
             SheetTextField(
                 state = minAlertState,
-                label = "低于该余额时提醒（元，可选）",
+                label = tr("account.detail.alert_low"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
             SheetTextField(
                 state = maxAlertState,
-                label = "高于该余额时提醒（元，可选）",
+                label = tr("account.detail.alert_high"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
@@ -606,7 +629,7 @@ internal fun AccountDetailPage(
 
     AppBottomSheet(
         show = showFeeSheet,
-        title = "信用卡年费追踪",
+        title = tr("account.detail.fee_title"),
         onDismissRequest = { showFeeSheet = false },
     ) { p ->
         Column(
@@ -617,21 +640,21 @@ internal fun AccountDetailPage(
         ) {
             SheetTextField(
                 state = feeAmountState,
-                label = "年费金额（元，可选）",
+                label = tr("account.detail.fee_amount"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
             SheetTextField(
                 state = feeCountState,
-                label = "免年费目标刷卡笔数（次/年）",
+                label = tr("account.detail.fee_count"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
             SheetTextField(
                 state = feeSpendState,
-                label = "免年费目标消费金额（元/年）",
+                label = tr("account.detail.fee_spend"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
