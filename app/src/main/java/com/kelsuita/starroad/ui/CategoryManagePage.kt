@@ -131,6 +131,7 @@ internal fun CategoryManagePage(
     var pickedTint by remember { mutableIntStateOf(1) }
     var syncTint by remember { mutableStateOf(false) }
     var pickedDefaultAccountId by remember { mutableLongStateOf(0L) }
+    var isCommonlyPinned by remember { mutableStateOf(false) }
     var showAccountLinkDialog by remember { mutableStateOf(false) }
     var showDeleteBigConfirm by remember { mutableStateOf(false) }
     var showDeleteSmallConfirm by remember { mutableStateOf(false) }
@@ -166,6 +167,7 @@ internal fun CategoryManagePage(
         pickedTint = small?.tint ?: activeBig?.tint ?: 1
         pickedIcon = small?.icon
         pickedDefaultAccountId = small?.id?.let { linkedAccountIds[it] } ?: 0L
+        isCommonlyPinned = (small?.commonlyOrder ?: 0L) > 0L
         showSmallEditor = true
     }
 
@@ -344,9 +346,13 @@ internal fun CategoryManagePage(
                                             },
                                         ) { sm, _ ->
                                             val linkedAccName = linkedAccountIds[sm.id]?.let { accountById[it]?.name }
+                                            val rowSummary = listOfNotNull(
+                                                if (sm.commonlyOrder > 0L) "常用" else null,
+                                                linkedAccName?.let { tr("category.manage.default_account_tag", it) },
+                                            ).joinToString(" · ").ifEmpty { null }
                                             BasicComponent(
                                                 title = sm.name,
-                                                summary = linkedAccName?.let { tr("category.manage.default_account_tag", it) },
+                                                summary = rowSummary,
                                                 startAction = {
                                                     ColoredSymbolBadge(
                                                         icon = CategoryIcons.resolve(sm.icon, sm.name, activeBig?.name, sm.detailType),
@@ -491,21 +497,29 @@ internal fun CategoryManagePage(
             CategoryIconGrid(selectedIcon = pickedIcon, onSelect = { pickedIcon = it })
             Text(tr("category.manage.color"), style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
             ColorSwatchRow(selectedTint = pickedTint, onSelect = { pickedTint = it })
-            if (detailType in 0..3 && selectableAccounts.isNotEmpty()) {
-                val linkedName = accountById[pickedDefaultAccountId]?.name ?: tr("category.manage.default_account_none")
+            if (detailType in 0..3) {
                 SheetCard(insideMargin = PaddingValues(0.dp)) {
-                    ArrowPreference(
-                        title = tr("category.manage.default_account"),
-                        summary = tr("category.manage.default_account_sub"),
-                        endActions = {
-                            Text(
-                                text = linkedName,
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            )
-                        },
-                        onClick = { showAccountLinkDialog = true },
+                    SwitchPreference(
+                        title = "设为常用分类",
+                        summary = "记一笔页面优先置顶显示",
+                        checked = isCommonlyPinned,
+                        onCheckedChange = { isCommonlyPinned = it },
                     )
+                    if (selectableAccounts.isNotEmpty()) {
+                        val linkedName = accountById[pickedDefaultAccountId]?.name ?: tr("category.manage.default_account_none")
+                        ArrowPreference(
+                            title = tr("category.manage.default_account"),
+                            summary = tr("category.manage.default_account_sub"),
+                            endActions = {
+                                Text(
+                                    text = linkedName,
+                                    style = MiuixTheme.textStyles.body2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            },
+                            onClick = { showAccountLinkDialog = true },
+                        )
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -522,8 +536,18 @@ internal fun CategoryManagePage(
                         val name = nameState.text.toString().trim()
                         val currentSmall = editingSmall
                         if (name.isEmpty() && (!isSys || currentSmall == null)) return@Button
+                        val nextCommonly = if (isCommonlyPinned) {
+                            currentSmall?.commonlyOrder?.takeIf { it > 0L } ?: System.currentTimeMillis()
+                        } else {
+                            0L
+                        }
                         val entity = (currentSmall ?: CategorySmallEntity(bookId = bookId, bigTypeId = activeBigId, name = name, detailType = detailType))
-                            .copy(name = if (isSys && currentSmall != null) currentSmall.name else name, tint = pickedTint, icon = pickedIcon)
+                            .copy(
+                                name = if (isSys && currentSmall != null) currentSmall.name else name,
+                                tint = pickedTint,
+                                icon = pickedIcon,
+                                commonlyOrder = nextCommonly,
+                            )
                         scope.launch {
                             val savedId = masterRepo.saveSmallCategory(entity)
                             if (detailType in 0..3 && savedId > 0L) {
