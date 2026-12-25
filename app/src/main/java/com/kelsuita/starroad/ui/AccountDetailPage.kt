@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
@@ -66,6 +67,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 internal fun AccountDetailPage(
     account: AccountEntity?,
+    accountGroups: List<AccountGroupEntity> = emptyList(),
     allDetails: List<DetailEntity>,
     currencies: Map<Int, CurrencyEntity>,
     balanceCents: Long,
@@ -184,7 +186,7 @@ internal fun AccountDetailPage(
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
-                                    text = accountTypeLabel(account.type),
+                                    text = accountTypeLabel(account.type, accountGroups),
                                     style = MiuixTheme.textStyles.body2,
                                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                 )

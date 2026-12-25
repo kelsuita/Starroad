@@ -1364,6 +1364,12 @@ internal fun categoryBadgeColor(tint: Int): Color = when (tint.mod(14)) {
 
 internal fun accountGroupKeyForType(type: Int): Long = if (type in 0..7) (type + 1).toLong() else type.toLong()
 
+internal fun accountTypeLabel(type: Int, groups: List<AccountGroupEntity>): String = when (type) {
+    in 0..7 -> accountTypeLabel(type)
+    else -> groups.firstOrNull { it.id == type.toLong() }?.name?.takeIf { it.isNotBlank() }
+        ?: tr("accounts.group.custom")
+}
+
 internal fun accountTypeLabel(type: Int): String = when (type) {
     0 -> tr("accounts.group.cash")
     1 -> tr("accounts.group.debit")

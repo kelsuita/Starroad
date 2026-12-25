@@ -132,7 +132,7 @@ interface AccountDao {
     @Query("SELECT * FROM account ORDER BY sort_order ASC, id ASC")
     suspend fun getAllAccounts(): List<AccountEntity>
 
-    @Query("SELECT * FROM account WHERE is_deleted = 1 ORDER BY sort_order ASC, id ASC")
+    @Query("SELECT * FROM account WHERE is_deleted = 1 AND delete_state != 2 ORDER BY sort_order ASC, id ASC")
     fun observeDeletedAccounts(): Flow<List<AccountEntity>>
 
     @Query("UPDATE account SET is_deleted = 0 WHERE id = :id")

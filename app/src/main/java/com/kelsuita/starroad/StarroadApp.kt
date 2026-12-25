@@ -1221,6 +1221,7 @@ internal fun StarroadApp(
                         val acc = accounts.firstOrNull { it.id == route.accountId }
                         AccountDetailPage(
                             account = acc,
+                            accountGroups = accountGroups,
                             allDetails = allDetails,
                             currencies = currencies,
                             balanceCents = balances[route.accountId] ?: 0L,
@@ -1242,6 +1243,7 @@ internal fun StarroadApp(
                             existing = existing,
                             currencies = currenciesList,
                             groups = accountGroups,
+                            accounts = accounts,
                             currentBookId = effectiveBookId,
                             masterRepo = masterDataRepository,
                             onBack = { backStack.removeLastOrNull() },

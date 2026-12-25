@@ -53,17 +53,15 @@ internal fun AccountSortPage(
     val effectiveGroups = remember(activeAccounts, groups) {
         val persistedMap = groups.associateBy { it.id }
         val activeTypes = activeAccounts.filter { it.isHidden == 0 }.map { it.type }.distinct()
-        val fromActiveTypes = activeTypes.map { type ->
+        activeTypes.map { type ->
             val key = accountGroupKeyForType(type)
             val existing = persistedMap[key]
             existing ?: AccountGroupEntity(
                 id = key,
-                name = accountTypeLabel(type),
+                name = accountTypeLabel(type, groups),
                 sortOrder = type.toLong() + 1000L,
             )
-        }
-        val extraPersisted = groups.filter { g -> fromActiveTypes.none { it.id == g.id } }
-        (fromActiveTypes + extraPersisted).sortedWith(compareBy<AccountGroupEntity> { it.sortOrder }.thenBy { it.id })
+        }.sortedWith(compareBy<AccountGroupEntity> { it.sortOrder }.thenBy { it.id })
     }
 
     Scaffold(
@@ -157,7 +155,7 @@ internal fun AccountSortPage(
                                 ) { acc, _ ->
                                     BasicComponent(
                                         title = acc.name,
-                                        summary = accountTypeLabel(acc.type),
+                                        summary = accountTypeLabel(acc.type, groups),
                                         startAction = {
                                             ColoredSymbolBadge(
                                                 icon = if (acc.type == 2) iconBankCard else iconWallet,

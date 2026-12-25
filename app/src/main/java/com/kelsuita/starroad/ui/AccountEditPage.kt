@@ -48,6 +48,7 @@ internal fun AccountEditPage(
     existing: AccountEntity?,
     currencies: List<CurrencyEntity>,
     groups: List<AccountGroupEntity> = emptyList(),
+    accounts: List<AccountEntity> = emptyList(),
     currentBookId: Long,
     masterRepo: MasterDataRepository,
     onBack: () -> Unit,
@@ -70,19 +71,22 @@ internal fun AccountEditPage(
     val cardNumState = rememberTextFieldState(existing?.cardNum.orEmpty())
     val remarkState = rememberTextFieldState(existing?.remark.orEmpty())
 
-    val customTypes = groups.filter { it.id >= 100L && it.isDeleted == 0 }.sortedBy { it.sortOrder }.map { it.id.toInt() }
+    val activeCustomTypes = remember(accounts, existing?.type) {
+        buildSet {
+            accounts.filter { it.isDeleted == 0 && it.type >= 100 }.forEach { add(it.type) }
+            existing?.type?.takeIf { it >= 100 }?.let { add(it) }
+        }
+    }
+    val customTypes = groups
+        .filter { it.id >= 100L && it.isDeleted == 0 && it.id.toInt() in activeCustomTypes }
+        .sortedBy { it.sortOrder }
+        .map { it.id.toInt() }
     val typeOptions = buildList {
         addAll((0..7).toList())
         addAll(customTypes)
         existing?.type?.takeIf { it > 0 && it !in this }?.let { add(it) }
     }.distinct()
-    val typeLabels = typeOptions.map { type ->
-        when {
-            type in 0..7 -> accountTypeLabel(type)
-            else -> groups.firstOrNull { it.id == type.toLong() }?.name?.takeIf { it.isNotBlank() }
-                ?: tr("accounts.group.custom")
-        }
-    }
+    val typeLabels = typeOptions.map { type -> accountTypeLabel(type, groups) }
     var selectedType by remember(existing?.type) { mutableIntStateOf(existing?.type ?: 0) }
     val selectedTypeIndex = typeOptions.indexOf(selectedType).coerceAtLeast(0)
     val curList = remember(currencies, existing?.currencyId) {
