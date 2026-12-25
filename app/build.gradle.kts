@@ -202,7 +202,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("net.lingala.zip4j:zip4j:2.12.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("org.lsposed.hiddenapibypass:hiddenapibypass:6.2")
@@ -226,7 +226,7 @@ dependencies {
     implementation("com.github.PhilJay:MPAndroidChart:v3.1.0")
 
     // ONNX Runtime Android (local BGE-small-zh-v1.5 vector classification)
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 
     // Liquid glass & smooth squircle shapes
     implementation("io.github.kyant0:backdrop:2.0.2")
@@ -238,5 +238,5 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.5")
 
     testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
