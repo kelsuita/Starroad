@@ -858,6 +858,8 @@
   "auto.vector_enable_summary": "离线 BGE-small-zh + 预置分类头自动推测账单分类",
   "auto.vector_sub": "同时预测二级分类",
   "auto.vector_sub_summary": "优先匹配更精细的二级小类",
+  "auto.vector_preset": "预置分类头兜底",
+  "auto.vector_preset_summary": "本地样本未命中时使用预置模型推测分类，关闭后仅使用本地学习样本",
   "auto.vector_learn_local": "从手动账单持续学习",
   "auto.vector_learn_local_summary": "保存或修改账单分类后自动沉淀到本地向量库",
   "auto.vector_learn_bg": "从后台自动账单学习",

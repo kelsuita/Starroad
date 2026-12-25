@@ -125,6 +125,7 @@ internal fun AutoAccountingPage(
 
     var vecEnabled by remember { mutableStateOf(VectorConfig.isEnabled(context)) }
     var vecSub by remember { mutableStateOf(VectorConfig.predictSubEnabled(context)) }
+    var vecPreset by remember { mutableStateOf(VectorConfig.isPresetSeedEnabled(context)) }
     var vecLearnLocal by remember { mutableStateOf(VectorConfig.learnLocalTx(context)) }
     var vecLearnBg by remember { mutableStateOf(VectorConfig.learnBackgroundSave(context)) }
     var vecReady by remember { mutableStateOf(VectorConfig.isModelReady(context)) }
@@ -383,6 +384,15 @@ internal fun AutoAccountingPage(
                                     onCheckedChange = {
                                         VectorConfig.setPredictSubEnabled(context, it)
                                         vecSub = it
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("auto.vector_preset"),
+                                    summary = tr("auto.vector_preset_summary"),
+                                    checked = vecPreset,
+                                    onCheckedChange = {
+                                        VectorConfig.setPresetSeedEnabled(context, it)
+                                        vecPreset = it
                                     },
                                 )
                                 SwitchPreference(
@@ -1085,6 +1095,7 @@ private fun VectorLearningSheet(
                     val q = testInput.text.toString().trim()
                     if (q.isBlank()) return@Button
                     scope.launch {
+                        withContext(Dispatchers.IO) { BgeEmbedder.get(context).ensureLoaded() }
                         val bigs = withContext(Dispatchers.IO) { database.categoryDao().getAllBig() }
                         val smalls = withContext(Dispatchers.IO) { database.categoryDao().getAllSmall() }
                         val pred = CategoryVectorEngine.predict(context, database, q, testType, bigs, smalls)

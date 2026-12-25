@@ -459,7 +459,7 @@ class StarroadAccessibilityService : AccessibilityService() {
                 AutoTrackLogManager.log(
                     applicationContext,
                     "Vector",
-                    "预测分类=${pred.bigName}/${pred.smallName} 置信度=${"%.2f".format(pred.score)} (${if (pred.fromPresetHead) "预置头" else "本地样本"})",
+                    "预测分类=${pred.bigName}/${pred.smallName} 置信度=${"%.2f".format(pred.score)} sim=${"%.2f".format(pred.rawSim)} (${if (pred.fromPresetHead) "预置头" else "本地样本"})",
                 )
             }
         }
