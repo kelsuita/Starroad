@@ -354,7 +354,10 @@ internal fun StarroadApp(
     val contentRailInset = if (wideLayout && useGlassRail) railInset else 0.dp
 
     // Preserve active settings stack and search state across compact <-> wide window resizes.
+    var lastWideLayout by rememberSaveable { mutableStateOf(wideLayout) }
     LaunchedEffect(wideLayout) {
+        if (lastWideLayout == wideLayout) return@LaunchedEffect
+        lastWideLayout = wideLayout
         if (wideLayout) {
             val rootIdx = backStack.indexOfLast { it == StarroadRoute.SettingsRoot }
             if (rootIdx >= 0 && rootIdx < backStack.lastIndex) {
