@@ -180,6 +180,7 @@ internal fun ChartPage(
     onOpenAddAccount: () -> Unit,
     onOpenChartSettings: () -> Unit,
     onSaveChartSummary: (String, String) -> Unit,
+    onSaveChartBooks: (String?) -> Unit = {},
     onEditDetail: (Long) -> Unit,
     onDrillDown: (ChartDrillRequest) -> Unit,
     contentPadding: PaddingValues,
@@ -194,7 +195,23 @@ internal fun ChartPage(
     val animatedChartKeys = remember { mutableMapOf<String, Any>() }
 
     var allBooksScope by remember { mutableStateOf(false) }
-    var customBookIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    val activeBooksForScope = remember(books) { books.filter { it.isDeleted == 0 } }
+    val savedCustomBookIds = remember(currentBook?.id, currentBook?.chartBooks, activeBooksForScope) {
+        val validIds = activeBooksForScope.map { it.id }.toSet()
+        val ids = com.kelsuita.starroad.domain.IdListCodec.parse(currentBook?.chartBooks)
+            .filter { it in validIds }
+            .toSet()
+        when {
+            ids.isEmpty() -> emptySet()
+            ids == setOf(currentBook?.id) -> emptySet()
+            else -> ids
+        }
+    }
+    var customBookIds by remember(currentBook?.id, currentBook?.chartBooks) { mutableStateOf(savedCustomBookIds) }
+    fun updateCustomBookIds(next: Set<Long>) {
+        customBookIds = next
+        onSaveChartBooks(com.kelsuita.starroad.domain.IdListCodec.encode(next))
+    }
     var showScopeSheet by remember { mutableStateOf(false) }
     var showPeriodSheet by remember { mutableStateOf(false) }
     var showSummarySheet by remember { mutableStateOf(false) }
@@ -217,7 +234,7 @@ internal fun ChartPage(
     val scopeTitle = when {
         customBookIds.isNotEmpty() -> {
             val names = activeBooks.filter { it.id in customBookIds }.map { it.name }
-            if (names.size <= 2) names.joinToString(" + ") else "${names.take(2).joinToString(" + ")} 等${names.size}本"
+            if (names.size <= 2) names.joinToString(" + ") else tr("chart.scope_custom_count", names.take(2).joinToString(" + "), names.size)
         }
         allBooksScope -> tr("chart.scope_all_books")
         else -> currentBook?.name ?: tr("chart.title")
@@ -281,8 +298,8 @@ internal fun ChartPage(
             showShopNone = chartConfig.showShopNone,
         )
     }
-    val monthlyPoints = remember(scopedDetails, periodMode, anchorDate) {
-        ChartEngine.computeMonthlyTrend(scopedDetails, anchorDate, periodMode, zone)
+    val monthlyPoints = remember(scopedDetails, periodMode, anchorDate, monthStart) {
+        ChartEngine.computeMonthlyTrend(scopedDetails, anchorDate, periodMode, monthStart, zone)
     }
     val summary = remember(scopedDetails, periodMode, anchorDate, monthStart, weekStart) {
         ChartEngine.computeSummary(scopedDetails, periodMode, anchorDate, monthStart, weekStart, zoneId = zone)
@@ -612,8 +629,8 @@ internal fun ChartPage(
                                     insideMargin = PaddingValues(0.dp),
                                 ) {
                                     BasicComponent(
-                                        title = "每日收支与结余明细",
-                                        summary = "查看当前周期内每一天的收入、支出与结余分布",
+                                        title = tr("chart.daily_rank.title"),
+                                        summary = tr("chart.daily_rank.summary"),
                                         endActions = {
                                             Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
                                         },
@@ -652,7 +669,7 @@ internal fun ChartPage(
                 },
                 onClick = {
                     allBooksScope = false
-                    customBookIds = emptySet()
+                    updateCustomBookIds(emptySet())
                     showScopeSheet = false
                 },
             )
@@ -663,13 +680,13 @@ internal fun ChartPage(
                 },
                 onClick = {
                     allBooksScope = true
-                    customBookIds = emptySet()
+                    updateCustomBookIds(emptySet())
                     showScopeSheet = false
                 },
             )
             if (activeBooks.size > 1) {
                 Text(
-                    text = "自定义多账本组合",
+                    text = tr("chart.scope_custom_books"),
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -682,13 +699,13 @@ internal fun ChartPage(
                             Checkbox(
                                 state = ToggleableState(checked),
                                 onClick = {
-                                    customBookIds = if (checked) customBookIds - b.id else customBookIds + b.id
+                                    updateCustomBookIds(if (checked) customBookIds - b.id else customBookIds + b.id)
                                     allBooksScope = false
                                 },
                             )
                         },
                         onClick = {
-                            customBookIds = if (checked) customBookIds - b.id else customBookIds + b.id
+                            updateCustomBookIds(if (checked) customBookIds - b.id else customBookIds + b.id)
                             allBooksScope = false
                         },
                     )
@@ -730,8 +747,8 @@ internal fun ChartPage(
                 )
             }
             BasicComponent(
-                title = "自定义日期区间",
-                summary = if (customRange != null) periodLabel else "选择任意起止日期统计",
+                title = tr("chart.period.custom_range"),
+                summary = if (customRange != null) periodLabel else tr("chart.period.custom_range_summary"),
                 endActions = {
                     if (customRange != null) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
                 },
@@ -793,7 +810,7 @@ internal fun ChartPage(
     // Daily income/expense/balance breakdown sheet
     AppBottomSheet(
         show = showDailyRankSheet,
-        title = "$periodLabel · 每日收支明细",
+        title = tr("chart.daily_detail_title", periodLabel),
         onDismissRequest = { showDailyRankSheet = false },
     ) { sheetPadding ->
         val dayGroups = remember(periodItems) { DetailFilterEngine.groupByDay(periodItems) }
@@ -821,11 +838,14 @@ internal fun ChartPage(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = "${g.date.monthValue}月${g.date.dayOfMonth}日（${g.items.size}笔）",
+                                text = tr("chart.daily_detail_day", g.date.monthValue, g.date.dayOfMonth, g.items.size),
                                 style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
                             )
                             Text(
-                                text = "结余 ${Money.format(g.incomeCents - g.expenseCents, baseCurrencyCode, hidden = amountsHidden)}",
+                                text = tr(
+                        "chart.daily_detail_balance",
+                        Money.format(g.incomeCents - g.expenseCents, baseCurrencyCode, hidden = amountsHidden),
+                    ),
                                 style = MiuixTheme.textStyles.footnote1,
                                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             )
@@ -1129,6 +1149,7 @@ private fun ReportBreakdownCard(
                         XiaoxingDonutChart(
                             values = legendSlices.map { it.amountCents.toFloat() },
                             colors = sliceColors,
+                            chartKey = if (isExpense) "report_expense" else "report_income",
                             modifier = Modifier.fillMaxSize(),
                         )
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -1241,6 +1262,7 @@ private fun ReportBreakdownCard(
                     lineColor = lineColor,
                     amountsHidden = amountsHidden,
                     averageCents = if (periodMode == ChartPeriodMode.YEAR && trendTotal > 0L) trendTotal / 12L else null,
+                    chartKey = if (isExpense) "report_expense" else "report_income",
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
@@ -1425,6 +1447,7 @@ private fun BalanceReportCard(
                     amountsHidden = amountsHidden,
                     averageCents = if (periodMode == ChartPeriodMode.YEAR && monthlyTotal != 0L) monthlyTotal / 12L else null,
                     allowNegative = true,
+                    chartKey = "report_balance",
                     modifier = Modifier.padding(horizontal = 8.dp),
                 )
             }
@@ -1466,13 +1489,17 @@ private fun BalanceReportCard(
 private fun XiaoxingDonutChart(
     values: List<Float>,
     colors: List<Color>,
+    chartKey: String,
     modifier: Modifier = Modifier,
 ) {
     val total = remember(values) { values.sumOf { it.toDouble().coerceAtLeast(0.0) }.toFloat() }
     val trackColorArgb = MiuixTheme.colorScheme.surfaceContainerHigh.toArgb()
-    val sliceColorsArgb = remember(colors) { colors.map { it.toArgb() } }
+    val fallbackColorArgb = MiuixTheme.colorScheme.primary.toArgb()
+    val sliceColorsArgb = remember(colors, fallbackColorArgb) {
+        colors.map { it.toArgb() }.ifEmpty { listOf(fallbackColorArgb) }
+    }
     val animatedKeys = LocalChartAnimatedKeys.current
-    val slotKey = remember(sliceColorsArgb) { "donut_${sliceColorsArgb.hashCode()}" }
+    val slotKey = remember(chartKey, sliceColorsArgb) { "${chartKey}_donut_${sliceColorsArgb.hashCode()}" }
     val dataKey = remember(values, sliceColorsArgb) { values.hashCode() to sliceColorsArgb.hashCode() }
 
     AndroidView(
@@ -1546,6 +1573,7 @@ private fun XiaoxingBezierAreaChart(
     amountsHidden: Boolean,
     averageCents: Long? = null,
     allowNegative: Boolean = false,
+    chartKey: String,
     modifier: Modifier = Modifier,
 ) {
     val rawValues = remember(points, values) { points.map { values(it) } }
@@ -1576,7 +1604,7 @@ private fun XiaoxingBezierAreaChart(
     val avgLineArgb = lineColor.copy(alpha = 0.48f).toArgb()
     val highlightArgb = lineColor.copy(alpha = 0.45f).toArgb()
     val animatedKeys = LocalChartAnimatedKeys.current
-    val slotKey = remember(lineColorArgb, allowNegative) { "line_${lineColorArgb}_$allowNegative" }
+    val slotKey = remember(chartKey, lineColorArgb, allowNegative) { "${chartKey}_line_${lineColorArgb}_$allowNegative" }
     val dataKey = remember(rawValues, labels, lineColorArgb) {
         listOf(rawValues.hashCode(), labels.hashCode(), lineColorArgb)
     }

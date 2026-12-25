@@ -167,7 +167,7 @@ internal fun BudgetListPage(
                             showGroupsSheet = true
                         },
                         icon = iconListView,
-                        contentDescription = "预算分组管理",
+                        contentDescription = tr("budget.group_manage"),
                     )
                     if (filtered.size >= 2) {
                         TopBarIconButton(
@@ -254,7 +254,7 @@ internal fun BudgetListPage(
                         items(grouped, key = { "${selectedTab}_${useCustomGroups}_${it.first}" }) { (groupKey, items) ->
                             val expanded = expandedGroups[groupKey] ?: true
                             val groupTitle = if (useCustomGroups) {
-                                groupMap[groupKey]?.name ?: "未分组"
+                                groupMap[groupKey]?.name ?: tr("budget.group_ungrouped")
                             } else {
                                 when (groupKey.toInt()) {
                                     0 -> tr("budget.group_month")
@@ -321,7 +321,7 @@ internal fun BudgetListPage(
 
     AppBottomSheet(
         show = showGroupsSheet,
-        title = "预算分组管理",
+        title = tr("budget.group_manage"),
         onDismissRequest = { showGroupsSheet = false },
     ) { sheetPadding ->
         Column(
@@ -338,7 +338,7 @@ internal fun BudgetListPage(
         ) {
             SheetTextField(
                 state = groupNameState,
-                label = if (editingGroup == null) "新建分组名称" else "重命名分组",
+                label = if (editingGroup == null) tr("budget.group_new_name") else tr("budget.group_rename"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
@@ -750,9 +750,9 @@ internal fun BudgetEditPage(
 
                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                         if (budgetGroups.isNotEmpty()) {
-                            val groupOptions = listOf(0L to "未分组") + budgetGroups.map { it.id to it.name }
+                            val groupOptions = listOf(0L to tr("budget.group_ungrouped")) + budgetGroups.map { it.id to it.name }
                             AppDropdownPreference(
-                                title = "所属预算分组",
+                                title = tr("budget.group_belongs"),
                                 items = groupOptions.map { it.second },
                                 selectedIndex = groupOptions.indexOfFirst { it.first == selectedGroupId }.coerceAtLeast(0),
                                 onSelectedIndexChange = { idx ->

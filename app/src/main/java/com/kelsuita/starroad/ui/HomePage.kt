@@ -138,6 +138,8 @@ internal fun HomePage(
     onOpenTemplateList: () -> Unit = {},
     onOpenCyclePlans: () -> Unit = {},
     onOpenChart: () -> Unit = {},
+    onOpenRecycle: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
     onUseTemplate: (TemplateEntity) -> Unit = {},
     onUpdateFabLongPressAction: (Int) -> Unit = {},
     onUpdateQuickEntries: (List<String>) -> Unit = {},
@@ -167,6 +169,12 @@ internal fun HomePage(
             HomeQuickEntryIds.PRE -> onOpenReceivablePayable()
             HomeQuickEntryIds.SEARCH -> onOpenSearch()
             HomeQuickEntryIds.CALENDAR -> onOpenCalendar()
+            HomeQuickEntryIds.DETAIL_LIST -> onOpenDetailList()
+            HomeQuickEntryIds.ACCOUNT_CHART -> onOpenChart()
+            HomeQuickEntryIds.BACKUP -> onOpenBackup()
+            HomeQuickEntryIds.ADD_DETAIL -> onAddClick()
+            HomeQuickEntryIds.RECYCLE -> onOpenRecycle()
+            HomeQuickEntryIds.SETTINGS -> onOpenSettings()
         }
     }
     val pullToRefreshState = rememberPullToRefreshState()
@@ -828,7 +836,7 @@ internal fun HomePage(
 
     AppBottomSheet(
         show = showAllQuickEntriesSheet,
-        title = "全部快捷入口",
+        title = tr("home.quick_all_title"),
         onDismissRequest = { showAllQuickEntriesSheet = false },
     ) { sheetPadding ->
         Column(
@@ -846,7 +854,7 @@ internal fun HomePage(
                 val pinned = entryId in homeConfig.quickEntries
                 BasicComponent(
                     title = label,
-                    summary = if (pinned) "已显示在首页快捷入口" else "点击直接打开，开启开关可固定到首页",
+                    summary = if (pinned) tr("home.quick_all_pinned") else tr("home.quick_all_unpinned"),
                     startAction = {
                         ColoredSymbolBadge(
                             icon = icon,
@@ -1017,6 +1025,13 @@ private fun homeQuickEntryMeta(entryId: String): Triple<String, androidx.compose
     HomeQuickEntryIds.REIMBURSE -> Triple(tr("home.quick.reimburse"), iconAccounting, SettingsAccents.Green)
     HomeQuickEntryIds.PRE -> Triple(tr("home.quick.pre"), iconWallet, SettingsAccents.Orange)
     HomeQuickEntryIds.SEARCH -> Triple(tr("home.quick.search"), iconSearch, SettingsAccents.Blue)
+    HomeQuickEntryIds.CALENDAR -> Triple(tr("home.quick.calendar"), iconDate, SettingsAccents.Red)
+    HomeQuickEntryIds.DETAIL_LIST -> Triple(tr("home.quick.detail_list"), iconListView, SettingsAccents.Blue)
+    HomeQuickEntryIds.ACCOUNT_CHART -> Triple(tr("home.quick.account_chart"), iconChart, SettingsAccents.Teal)
+    HomeQuickEntryIds.BACKUP -> Triple(tr("home.quick.backup"), iconBackupData, SettingsAccents.Purple)
+    HomeQuickEntryIds.ADD_DETAIL -> Triple(tr("home.quick.add_detail"), iconAdd, SettingsAccents.Green)
+    HomeQuickEntryIds.RECYCLE -> Triple(tr("home.quick.recycle"), iconRefresh, SettingsAccents.Gray)
+    HomeQuickEntryIds.SETTINGS -> Triple(tr("home.quick.settings"), iconSettings, SettingsAccents.Gray)
     else -> Triple(tr("home.quick.calendar"), iconDate, SettingsAccents.Red)
 }
 

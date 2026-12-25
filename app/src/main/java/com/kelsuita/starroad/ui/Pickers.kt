@@ -1129,7 +1129,7 @@ internal fun DateTimePickerSheet(
         }
     }
 
-    val maxDay = remember(year, month) { YearMonth.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12)).lengthOfMonth() }
+    val maxDay = remember(year, month) { YearMonth.of(year.coerceIn(1900, 2100), month.coerceIn(1, 12)).lengthOfMonth() }
     LaunchedEffect(maxDay) {
         if (day > maxDay) day = maxDay
     }
@@ -1182,17 +1182,27 @@ internal fun DateTimePickerSheet(
                         todayColor = miuixColors.primary,
                         pressedColor = miuixColors.primary.copy(alpha = 0.12f),
                     )
-                    val weekdayLabels = remember { listOf("日", "一", "二", "三", "四", "五", "六") }
+                    val weekdayLabels = remember {
+                        listOf(
+                            tr("picker.weekday.sun"),
+                            tr("picker.weekday.mon"),
+                            tr("picker.weekday.tue"),
+                            tr("picker.weekday.wed"),
+                            tr("picker.weekday.thu"),
+                            tr("picker.weekday.fri"),
+                            tr("picker.weekday.sat"),
+                        )
+                    }
                     CalendarPicker(
-                        value = DateValue(year.coerceIn(2000, 2040), month.coerceIn(1, 12), day.coerceIn(1, maxDay)),
+                        value = DateValue(year.coerceIn(1900, 2100), month.coerceIn(1, 12), day.coerceIn(1, maxDay)),
                         onValueChange = { picked ->
                             year = picked.year
                             month = picked.month
                             day = picked.day
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        minDate = DateValue(2000, 1, 1),
-                        maxDate = DateValue(2040, 12, 31),
+                        minDate = DateValue(1900, 1, 1),
+                        maxDate = DateValue(2100, 12, 31),
                         today = DateValue(today.year, today.monthValue, today.dayOfMonth),
                         monthYearLabel = { y, m -> tr("detail.list.month_title", y, m) },
                         weekdayLabel = { dow -> weekdayLabels[(dow - 1).coerceIn(0, 6)] },
@@ -1233,7 +1243,7 @@ internal fun DateTimePickerSheet(
 
             Button(
                 onClick = {
-                    val date = LocalDate.of(year.coerceIn(2000, 2040), month.coerceIn(1, 12), day.coerceIn(1, maxDay))
+                    val date = LocalDate.of(year.coerceIn(1900, 2100), month.coerceIn(1, 12), day.coerceIn(1, maxDay))
                     val time = LocalTime.of(hour.coerceIn(0, 23), minute.coerceIn(0, 59))
                     onConfirm(LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli())
                     onDismiss()
