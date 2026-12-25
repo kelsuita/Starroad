@@ -1,6 +1,8 @@
 package com.kelsuita.starroad.data.repo
 
 import androidx.room.withTransaction
+import com.kelsuita.starroad.data.db.CategoryBigEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CyclePlanEntity
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.DetailLinkEntity
@@ -9,6 +11,7 @@ import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.PlannedCycleExecution
+import com.kelsuita.starroad.domain.TagCodec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -17,6 +20,122 @@ import kotlinx.coroutines.withContext
  * Matches Xiaoxing's foreground catch-up model (`source = 3, cycle_id = plan.id`).
  */
 class CycleRepository(private val database: StarroadDatabase) {
+    private suspend fun ensureSmallCategory(
+        bookId: Long,
+        bigName: String,
+        smallName: String,
+        detailType: Int,
+        tint: Int,
+    ): CategorySmallEntity {
+        database.categoryDao().getSmallByNameAndType(bookId, smallName, detailType)?.let { return it }
+        val bigId = database.categoryDao().insertBig(
+            CategoryBigEntity(
+                bookId = bookId,
+                name = bigName,
+                detailType = detailType,
+                tint = tint,
+                sortOrder = database.categoryDao().maxBigSortOrder(bookId) + 1L,
+            ),
+        )
+        val smallId = database.categoryDao().insertSmall(
+            CategorySmallEntity(
+                bookId = bookId,
+                bigTypeId = bigId,
+                name = smallName,
+                detailType = detailType,
+                tint = tint,
+                sortOrder = database.categoryDao().maxSmallSortOrder(bookId) + 1L,
+            ),
+        )
+        return CategorySmallEntity(
+            id = smallId,
+            bookId = bookId,
+            bigTypeId = bigId,
+            name = smallName,
+            detailType = detailType,
+            tint = tint,
+        )
+    }
+
+    private suspend fun resolveCompanionCategory(
+        bookId: Long,
+        detailType: Int,
+        rate: Double,
+        fallbackBig: String,
+        fallbackSmall: String,
+    ): CategorySmallEntity {
+        val last = database.detailDao().findLatestCompanion(bookId, detailType, rate)
+        if (last != null && last.smallTypeId > 0L) {
+            database.categoryDao().getSmallById(last.smallTypeId)?.let { return it }
+        }
+        return ensureSmallCategory(
+            bookId = bookId,
+            bigName = fallbackBig,
+            smallName = fallbackSmall,
+            detailType = detailType,
+            tint = if (detailType == 0) 0 else 1,
+        )
+    }
+
+    private suspend fun insertCycleCompanion(
+        plan: CyclePlanEntity,
+        baseCurrencyId: Int,
+        baseRate: Double,
+        planRate: Double,
+        companionType: Int,
+        companionCents: Long,
+        companionAccountId: Long,
+        rate: Double,
+        fallbackBig: String,
+        fallbackSmall: String,
+        linkId: Long,
+        timeMs: Long,
+        installmentIndex: Int,
+        remark: String?,
+        nowMs: Long,
+    ): Int {
+        if (companionCents <= 0L) return 0
+        val acc = database.accountDao().getById(companionAccountId)
+        val accRate = acc?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate }
+            ?.takeIf { it > 0.0 } ?: 1.0
+        val bookAmt = Money.convert(companionCents, planRate, baseRate)
+        val accAmt = Money.convert(companionCents, planRate, accRate)
+        val cat = resolveCompanionCategory(plan.bookId, companionType, rate, fallbackBig, fallbackSmall)
+        val bigName = database.categoryDao().getBigById(cat.bigTypeId)?.name
+        val tagIds = TagCodec.parseTagIds(plan.tagIds, plan.tagId)
+        database.detailDao().insertDetail(
+            DetailEntity(
+                bookId = plan.bookId,
+                timeMs = timeMs,
+                detailType = companionType,
+                source = 3,
+                amountCents = bookAmt,
+                baseCurrencyId = baseCurrencyId,
+                currencyId = plan.currencyId,
+                currencyAmountCents = companionCents,
+                accountAmountCents = accAmt,
+                accountAmount2Cents = accAmt,
+                baseCurrencyAmountCents = bookAmt,
+                currencyRate = rate,
+                bigTypeId = cat.bigTypeId,
+                bigTypeName = bigName,
+                smallTypeId = cat.id,
+                smallTypeName = cat.name,
+                tagId = tagIds.firstOrNull() ?: 0L,
+                tagName = plan.tagName,
+                tagIds = TagCodec.encodeTagIds(tagIds),
+                accountId = companionAccountId,
+                cycleId = plan.id,
+                installment = installmentIndex,
+                linkId = linkId,
+                remark = remark,
+                lastUpdateTimeMs = nowMs,
+                createdAtMs = nowMs,
+            ),
+        )
+        return 1
+    }
+
     suspend fun savePlan(
         plan: CyclePlanEntity,
         executeImmediately: Boolean = true,
@@ -57,12 +176,15 @@ class CycleRepository(private val database: StarroadDatabase) {
                 val bookAmt = Money.convert(normalized.amountCents, planRate, baseRate)
                 val accAmt = Money.convert(normalized.amountCents, planRate, accRate)
                 val sysSmall = database.categoryDao().getSystemSmallByName(normalized.bookId, "账单分期")
+                val billTagIds = TagCodec.parseTagIds(normalized.tagIds, normalized.tagId)
 
                 database.detailDao().insertDetail(
                     DetailEntity(
                         bookId = normalized.bookId,
                         timeMs = minOf(nowMs, normalized.startTimeMs),
                         detailType = 4,
+                        isReimbursement = normalized.isReimbursement,
+                        bx = normalized.bx,
                         isNotInclude = normalized.isNotInclude,
                         source = 3,
                         amountCents = bookAmt,
@@ -76,9 +198,16 @@ class CycleRepository(private val database: StarroadDatabase) {
                         bigTypeName = "系统",
                         smallTypeId = sysSmall?.id ?: 0L,
                         smallTypeName = "账单分期",
+                        tagId = billTagIds.firstOrNull() ?: 0L,
+                        tagName = normalized.tagName,
+                        tagIds = TagCodec.encodeTagIds(billTagIds),
                         accountId = normalized.accountId,
                         cycleId = id,
                         installment = 0,
+                        isPre = normalized.isPre,
+                        preferentialAmountCents = normalized.preferentialCents,
+                        outIncludeHandlingFee = normalized.outIncludeHandlingFee,
+                        memberAmount = normalized.memberAmount,
                         remark = "申请账单分期",
                         lastUpdateTimeMs = nowMs,
                         createdAtMs = nowMs,
@@ -154,11 +283,14 @@ class CycleRepository(private val database: StarroadDatabase) {
                 val accRate = acc?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate }?.takeIf { it > 0.0 } ?: 1.0
 
                 val isBill = plan.cycleType == CycleEngine.CYCLE_BILL_INSTALLMENT
-                val linkId = if (!isBill && remainPrincipal > 0L && remainFee > 0L) {
+                val linkId = if (remainPrincipal > 0L && remainFee > 0L) {
                     database.detailDao().insertLink(DetailLinkEntity(name = "关联明细"))
                 } else {
                     0L
                 }
+                val resolvedTagIds = TagCodec.parseTagIds(plan.tagIds, plan.tagId)
+                val feeCat = resolveCompanionCategory(plan.bookId, 0, DetailRepository.RATE_TRANSFER_FEE, "居家", "手续费")
+                val feeBigName = database.categoryDao().getBigById(feeCat.bigTypeId)?.name
 
                 if (remainPrincipal > 0L) {
                     val signedCur = if (isBill) -remainPrincipal else remainPrincipal
@@ -170,6 +302,8 @@ class CycleRepository(private val database: StarroadDatabase) {
                             bookId = plan.bookId,
                             timeMs = nowMs,
                             detailType = if (isBill) 4 else 0,
+                            isReimbursement = plan.isReimbursement,
+                            bx = plan.bx,
                             isNotInclude = plan.isNotInclude,
                             source = 3,
                             amountCents = signedBook,
@@ -183,9 +317,16 @@ class CycleRepository(private val database: StarroadDatabase) {
                             bigTypeName = if (isBill) "系统" else plan.bigTypeName,
                             smallTypeId = if (isBill) (sysSmall?.id ?: 0L) else plan.smallTypeId,
                             smallTypeName = if (isBill) "账单分期" else plan.smallTypeName,
+                            tagId = resolvedTagIds.firstOrNull() ?: 0L,
+                            tagName = plan.tagName,
+                            tagIds = TagCodec.encodeTagIds(resolvedTagIds),
                             accountId = plan.accountId,
                             cycleId = plan.id,
                             installment = plan.totalCount,
+                            isPre = plan.isPre,
+                            preferentialAmountCents = plan.preferentialCents,
+                            outIncludeHandlingFee = plan.outIncludeHandlingFee,
+                            memberAmount = plan.memberAmount,
                             linkId = linkId,
                             remark = if (isBill) "[分期提前结清] 账单分期本金入账" else "[分期提前结清] ${plan.name}",
                             lastUpdateTimeMs = nowMs,
@@ -202,7 +343,6 @@ class CycleRepository(private val database: StarroadDatabase) {
                             bookId = plan.bookId,
                             timeMs = nowMs,
                             detailType = 0,
-                            isNotInclude = plan.isNotInclude,
                             source = 3,
                             amountCents = feeBook,
                             baseCurrencyId = baseCurrencyId,
@@ -211,10 +351,14 @@ class CycleRepository(private val database: StarroadDatabase) {
                             accountAmountCents = feeAcc,
                             accountAmount2Cents = feeAcc,
                             baseCurrencyAmountCents = feeBook,
-                            bigTypeId = plan.bigTypeId,
-                            bigTypeName = plan.bigTypeName,
-                            smallTypeId = plan.smallTypeId,
-                            smallTypeName = plan.smallTypeName,
+                            currencyRate = DetailRepository.RATE_TRANSFER_FEE,
+                            bigTypeId = feeCat.bigTypeId,
+                            bigTypeName = feeBigName,
+                            smallTypeId = feeCat.id,
+                            smallTypeName = feeCat.name,
+                            tagId = resolvedTagIds.firstOrNull() ?: 0L,
+                            tagName = plan.tagName,
+                            tagIds = TagCodec.encodeTagIds(resolvedTagIds),
                             accountId = plan.accountId,
                             cycleId = plan.id,
                             installment = plan.totalCount,
@@ -257,6 +401,7 @@ class CycleRepository(private val database: StarroadDatabase) {
         val planRate = database.currencyDao().getById(plan.currencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
         val acc = database.accountDao().getById(plan.accountId) ?: return 0
         val accRate = database.currencyDao().getById(acc.currencyId.toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
+        val resolvedTagIds = TagCodec.parseTagIds(plan.tagIds, plan.tagId)
 
         return when (plan.cycleType) {
             CycleEngine.CYCLE_FAMILY_RESET -> {
@@ -284,6 +429,9 @@ class CycleRepository(private val database: StarroadDatabase) {
                         bigTypeName = "系统",
                         smallTypeId = sysSmall?.id ?: 0L,
                         smallTypeName = "余额变更",
+                        tagId = resolvedTagIds.firstOrNull() ?: 0L,
+                        tagName = plan.tagName,
+                        tagIds = TagCodec.encodeTagIds(resolvedTagIds),
                         accountId = plan.accountId,
                         cycleId = plan.id,
                         remark = "余额自动重置",
@@ -297,6 +445,11 @@ class CycleRepository(private val database: StarroadDatabase) {
             CycleEngine.CYCLE_BILL_INSTALLMENT -> {
                 var inserted = 0
                 val periodTag = "[分期${exec.installmentIndex}/${plan.totalCount}]"
+                val linkId = if (exec.principalCents > 0L && exec.feeCents > 0L) {
+                    database.detailDao().insertLink(DetailLinkEntity(name = "关联明细"))
+                } else {
+                    0L
+                }
                 if (exec.principalCents > 0L) {
                     val signedCur = -exec.principalCents
                     val signedBook = Money.convert(signedCur, planRate, baseRate)
@@ -307,6 +460,8 @@ class CycleRepository(private val database: StarroadDatabase) {
                             bookId = plan.bookId,
                             timeMs = exec.runTimeMs,
                             detailType = 4,
+                            isReimbursement = plan.isReimbursement,
+                            bx = plan.bx,
                             isNotInclude = plan.isNotInclude,
                             source = 3,
                             amountCents = signedBook,
@@ -320,9 +475,17 @@ class CycleRepository(private val database: StarroadDatabase) {
                             bigTypeName = "系统",
                             smallTypeId = sysSmall?.id ?: 0L,
                             smallTypeName = "账单分期",
+                            tagId = resolvedTagIds.firstOrNull() ?: 0L,
+                            tagName = plan.tagName,
+                            tagIds = TagCodec.encodeTagIds(resolvedTagIds),
                             accountId = plan.accountId,
                             cycleId = plan.id,
                             installment = exec.installmentIndex,
+                            isPre = plan.isPre,
+                            preferentialAmountCents = plan.preferentialCents,
+                            outIncludeHandlingFee = plan.outIncludeHandlingFee,
+                            memberAmount = plan.memberAmount,
+                            linkId = linkId,
                             remark = "$periodTag 账单分期本金入账",
                             lastUpdateTimeMs = nowMs,
                             createdAtMs = nowMs,
@@ -331,35 +494,23 @@ class CycleRepository(private val database: StarroadDatabase) {
                     inserted++
                 }
                 if (exec.feeCents > 0L) {
-                    val feeBook = Money.convert(exec.feeCents, planRate, baseRate)
-                    val feeAcc = Money.convert(exec.feeCents, planRate, accRate)
-                    database.detailDao().insertDetail(
-                        DetailEntity(
-                            bookId = plan.bookId,
-                            timeMs = exec.runTimeMs,
-                            detailType = 0,
-                            isNotInclude = plan.isNotInclude,
-                            source = 3,
-                            amountCents = feeBook,
-                            baseCurrencyId = baseCurrencyId,
-                            currencyId = plan.currencyId,
-                            currencyAmountCents = exec.feeCents,
-                            accountAmountCents = feeAcc,
-                            accountAmount2Cents = feeAcc,
-                            baseCurrencyAmountCents = feeBook,
-                            bigTypeId = plan.bigTypeId,
-                            bigTypeName = plan.bigTypeName,
-                            smallTypeId = plan.smallTypeId,
-                            smallTypeName = plan.smallTypeName,
-                            accountId = plan.accountId,
-                            cycleId = plan.id,
-                            installment = exec.installmentIndex,
-                            remark = "$periodTag 账单分期手续费入账",
-                            lastUpdateTimeMs = nowMs,
-                            createdAtMs = nowMs,
-                        ),
+                    inserted += insertCycleCompanion(
+                        plan = plan,
+                        baseCurrencyId = baseCurrencyId,
+                        baseRate = baseRate,
+                        planRate = planRate,
+                        companionType = 0,
+                        companionCents = exec.feeCents,
+                        companionAccountId = plan.accountId,
+                        rate = DetailRepository.RATE_TRANSFER_FEE,
+                        fallbackBig = "居家",
+                        fallbackSmall = "手续费",
+                        linkId = linkId,
+                        timeMs = exec.runTimeMs,
+                        installmentIndex = exec.installmentIndex,
+                        remark = "$periodTag 账单分期手续费入账",
+                        nowMs = nowMs,
                     )
-                    inserted++
                 }
                 inserted
             }
@@ -382,6 +533,8 @@ class CycleRepository(private val database: StarroadDatabase) {
                             bookId = plan.bookId,
                             timeMs = exec.runTimeMs,
                             detailType = 0,
+                            isReimbursement = plan.isReimbursement,
+                            bx = plan.bx,
                             isNotInclude = plan.isNotInclude,
                             source = 3,
                             amountCents = bookAmt,
@@ -395,13 +548,18 @@ class CycleRepository(private val database: StarroadDatabase) {
                             bigTypeName = plan.bigTypeName,
                             smallTypeId = plan.smallTypeId,
                             smallTypeName = plan.smallTypeName,
-                            tagId = plan.tagId,
+                            tagId = resolvedTagIds.firstOrNull() ?: 0L,
                             tagName = plan.tagName,
+                            tagIds = TagCodec.encodeTagIds(resolvedTagIds),
                             shopId = plan.shopId,
                             shopName = plan.shopName,
                             accountId = plan.accountId,
                             cycleId = plan.id,
                             installment = exec.installmentIndex,
+                            isPre = plan.isPre,
+                            preferentialAmountCents = if (exec.installmentIndex == 1) plan.preferentialCents else 0L,
+                            outIncludeHandlingFee = plan.outIncludeHandlingFee,
+                            memberAmount = plan.memberAmount,
                             linkId = linkId,
                             remark = note,
                             lastUpdateTimeMs = nowMs,
@@ -411,62 +569,80 @@ class CycleRepository(private val database: StarroadDatabase) {
                     inserted++
                 }
                 if (exec.feeCents > 0L) {
-                    val feeBook = Money.convert(exec.feeCents, planRate, baseRate)
-                    val feeAcc = Money.convert(exec.feeCents, planRate, accRate)
-                    database.detailDao().insertDetail(
-                        DetailEntity(
-                            bookId = plan.bookId,
-                            timeMs = exec.runTimeMs,
-                            detailType = 0,
-                            isNotInclude = plan.isNotInclude,
-                            source = 3,
-                            amountCents = feeBook,
-                            baseCurrencyId = baseCurrencyId,
-                            currencyId = plan.currencyId,
-                            currencyAmountCents = exec.feeCents,
-                            accountAmountCents = feeAcc,
-                            accountAmount2Cents = feeAcc,
-                            baseCurrencyAmountCents = feeBook,
-                            bigTypeId = plan.bigTypeId,
-                            bigTypeName = plan.bigTypeName,
-                            smallTypeId = plan.smallTypeId,
-                            smallTypeName = plan.smallTypeName,
-                            accountId = plan.accountId,
-                            cycleId = plan.id,
-                            installment = exec.installmentIndex,
-                            linkId = linkId,
-                            remark = "$periodTag 消费分期手续费",
-                            lastUpdateTimeMs = nowMs,
-                            createdAtMs = nowMs,
-                        ),
+                    inserted += insertCycleCompanion(
+                        plan = plan,
+                        baseCurrencyId = baseCurrencyId,
+                        baseRate = baseRate,
+                        planRate = planRate,
+                        companionType = 0,
+                        companionCents = exec.feeCents,
+                        companionAccountId = plan.accountId,
+                        rate = DetailRepository.RATE_TRANSFER_FEE,
+                        fallbackBig = "居家",
+                        fallbackSmall = "手续费",
+                        linkId = linkId,
+                        timeMs = exec.runTimeMs,
+                        installmentIndex = exec.installmentIndex,
+                        remark = "$periodTag 消费分期手续费",
+                        nowMs = nowMs,
                     )
-                    inserted++
                 }
                 inserted
             }
 
             else -> {
-                val bookAmt = Money.convert(exec.principalCents, planRate, baseRate)
-                val acc1Amt = Money.convert(exec.principalCents, planRate, accRate)
+                val isTransfer = plan.detailType == 2
+                val isBorrow = plan.detailType == 3
+                val smallName = plan.smallTypeName.orEmpty()
+                val borrowInterestEligible = isBorrow && plan.interestCents > 0L &&
+                    (smallName == "还款" || smallName == "收款")
+                val transferFee = if (isTransfer) exec.feeCents else 0L
+                val outInclude = plan.outIncludeHandlingFee != 0
+                val feeAdjustment = when {
+                    transferFee > 0L && !outInclude -> -transferFee
+                    transferFee < 0L && outInclude -> transferFee
+                    else -> 0L
+                }
+                val effectiveInput = when {
+                    isTransfer && transferFee != 0L ->
+                        (exec.principalCents + feeAdjustment).coerceAtLeast(0L)
+                    borrowInterestEligible ->
+                        (exec.principalCents - plan.interestCents).coerceAtLeast(0L)
+                    else -> exec.principalCents
+                }
+                val bookAmt = Money.convert(effectiveInput, planRate, baseRate)
+                val acc1Amt = plan.overrideAccountAmountCents.takeIf { it > 0L }
+                    ?: Money.convert(effectiveInput, planRate, accRate)
                 val acc2Amt = if (plan.detailType == 2 || plan.detailType == 3) {
                     val acc2 = database.accountDao().getById(plan.account2Id)
                     val acc2Rate = acc2?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate }
                         ?.takeIf { it > 0.0 } ?: 1.0
-                    Money.convert(exec.principalCents, planRate, acc2Rate)
+                    plan.overrideAccount2AmountCents.takeIf { it > 0L }
+                        ?: Money.convert(effectiveInput, planRate, acc2Rate)
                 } else {
                     acc1Amt
+                }
+                val needsCompanion = (isTransfer && transferFee != 0L) || borrowInterestEligible
+                val linkId = if (needsCompanion) {
+                    database.detailDao().insertLink(
+                        DetailLinkEntity(name = if (isTransfer) "转账关联" else "借贷关联"),
+                    )
+                } else {
+                    0L
                 }
                 database.detailDao().insertDetail(
                     DetailEntity(
                         bookId = plan.bookId,
                         timeMs = exec.runTimeMs,
                         detailType = plan.detailType,
+                        isReimbursement = plan.isReimbursement,
+                        bx = plan.bx,
                         isNotInclude = plan.isNotInclude,
                         source = 3,
                         amountCents = bookAmt,
                         baseCurrencyId = baseCurrencyId,
                         currencyId = plan.currencyId,
-                        currencyAmountCents = exec.principalCents,
+                        currencyAmountCents = effectiveInput,
                         accountAmountCents = acc1Amt,
                         accountAmount2Cents = acc2Amt,
                         baseCurrencyAmountCents = bookAmt,
@@ -474,20 +650,76 @@ class CycleRepository(private val database: StarroadDatabase) {
                         bigTypeName = plan.bigTypeName,
                         smallTypeId = plan.smallTypeId,
                         smallTypeName = plan.smallTypeName,
-                        tagId = plan.tagId,
+                        tagId = resolvedTagIds.firstOrNull() ?: 0L,
                         tagName = plan.tagName,
+                        tagIds = TagCodec.encodeTagIds(resolvedTagIds),
                         shopId = plan.shopId,
                         shopName = plan.shopName,
                         accountId = plan.accountId,
                         account2Id = if (plan.detailType == 2 || plan.detailType == 3) plan.account2Id else 0L,
                         cycleId = plan.id,
                         installment = 0,
+                        isPre = plan.isPre,
+                        preferentialAmountCents = plan.preferentialCents,
+                        outIncludeHandlingFee = plan.outIncludeHandlingFee,
+                        memberAmount = plan.memberAmount,
+                        linkId = linkId,
                         remark = plan.remark?.takeIf { it.isNotBlank() },
                         lastUpdateTimeMs = nowMs,
                         createdAtMs = nowMs,
                     ),
                 )
-                1
+                var inserted = 1
+                if (needsCompanion) {
+                    val companionIsIncome = if (isTransfer) transferFee < 0L else smallName == "收款"
+                    val companionType = if (companionIsIncome) 1 else 0
+                    val companionCents = kotlin.math.abs(
+                        if (isTransfer) transferFee else plan.interestCents,
+                    )
+                    val companionAccountId = if (companionIsIncome) plan.account2Id else plan.accountId
+                    val rate = if (isTransfer) {
+                        DetailRepository.RATE_TRANSFER_FEE
+                    } else {
+                        DetailRepository.RATE_LOAN_INTEREST
+                    }
+                    val fallbackBig: String
+                    val fallbackSmall: String
+                    if (isTransfer) {
+                        if (companionIsIncome) {
+                            fallbackBig = "收入"
+                            fallbackSmall = "福利补贴"
+                        } else {
+                            fallbackBig = "居家"
+                            fallbackSmall = "手续费"
+                        }
+                    } else {
+                        if (companionIsIncome) {
+                            fallbackBig = "收入"
+                            fallbackSmall = "利息"
+                        } else {
+                            fallbackBig = "投资"
+                            fallbackSmall = "利息支出"
+                        }
+                    }
+                    inserted += insertCycleCompanion(
+                        plan = plan,
+                        baseCurrencyId = baseCurrencyId,
+                        baseRate = baseRate,
+                        planRate = planRate,
+                        companionType = companionType,
+                        companionCents = companionCents,
+                        companionAccountId = companionAccountId,
+                        rate = rate,
+                        fallbackBig = fallbackBig,
+                        fallbackSmall = fallbackSmall,
+                        linkId = linkId,
+                        timeMs = exec.runTimeMs,
+                        installmentIndex = 0,
+                        remark = null,
+                        nowMs = nowMs,
+                    )
+                }
+                inserted
             }
         }
     }

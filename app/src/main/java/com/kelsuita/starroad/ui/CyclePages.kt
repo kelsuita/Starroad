@@ -49,12 +49,16 @@ import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.CyclePlanEntity
+import com.kelsuita.starroad.data.db.MemberEntity
+import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.repo.CycleRepository
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.CycleEngine
+import com.kelsuita.starroad.domain.InstallmentOverride
 import com.kelsuita.starroad.domain.Money
+import com.kelsuita.starroad.domain.TagCodec
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,6 +107,10 @@ internal fun CycleListPage(
     var scheduleTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
     var deleteTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
     var repayTarget by remember { mutableStateOf<CyclePlanEntity?>(null) }
+    var editPeriodPlan by remember { mutableStateOf<CyclePlanEntity?>(null) }
+    var editPeriodIndex by remember { mutableIntStateOf(-1) }
+    val editPeriodPrincipalState = rememberTextFieldState()
+    val editPeriodFeeState = rememberTextFieldState()
     var finishedExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -370,8 +378,8 @@ internal fun CycleListPage(
                     }
                     if (isInst) {
                         BasicComponent(
-                            title = "查看分期明细",
-                            summary = "查看每期本金、手续费与执行状态",
+                            title = tr("cycle.schedule.title"),
+                            summary = tr("cycle.schedule.summary"),
                             onClick = {
                                 actionTarget = null
                                 scheduleTarget = currentAction
@@ -411,7 +419,7 @@ internal fun CycleListPage(
     val currentSchedule = scheduleTarget ?: lastSchedule
     AppBottomSheet(
         show = scheduleTarget != null,
-        title = "${currentSchedule?.name.orEmpty()} · 分期明细",
+        title = tr("cycle.schedule.sheet_title", currentSchedule?.name.orEmpty()),
         onDismissRequest = { scheduleTarget = null },
     ) { sheetPadding ->
         if (currentSchedule != null) {
@@ -435,10 +443,10 @@ internal fun CycleListPage(
                     val executed = periodNo <= currentSchedule.executedCount
                     SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
                         BasicComponent(
-                            title = "第 $periodNo/${periods.size} 期 · ${dateFmt.format(Date(p.dueTimeMs))}",
+                            title = tr("cycle.schedule.period_title", periodNo, periods.size, dateFmt.format(Date(p.dueTimeMs))),
                             summary = buildString {
-                                append("本金 ${Money.format(p.principalCents, code)}")
-                                if (p.feeCents > 0L) append(" · 手续费 ${Money.format(p.feeCents, code)}")
+                                append(tr("cycle.schedule.principal", Money.format(p.principalCents, code)))
+                                if (p.feeCents > 0L) append(tr("cycle.schedule.fee", Money.format(p.feeCents, code)))
                             },
                             endActions = {
                                 Column(horizontalAlignment = androidx.compose.ui.Alignment.End) {
@@ -448,14 +456,95 @@ internal fun CycleListPage(
                                         color = MiuixTheme.colorScheme.onSurface,
                                     )
                                     Text(
-                                        text = if (executed) "已入账" else "待执行",
+                                        text = if (executed) tr("cycle.schedule.executed") else tr("cycle.schedule.pending"),
                                         style = MiuixTheme.textStyles.footnote2,
                                         color = if (executed) SettingsAccents.Green else MiuixTheme.colorScheme.onSurfaceVariantSummary,
                                     )
                                 }
                             },
+                            onClick = {
+                                if (!executed) {
+                                    editPeriodPlan = currentSchedule
+                                    editPeriodIndex = p.index
+                                    editPeriodPrincipalState.setTextAndPlaceCursorAtEnd(
+                                        Money.format(p.principalCents, showSymbol = false, grouping = false),
+                                    )
+                                    editPeriodFeeState.setTextAndPlaceCursorAtEnd(
+                                        Money.format(p.feeCents, showSymbol = false, grouping = false),
+                                    )
+                                }
+                            },
                         )
                     }
+                }
+            }
+        }
+    }
+
+    AppBottomSheet(
+        show = editPeriodPlan != null,
+        title = tr("cycle.period_edit_title", editPeriodIndex + 1),
+        onDismissRequest = { editPeriodPlan = null },
+    ) { sheetPadding ->
+        val plan = editPeriodPlan
+        if (plan != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = sheetPadding.calculateTopPadding() + 8.dp,
+                        bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                    ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TextField(
+                    state = editPeriodPrincipalState,
+                    label = tr("cycle.field.principal"),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextField(
+                    state = editPeriodFeeState,
+                    label = tr("cycle.field.fee"),
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        val principal = Money.yuanStringToCents(editPeriodPrincipalState.text.toString())
+                            ?.coerceAtLeast(0L) ?: 0L
+                        val fee = Money.yuanStringToCents(editPeriodFeeState.text.toString())
+                            ?.coerceAtLeast(0L) ?: 0L
+                        val overrides = CycleEngine.parseCustomSchedule(plan.customScheduleJson).toMutableMap()
+                        overrides[editPeriodIndex] = InstallmentOverride(principal, fee)
+                        val json = overrides.entries.sortedBy { it.key }.joinToString(
+                            prefix = "[",
+                            postfix = "]",
+                        ) { (idx, ov) ->
+                            "{\"index\":$idx,\"principalCents\":${ov.principalCents},\"feeCents\":${ov.feeCents}}"
+                        }
+                        editPeriodPlan = null
+                        scope.launch {
+                            runCatching {
+                                cycleRepository.savePlan(
+                                    plan.copy(customScheduleJson = json),
+                                    executeImmediately = false,
+                                )
+                            }.onSuccess {
+                                onShowNotice(tr("common.saved"))
+                            }.onFailure {
+                                onShowNotice(it.message ?: tr("cycle.save_failed"))
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
                 }
             }
         }
@@ -573,6 +662,8 @@ internal fun CycleEditPage(
     currencies: Map<Int, CurrencyEntity>,
     bigCategories: List<CategoryBigEntity>,
     smallCategories: List<CategorySmallEntity>,
+    tags: List<TagEntity> = emptyList(),
+    members: List<MemberEntity> = emptyList(),
     plans: List<CyclePlanEntity>,
     amountsHidden: Boolean,
     onToggleAmountsHidden: () -> Unit,
@@ -621,6 +712,24 @@ internal fun CycleEditPage(
     var feeInCreditLimit by remember { mutableStateOf((existing?.feeInCreditLimit ?: 1) != 0) }
     var includeRemainingInAccount by remember { mutableStateOf((existing?.includeRemainingInAccount ?: 1) != 0) }
     var isNotInclude by remember { mutableStateOf((existing?.isNotInclude ?: 0) != 0) }
+    var isReimbursement by remember { mutableStateOf((existing?.isReimbursement ?: 0) != 0) }
+    var isPre by remember { mutableStateOf((existing?.isPre ?: 0) != 0) }
+    var bx by remember { mutableIntStateOf(existing?.bx ?: 0) }
+    var outIncludeHandlingFee by remember { mutableStateOf((existing?.outIncludeHandlingFee ?: 1) != 0) }
+    val preferentialState = rememberTextFieldState(
+        existing?.preferentialCents?.takeIf { it > 0L }
+            ?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+    )
+    val interestState = rememberTextFieldState(
+        existing?.interestCents?.takeIf { it > 0L }
+            ?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+    )
+    var selectedTagIds by remember { mutableStateOf(TagCodec.parseTagIds(existing?.tagIds, existing?.tagId ?: 0L)) }
+    val initialMemberId = remember(existing?.id) {
+        Regex("\"memberId\"\\s*:\\s*(\\d+)").find(existing?.memberAmount.orEmpty())
+            ?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+    }
+    var selectedMemberId by remember { mutableLongStateOf(initialMemberId) }
 
     var showCategoryPicker by remember { mutableStateOf(false) }
     var showAccountPicker by remember { mutableStateOf(false) }
@@ -629,6 +738,8 @@ internal fun CycleEditPage(
     var showStartDatePicker by remember { mutableStateOf(false) }
     var showEndDatePicker by remember { mutableStateOf(false) }
     var showFreqSheet by remember { mutableStateOf(false) }
+    var showTagPicker by remember { mutableStateOf(false) }
+    var showMemberPicker by remember { mutableStateOf(false) }
 
     val prioritizedAccounts = remember(accounts, isInst) {
         if (isInst) accounts.sortedByDescending { if (it.type == 2) 1 else 0 } else accounts
@@ -663,6 +774,8 @@ internal fun CycleEditPage(
     val parsedFee = Money.yuanStringToCents(feeState.text.toString()) ?: 0L
     val parsedCount = countState.text.toString().toIntOrNull()?.coerceIn(1, 360) ?: 12
     val parsedCustomDays = customDaysState.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 1
+    val parsedPreferential = Money.yuanStringToCents(preferentialState.text.toString())?.coerceAtLeast(0L) ?: 0L
+    val parsedInterest = Money.yuanStringToCents(interestState.text.toString())?.coerceAtLeast(0L) ?: 0L
 
     val previewPlan = remember(
         cycleType, parsedAmount, parsedFee, parsedCount, handlingFeeMode, remainderMode, frequencyType, startTimeMs,
@@ -704,6 +817,17 @@ internal fun CycleEditPage(
         val finalName = nameState.text.toString().trim().ifEmpty {
             selectedSmall?.name ?: cycleTypeLabel(cycleType)
         }
+        val finalAmt = amt!!
+        val resolvedTags = selectedTagIds.mapNotNull { id -> tags.firstOrNull { it.id == id } }
+        val tagIdsCsv = TagCodec.encodeTagIds(selectedTagIds)
+        val tagNameCsv = resolvedTags.joinToString(",") { it.name }.ifEmpty { null }
+        val memberAmountJson = when {
+            isFamily || detailType !in 0..1 -> null
+            selectedMemberId == initialMemberId -> existing?.memberAmount
+            selectedMemberId > 0L ->
+                """{"data":[{"memberId":$selectedMemberId,"amount":${finalAmt / 100.0}}]}"""
+            else -> null
+        }
         val entity = CyclePlanEntity(
             id = existing?.id ?: 0L,
             bookId = existing?.bookId ?: (currentBook?.id ?: 1L),
@@ -716,7 +840,10 @@ internal fun CycleEditPage(
                 else -> detailType
             },
             isNotInclude = if (isNotInclude) 1 else 0,
-            amountCents = amt!!,
+            isReimbursement = if (isReimbursement) 1 else 0,
+            bx = if (cycleType == CycleEngine.CYCLE_NORMAL && detailType == 0 && !isPre) bx else 0,
+            isPre = if (isPre) 1 else 0,
+            amountCents = finalAmt,
             currencyId = currencyId,
             bigTypeId = if (isFamily) 0L else selectedBigId,
             bigTypeName = if (isFamily) null else selectedBig?.name,
@@ -724,6 +851,9 @@ internal fun CycleEditPage(
             smallTypeName = if (isFamily) null else selectedSmall?.name,
             accountId = selectedAccountId,
             account2Id = if (cycleType == CycleEngine.CYCLE_NORMAL && detailType in 2..3) selectedAccount2Id else 0L,
+            tagId = selectedTagIds.firstOrNull() ?: 0L,
+            tagName = tagNameCsv,
+            tagIds = tagIdsCsv,
             remark = remarkState.text.toString().trim().ifEmpty { null },
             frequencyType = frequencyType,
             customIntervalDays = parsedCustomDays,
@@ -741,6 +871,11 @@ internal fun CycleEditPage(
             isPaused = existing?.isPaused ?: 0,
             isDeleted = 0,
             createdAtMs = existing?.createdAtMs ?: 0L,
+            interestCents = if (cycleType == CycleEngine.CYCLE_NORMAL && detailType == 3) parsedInterest else 0L,
+            preferentialCents = if (cycleType == CycleEngine.CYCLE_NORMAL && detailType == 0) parsedPreferential else 0L,
+            memberAmount = memberAmountJson,
+            outIncludeHandlingFee = if (outIncludeHandlingFee) 1 else 0,
+            customScheduleJson = existing?.customScheduleJson,
         )
         scope.launch {
             runCatching { cycleRepository.savePlan(entity, executeImmediately = existing == null) }
@@ -880,6 +1015,104 @@ internal fun CycleEditPage(
                         )
                     }
 
+                    if (!isFamily) {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            val tagLabel = selectedTagIds
+                                .mapNotNull { id -> tags.firstOrNull { it.id == id }?.name }
+                                .joinToString(",")
+                                .ifEmpty { tr("detail.create.chip_tag") }
+                            BasicComponent(
+                                title = tr("detail.create.chip_tag"),
+                                endActions = {
+                                    Text(tagLabel, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                },
+                                onClick = { showTagPicker = true },
+                            )
+                            if (detailType in 0..1) {
+                                val memberLabel = members.firstOrNull { it.id == selectedMemberId }?.name
+                                    ?: tr("detail.create.chip_member")
+                                BasicComponent(
+                                    title = tr("detail.create.chip_member"),
+                                    endActions = {
+                                        Text(memberLabel, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                                    },
+                                    onClick = { showMemberPicker = true },
+                                )
+                            }
+                        }
+                    }
+
+                    if (cycleType == CycleEngine.CYCLE_NORMAL) {
+                        when (detailType) {
+                            0 -> Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(12.dp),
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextField(
+                                        state = preferentialState,
+                                        label = tr("detail.create.discount_title"),
+                                        useLabelAsPlaceholder = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                    Text(
+                                        tr("detail.create.chip_bx"),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        listOf(
+                                            0 to tr("detail.create.chip_bx"),
+                                            1 to tr("detail.create.chip_bx_pending"),
+                                            2 to tr("detail.create.chip_bx_done"),
+                                        ).forEach { (state, label) ->
+                                            ActionCapsule(
+                                                label = label,
+                                                selected = bx == state,
+                                                onClick = { bx = state },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            2 -> Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                SwitchPreference(
+                                    title = tr("cycle.switch.fee_outside"),
+                                    checked = outIncludeHandlingFee,
+                                    onCheckedChange = { outIncludeHandlingFee = it },
+                                )
+                            }
+                            3 -> if (selectedSmall?.name == "还款" || selectedSmall?.name == "收款") {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = AppCardRadius,
+                                    insideMargin = PaddingValues(12.dp),
+                                ) {
+                                    TextField(
+                                        state = interestState,
+                                        label = tr("cycle.field.interest"),
+                                        useLabelAsPlaceholder = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     CardSection(tr("cycle.section_schedule")) {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
@@ -901,8 +1134,12 @@ internal fun CycleEditPage(
                                 var syncingHoliday by remember { mutableStateOf(false) }
                                 val lastSync = ChinaHolidayService.lastSyncMs(ctx)
                                 BasicComponent(
-                                    title = if (syncingHoliday) "正在更新法定节假日…" else "联网更新法定节假日日历",
-                                    summary = if (lastSync > 0L) "上次更新：${dayFmt.format(Date(lastSync))}" else "支持自动同步当年与次年调休安排",
+                                    title = if (syncingHoliday) tr("cycle.holiday.syncing") else tr("cycle.holiday.sync"),
+                                    summary = if (lastSync > 0L) {
+                                        tr("cycle.holiday.last_sync", dayFmt.format(Date(lastSync)))
+                                    } else {
+                                        tr("cycle.holiday.auto_summary")
+                                    },
                                     onClick = {
                                         if (syncingHoliday) return@BasicComponent
                                         syncingHoliday = true
@@ -910,9 +1147,11 @@ internal fun CycleEditPage(
                                             val res = ChinaHolidayService.syncIfNeeded(ctx, force = true)
                                             syncingHoliday = false
                                             if (res.errorMessage != null) {
-                                                onShowNotice("更新节假日失败：${res.errorMessage}")
+                                                onShowNotice(tr("cycle.holiday.failed", res.errorMessage))
                                             } else {
-                                                onShowNotice("已更新 ${res.holidayCount} 天节假日与 ${res.makeupWorkdayCount} 天补班日")
+                                                onShowNotice(
+                                                    tr("cycle.holiday.updated", res.holidayCount, res.makeupWorkdayCount),
+                                                )
                                             }
                                         }
                                     },
@@ -1115,10 +1354,22 @@ internal fun CycleEditPage(
                         cornerRadius = AppCardRadius,
                         insideMargin = PaddingValues(0.dp),
                     ) {
+                        if (cycleType == CycleEngine.CYCLE_NORMAL && detailType in 0..1) {
+                            SwitchPreference(
+                                title = tr("cycle.switch.pre"),
+                                checked = isPre,
+                                onCheckedChange = { isPre = it },
+                            )
+                        }
                         SwitchPreference(
                             title = tr("detail.create.chip_not_include"),
                             checked = isNotInclude,
                             onCheckedChange = { isNotInclude = it },
+                        )
+                        SwitchPreference(
+                            title = tr("detail.create.chip_no_budget"),
+                            checked = isReimbursement,
+                            onCheckedChange = { isReimbursement = it },
                         )
                     }
 
@@ -1233,6 +1484,69 @@ internal fun CycleEditPage(
         onConfirm = { endTimeMs = it },
         onDismiss = { showEndDatePicker = false },
     )
+    SimpleItemPickerSheet(
+        show = showMemberPicker,
+        title = tr("detail.create.chip_member"),
+        items = members.map { Triple(it.id, it.name, null) },
+        selectedId = selectedMemberId,
+        allowClear = true,
+        onSelect = { selectedMemberId = it },
+        onDismiss = { showMemberPicker = false },
+    )
+    CycleTagPickerSheet(
+        show = showTagPicker,
+        tags = tags,
+        selectedIds = selectedTagIds,
+        onToggle = { id ->
+            selectedTagIds = if (id in selectedTagIds) selectedTagIds - id else selectedTagIds + id
+        },
+        onDismiss = { showTagPicker = false },
+    )
+}
+
+@Composable
+private fun CycleTagPickerSheet(
+    show: Boolean,
+    tags: List<TagEntity>,
+    selectedIds: List<Long>,
+    onToggle: (Long) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppBottomSheet(
+        show = show,
+        title = tr("detail.create.chip_tag"),
+        onDismissRequest = onDismiss,
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.6f)
+                .padding(
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                    start = 12.dp,
+                    end = 12.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(tags.filter { it.isDeleted == 0 }, key = { it.id }) { tag ->
+                val checked = tag.id in selectedIds
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = AppCardRadius,
+                    insideMargin = PaddingValues(0.dp),
+                ) {
+                    BasicComponent(
+                        title = tag.name,
+                        endActions = {
+                            if (checked) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                        },
+                        onClick = { onToggle(tag.id) },
+                    )
+                }
+            }
+        }
+    }
 }
 
 private fun cycleTypeLabel(type: Int): String = when (type) {
@@ -1263,6 +1577,6 @@ private fun frequencyLabel(freq: Int, customDays: Int): String = when (freq) {
     CycleEngine.FREQ_YEARLY -> tr("cycle.freq.yearly")
     CycleEngine.FREQ_CUSTOM_DAYS -> tr("cycle.freq.custom_days", customDays.coerceAtLeast(1))
     CycleEngine.FREQ_WEEKDAYS -> tr("cycle.freq.weekdays")
-    CycleEngine.FREQ_LEGAL_WORKDAY -> "中国法定工作日"
+    CycleEngine.FREQ_LEGAL_WORKDAY -> tr("cycle.freq.legal_workday")
     else -> tr("cycle.freq.monthly")
 }
