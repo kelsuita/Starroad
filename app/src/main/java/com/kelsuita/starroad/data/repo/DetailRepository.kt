@@ -345,6 +345,7 @@ class DetailRepository(private val database: StarroadDatabase) {
         actualAmountCents: Long,
         confirmTimeMs: Long,
         complete: Boolean,
+        customRemark: String? = null,
         nowMs: Long = System.currentTimeMillis(),
     ): Boolean = withContext(Dispatchers.IO) {
         if (selectedIds.isEmpty() || targetAccountId <= 0L) return@withContext false
@@ -400,7 +401,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                         accountId = targetAccountId,
                         cycleId = if (selected.size == 1) first.id else 0L,
                         linkId = linkId,
-                        remark = plan.receiptRemark,
+                        remark = customRemark?.trim()?.takeIf { it.isNotEmpty() } ?: plan.receiptRemark,
                         lastUpdateTimeMs = nowMs,
                         createdAtMs = nowMs,
                     ),

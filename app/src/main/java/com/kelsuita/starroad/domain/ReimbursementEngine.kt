@@ -32,6 +32,34 @@ object ReimbursementEngine {
         return (base - d.refundCurrencyAmountCents - d.bxCurrencyAmountCents).coerceAtLeast(0L)
     }
 
+    /**
+     * Net reimbursable amount for a completed reimbursement (`bx == 2`), matching Xiaoxing
+     * `BxWaitViewModel.transformData`: `amount - refundAmount`. Note that Xiaoxing only updates
+     * `bxAmount` during partial reimbursements (`bx == 1`) and leaves it unchanged on final
+     * completion, so `bxAmount` must NOT be used as the completed total.
+     */
+    fun completedCents(d: DetailEntity): Long =
+        (d.amountCents - d.refundAmountCents).coerceAtLeast(0L)
+
+    fun completedCurrencyCents(d: DetailEntity): Long {
+        val base = if (d.currencyAmountCents > 0L) d.currencyAmountCents else d.amountCents
+        return (base - d.refundCurrencyAmountCents).coerceAtLeast(0L)
+    }
+
+    /**
+     * Returns active settlement records (reimbursement receipts and diff entries) linked to [expense].
+     */
+    fun linkedSettlementDetails(expense: DetailEntity, allDetails: List<DetailEntity>): List<DetailEntity> =
+        allDetails
+            .filter { d ->
+                d.isDeleted == 0 &&
+                    d.id != expense.id &&
+                    !(d.detailType == 0 && d.bx != 0) &&
+                    ((expense.linkId > 0L && d.linkId == expense.linkId) ||
+                        (d.cycleId == expense.id && d.detailType == 1 && d.bx == 2))
+            }
+            .sortedWith(compareBy<DetailEntity> { it.timeMs }.thenBy { it.id })
+
     fun pendingItems(details: List<DetailEntity>, bookId: Long? = null): List<DetailEntity> =
         details.filter {
             it.isDeleted == 0 &&
