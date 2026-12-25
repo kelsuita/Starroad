@@ -70,6 +70,7 @@ import com.kelsuita.starroad.data.RestartResetKeys
 import java.io.File
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
+import com.kelsuita.starroad.data.db.AppConfigEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
@@ -110,6 +111,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -136,6 +138,8 @@ internal fun DetailCreatePage(
     templateRepository: TemplateRepository? = null,
     onOpenTemplateList: () -> Unit = {},
     accountingSettings: AccountingSettings = AccountingSettings(),
+    showRecordTime: Boolean = true,
+    onOpenInstallmentPlans: () -> Unit = {},
     currentBook: BookEntity?,
     books: List<BookEntity>,
     accounts: List<AccountEntity>,
@@ -188,8 +192,8 @@ internal fun DetailCreatePage(
     var overrideAccountAmountCents by remember { mutableStateOf<Long?>(null) }
     var overrideAccount2AmountCents by remember { mutableStateOf<Long?>(null) }
     var timeMs by rememberSaveable { mutableLongStateOf(initialDateMs ?: System.currentTimeMillis()) }
-    var borrowDateMs by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
-    var selectedTagId by rememberSaveable { mutableLongStateOf(0L) }
+    var borrowDateMs by rememberSaveable { mutableLongStateOf(0L) }
+    var selectedTagIds by remember { mutableStateOf<List<Long>>(emptyList()) }
     var selectedShopId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedMemberId by rememberSaveable { mutableLongStateOf(0L) }
     var memberSplits by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
@@ -199,6 +203,8 @@ internal fun DetailCreatePage(
     var loadedLinkId by remember { mutableLongStateOf(0L) }
     var linkedGroupItems by remember { mutableStateOf<List<DetailEntity>>(emptyList()) }
     var showLinkedGroupSheet by remember { mutableStateOf(false) }
+    var showEditMoreSheet by remember { mutableStateOf(false) }
+    var showLocationMenu by remember { mutableStateOf(false) }
     var showSplitDialog by remember { mutableStateOf(false) }
     val splitAmt1State = rememberTextFieldState()
     val splitRmk1State = rememberTextFieldState()
@@ -206,6 +212,22 @@ internal fun DetailCreatePage(
     val splitRmk2State = rememberTextFieldState()
     var showMemberSplitSheet by remember { mutableStateOf(false) }
     var preferentialCents by rememberSaveable { mutableLongStateOf(0L) }
+    var handlingFeeCents by rememberSaveable { mutableLongStateOf(0L) }
+    var outIncludeHandlingFee by rememberSaveable { mutableStateOf(true) }
+    var interestCents by rememberSaveable { mutableLongStateOf(0L) }
+    var showHandlingFeeDialog by remember { mutableStateOf(false) }
+    var showInterestDialog by remember { mutableStateOf(false) }
+    var showBorrowDateMenu by remember { mutableStateOf(false) }
+    var rememberedRefundAccountId by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(detailType) {
+        if (detailType in 0..1) {
+            val key = if (detailType == 1) "refund_account_income" else "refund_account_speeding"
+            val raw = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                StarroadDatabase.getInstance(appContext).appConfigDao().get(key)
+            }
+            rememberedRefundAccountId = raw?.toLongOrNull() ?: 0L
+        }
+    }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent(),
@@ -272,6 +294,10 @@ internal fun DetailCreatePage(
     var showIncludeDialog by remember { mutableStateOf(false) }
     var showCancelBxConfirm by remember { mutableStateOf(false) }
     val discountInput = rememberTextFieldState()
+    val handlingFeeInput = rememberTextFieldState()
+    val interestInput = rememberTextFieldState()
+    var handlingFeeDiscount by remember { mutableStateOf(false) }
+    var inclHandlingFee by remember { mutableStateOf(true) }
     var showRefundListSheet by remember { mutableStateOf(false) }
     var showRefundEditorSheet by remember { mutableStateOf(false) }
     var editingRefundIndex by remember { mutableIntStateOf(-1) }
@@ -288,7 +314,7 @@ internal fun DetailCreatePage(
         if (tpl.smallTypeId > 0L) selectedSmallId = tpl.smallTypeId
         if (tpl.accountId > 0L) selectedAccountId = tpl.accountId
         if (tpl.account2Id > 0L) selectedAccount2Id = tpl.account2Id
-        if (tpl.tagId > 0L) selectedTagId = tpl.tagId
+        if (tpl.tagId > 0L) selectedTagIds = listOf(tpl.tagId)
         if (tpl.shopId > 0L) selectedShopId = tpl.shopId
         if (tpl.memberId > 0L) selectedMemberId = tpl.memberId
         if (!tpl.remark.isNullOrBlank()) remarkState.setTextAndPlaceCursorAtEnd(tpl.remark)
@@ -335,8 +361,18 @@ internal fun DetailCreatePage(
                     selectedAccount2Id = d.account2Id
                     currencyId = d.currencyId
                     timeMs = d.timeMs
-                    borrowDateMs = if (d.borrowDateMs > 0L) d.borrowDateMs else System.currentTimeMillis()
-                    selectedTagId = d.tagId
+                    borrowDateMs = d.borrowDateMs
+                    selectedTagIds = buildList {
+                        if (d.tagId > 0L) add(d.tagId)
+                        val names = d.tagName.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                        if (names.size > 1) {
+                            names.forEach { n ->
+                                tags.firstOrNull { it.name == n }?.id?.let { id ->
+                                    if (id !in this) add(id)
+                                }
+                            }
+                        }
+                    }
                     selectedShopId = d.shopId
                     attachedImagePath = d.img
                     locationId = d.locationId
@@ -482,14 +518,18 @@ internal fun DetailCreatePage(
             accountId = selectedAccountId,
             account2Id = selectedAccount2Id,
             multiAccounts = if (detailType == 0 || detailType == 1) multiAccounts else emptyList(),
-            tagId = selectedTagId,
-            shopId = selectedShopId,
-            memberId = selectedMemberId,
-            memberSplits = memberSplits,
+            tagId = selectedTagIds.firstOrNull() ?: 0L,
+            tagIds = selectedTagIds,
+            shopId = if (detailType in 0..1) selectedShopId else 0L,
+            memberId = if (detailType in 0..1) selectedMemberId else 0L,
+            memberSplits = if (detailType in 0..1) memberSplits else emptyList(),
             img = attachedImagePath,
             locationId = locationId,
             remark = remarkState.text.toString(),
-            preferentialCents = preferentialCents,
+            preferentialCents = if (detailType == 0) preferentialCents else 0L,
+            handlingFeeCents = if (detailType == 2 && editDetailId == null) handlingFeeCents else 0L,
+            outIncludeHandlingFee = outIncludeHandlingFee,
+            interestCents = if (detailType == 3 && editDetailId == null) interestCents else 0L,
             isPre = isPre,
             bx = if (detailType == 0 && !isPre) bx else 0,
             isReimbursement = isReimbursement,
@@ -532,6 +572,8 @@ internal fun DetailCreatePage(
                         if (RestartResetKeys.AMOUNT in resets) {
                             calcState = CalculatorState("0")
                             preferentialCents = 0L
+                            handlingFeeCents = 0L
+                            interestCents = 0L
                         }
                         if (RestartResetKeys.REMARK in resets) {
                             remarkState.setTextAndPlaceCursorAtEnd("")
@@ -539,15 +581,17 @@ internal fun DetailCreatePage(
                         if (RestartResetKeys.IMAGE in resets) {
                             multiAccounts = emptyList()
                             refunds = emptyList()
+                            attachedImagePath = null
                         }
                         if (RestartResetKeys.DATE in resets) {
                             timeMs = System.currentTimeMillis()
                         }
                         if (RestartResetKeys.TAG in resets) {
-                            selectedTagId = 0L
+                            selectedTagIds = emptyList()
                         }
                         if (RestartResetKeys.MEMBER in resets) {
                             selectedMemberId = defaultMemberId
+                            memberSplits = emptyList()
                         }
                         if (RestartResetKeys.SHOP in resets) {
                             selectedShopId = 0L
@@ -626,10 +670,17 @@ internal fun DetailCreatePage(
         return
     }
 
-    val amountColor = when (detailType) {
-        0 -> expenseColor()
-        1 -> incomeColor()
-        else -> MiuixTheme.colorScheme.onSurface
+    val bxForColor = if (detailType == 0 && !isPre) bx else 0
+    val notIncludeForColor = if (detailType in 0..1) isNotInclude else false
+    val isMutedLive = bxForColor != 0 || notIncludeForColor
+    val amountColor = if (isMutedLive) {
+        MiuixTheme.colorScheme.onSurfaceVariantSummary
+    } else {
+        when (detailType) {
+            0 -> expenseColor()
+            1 -> incomeColor()
+            else -> MiuixTheme.colorScheme.onSurface
+        }
     }
     val typeTabs = listOf(
         tr("detail.type.expense"),
@@ -669,6 +720,11 @@ internal fun DetailCreatePage(
                         )
                     }
                     if (editDetailId != null) {
+                        TopBarIconButton(
+                            onClick = { showEditMoreSheet = true },
+                            icon = iconMore,
+                            contentDescription = "更多操作",
+                        )
                         TopBarIconButton(
                             onClick = { showDeleteConfirm = true },
                             icon = iconDelete,
@@ -735,7 +791,9 @@ internal fun DetailCreatePage(
                                         selectedBig?.name,
                                         detailType,
                                     ),
-                                    color = if (selectedSmall != null) {
+                                    color = if (isMutedLive) {
+                                        MiuixTheme.colorScheme.surfaceContainerHigh
+                                    } else if (selectedSmall != null) {
                                         categoryBadgeColor(selectedSmall.tint)
                                     } else {
                                         when (detailType) {
@@ -744,6 +802,7 @@ internal fun DetailCreatePage(
                                             else -> SettingsAccents.Red
                                         }
                                     },
+                                    tint = if (isMutedLive) MiuixTheme.colorScheme.onSurfaceVariantSummary else Color.White,
                                     sizeDp = 38,
                                     iconSizeDp = 20,
                                     cornerDp = 11,
@@ -879,14 +938,46 @@ internal fun DetailCreatePage(
                         }
                     }
 
-                    // Remark input
-                    TextField(
-                        state = remarkState,
-                        label = tr("detail.create.remark_hint"),
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
+                    // Remark input with inline photo attachment button
+                    Row(
                         modifier = Modifier.fillMaxWidth(),
-                    )
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        TextField(
+                            state = remarkState,
+                            label = tr("detail.create.remark_hint"),
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { imagePicker.launch("image/*") }) {
+                            Icon(
+                                imageVector = if (attachedImagePath != null) iconOk else iconAdd,
+                                contentDescription = "添加图片",
+                                tint = if (attachedImagePath != null) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                        }
+                    }
+
+                    // Location row (moved below remark, matching Xiaoxing edit address row)
+                    if (editDetailId != null || locationId > 0L) {
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            BasicComponent(
+                                title = "位置",
+                                summary = locationAddress?.takeIf { it.isNotBlank() } ?: "点击记录当前位置",
+                                onClick = {
+                                    if (locationId > 0L) {
+                                        showLocationMenu = true
+                                    } else if (DetailMediaAndFilterStore.hasLocationPermission(appContext)) {
+                                        fetchAndSaveLocation()
+                                    } else {
+                                        locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    }
+                                },
+                            )
+                        }
+                    }
 
                     // Configurable ActionChip horizontal rows (Row 1 & Row 2 order + visibility from AccountingSettings)
                     val row1Options = remember(accountingSettings.actionOptionsRow1) {
@@ -895,19 +986,28 @@ internal fun DetailCreatePage(
                     val row2Options = remember(accountingSettings.actionOptionsRow2) {
                         accountingSettings.actionOptionsRow2.filter { it.visible }
                     }
-                    val timeChipVisible = remember(row1Options, row2Options) {
-                        row1Options.any { it.id == DetailActionIds.TIME } ||
-                            row2Options.any { it.id == DetailActionIds.TIME }
+                    val timeChipVisible = remember(row1Options, row2Options, showRecordTime) {
+                        showRecordTime && (row1Options.any { it.id == DetailActionIds.TIME } ||
+                            row2Options.any { it.id == DetailActionIds.TIME })
                     }
 
                     @Composable
                     fun ActionOptionChipsRow(options: List<DetailActionOption>) {
                         val activeForType = options.filter { opt ->
                             when (opt.id) {
+                                DetailActionIds.TIME -> showRecordTime
                                 DetailActionIds.BORROW_DATE -> detailType == 3
-                                DetailActionIds.DISCOUNT, DetailActionIds.REIMBURSE, DetailActionIds.INSTALLMENT -> detailType == 0
+                                DetailActionIds.DISCOUNT -> when (detailType) {
+                                    0 -> !isPre
+                                    2 -> editDetailId == null || loadedLinkId > 0L
+                                    3 -> editDetailId == null || loadedLinkId > 0L
+                                    else -> false
+                                }
+                                DetailActionIds.REIMBURSE -> detailType == 0
+                                DetailActionIds.INSTALLMENT -> detailType == 0 && selectedAcc1?.type == 2 && multiAccounts.size < 2 && !isPre
                                 DetailActionIds.RECEIVABLE -> detailType in 0..1
                                 DetailActionIds.REFUND -> detailType in 0..1 && !isPre && multiAccounts.size < 2
+                                DetailActionIds.MEMBER, DetailActionIds.SHOP -> detailType in 0..1
                                 else -> true
                             }
                         }
@@ -939,13 +1039,17 @@ internal fun DetailCreatePage(
                                         },
                                     )
                                     DetailActionIds.BORROW_DATE -> ActionCapsule(
-                                        label = "${tr("detail.create.chip_borrow_date")} ${dayFmt.format(Date(borrowDateMs))}",
+                                        label = if (borrowDateMs > 0L) "${tr("detail.create.chip_borrow_date")} ${dayFmt.format(Date(borrowDateMs))}" else tr("detail.create.chip_borrow_date"),
                                         icon = iconDate,
-                                        selected = true,
+                                        selected = borrowDateMs > 0L,
                                         onClick = {
-                                            pickingBorrowDate = true
-                                            datePickerInitialTab = 0
-                                            showDatePicker = true
+                                            if (borrowDateMs > 0L) {
+                                                showBorrowDateMenu = true
+                                            } else {
+                                                pickingBorrowDate = true
+                                                datePickerInitialTab = 0
+                                                showDatePicker = true
+                                            }
                                         },
                                     )
                                     DetailActionIds.CURRENCY -> ActionCapsule(
@@ -954,34 +1058,90 @@ internal fun DetailCreatePage(
                                         selected = currencyId != (currentBook?.currencyId ?: 0),
                                         onClick = { showCurrencyPicker = true },
                                     )
-                                    DetailActionIds.TAG -> ActionCapsule(
-                                        label = tags.firstOrNull { it.id == selectedTagId }?.name ?: tr("detail.create.chip_tag"),
-                                        icon = iconTags,
-                                        selected = selectedTagId != 0L,
-                                        onClick = { showTagPicker = true },
-                                    )
+                                    DetailActionIds.TAG -> {
+                                        val tagNames = selectedTagIds.mapNotNull { id -> tags.firstOrNull { it.id == id }?.name }
+                                        ActionCapsule(
+                                            label = if (tagNames.isNotEmpty()) tagNames.joinToString(",") else tr("detail.create.chip_tag"),
+                                            icon = iconTags,
+                                            selected = selectedTagIds.isNotEmpty(),
+                                            onClick = { showTagPicker = true },
+                                        )
+                                    }
                                     DetailActionIds.SHOP -> ActionCapsule(
                                         label = shops.firstOrNull { it.id == selectedShopId }?.name ?: tr("detail.create.chip_shop"),
                                         icon = iconStore,
                                         selected = selectedShopId != 0L,
                                         onClick = { showShopPicker = true },
                                     )
-                                    DetailActionIds.MEMBER -> ActionCapsule(
-                                        label = members.firstOrNull { it.id == selectedMemberId }?.name ?: tr("detail.create.chip_member"),
-                                        icon = iconMembers,
-                                        selected = selectedMemberId != 0L,
-                                        onClick = { showMemberPicker = true },
-                                    )
-                                    DetailActionIds.DISCOUNT -> ActionCapsule(
-                                        label = if (preferentialCents > 0L) "${tr("detail.create.chip_discount")} ${Money.format(preferentialCents)}" else tr("detail.create.chip_discount"),
-                                        selected = preferentialCents > 0L,
-                                        onClick = {
-                                            discountInput.setTextAndPlaceCursorAtEnd(
-                                                if (preferentialCents > 0L) Money.format(preferentialCents, showSymbol = false, grouping = false) else "",
+                                    DetailActionIds.MEMBER -> {
+                                        val memberLabel = if (memberSplits.size >= 2) {
+                                            "成员分摊(${memberSplits.size}人)"
+                                        } else {
+                                            members.firstOrNull { it.id == selectedMemberId }?.name ?: tr("detail.create.chip_member")
+                                        }
+                                        ActionCapsule(
+                                            label = memberLabel,
+                                            icon = iconMembers,
+                                            selected = memberSplits.size >= 2 || selectedMemberId != 0L,
+                                            onClick = { showMemberPicker = true },
+                                        )
+                                    }
+                                    DetailActionIds.DISCOUNT -> when (detailType) {
+                                        0 -> ActionCapsule(
+                                            label = if (preferentialCents > 0L) "${tr("detail.create.chip_discount")} ${Money.format(preferentialCents, selectedCurrency?.code ?: "CNY")}" else tr("detail.create.chip_discount"),
+                                            selected = preferentialCents > 0L,
+                                            onClick = {
+                                                discountInput.setTextAndPlaceCursorAtEnd(
+                                                    if (preferentialCents > 0L) Money.format(preferentialCents, showSymbol = false, grouping = false) else "",
+                                                )
+                                                showDiscountDialog = true
+                                            },
+                                        )
+                                        2 -> {
+                                            val curCode = selectedCurrency?.code ?: "CNY"
+                                            val feeLabel = when {
+                                                handlingFeeCents > 0L -> "手续费 ${Money.format(handlingFeeCents, curCode)}"
+                                                handlingFeeCents < 0L -> "手续费 -${Money.format(-handlingFeeCents, curCode)}"
+                                                else -> "手续费"
+                                            }
+                                            ActionCapsule(
+                                                label = feeLabel,
+                                                selected = handlingFeeCents != 0L,
+                                                onClick = {
+                                                    val mainAmt = calcState.amountCentsOrNull() ?: 0L
+                                                    if (mainAmt <= 0L) {
+                                                        onShowNotice("请先输入金额")
+                                                    } else {
+                                                        handlingFeeInput.setTextAndPlaceCursorAtEnd(
+                                                            if (handlingFeeCents != 0L) Money.format(abs(handlingFeeCents), showSymbol = false, grouping = false) else "",
+                                                        )
+                                                        handlingFeeDiscount = handlingFeeCents < 0L
+                                                        inclHandlingFee = outIncludeHandlingFee
+                                                        showHandlingFeeDialog = true
+                                                    }
+                                                },
                                             )
-                                            showDiscountDialog = true
-                                        },
-                                    )
+                                        }
+                                        3 -> {
+                                            val curCode = selectedCurrency?.code ?: "CNY"
+                                            ActionCapsule(
+                                                label = if (interestCents > 0L) "利息 ${Money.format(interestCents, curCode)}" else "利息",
+                                                selected = interestCents > 0L,
+                                                onClick = {
+                                                    val mainAmt = calcState.amountCentsOrNull() ?: 0L
+                                                    if (mainAmt <= 0L) {
+                                                        onShowNotice("请先输入金额")
+                                                    } else {
+                                                        interestInput.setTextAndPlaceCursorAtEnd(
+                                                            if (interestCents > 0L) Money.format(interestCents, showSymbol = false, grouping = false) else "",
+                                                        )
+                                                        showInterestDialog = true
+                                                    }
+                                                },
+                                            )
+                                        }
+                                        else -> Unit
+                                    }
                                     DetailActionIds.REIMBURSE -> ActionCapsule(
                                         label = when (bx) {
                                             1 -> tr("detail.create.chip_bx_pending")
@@ -1044,7 +1204,20 @@ internal fun DetailCreatePage(
                                             )
                                         }
                                     }
-                                    DetailActionIds.INSTALLMENT -> Unit
+                                    DetailActionIds.INSTALLMENT -> ActionCapsule(
+                                        label = if (editDetailId != null && loadedLinkId > 0L) "分期明细" else "分期",
+                                        icon = iconBankCard,
+                                        selected = editDetailId != null && loadedLinkId > 0L,
+                                        onClick = {
+                                            if (isPre) {
+                                                onShowNotice("应收应付记账不支持分期")
+                                            } else if (editDetailId != null && loadedLinkId > 0L) {
+                                                onOpenInstallmentPlans()
+                                            } else {
+                                                submit(saveAndAgain = false)
+                                            }
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -1052,59 +1225,6 @@ internal fun DetailCreatePage(
 
                     ActionOptionChipsRow(row1Options)
                     ActionOptionChipsRow(row2Options)
-
-                    // Extra actions: photo attachment, location, multi-member split, edit-mode split & linked group
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ActionCapsule(
-                            label = if (attachedImagePath != null) "已附图片(点此更换)" else "添加图片",
-                            selected = attachedImagePath != null,
-                            onClick = { imagePicker.launch("image/*") },
-                        )
-                        ActionCapsule(
-                            label = locationAddress?.take(14) ?: "记录位置",
-                            selected = locationId > 0L,
-                            onClick = {
-                                if (DetailMediaAndFilterStore.hasLocationPermission(appContext)) {
-                                    fetchAndSaveLocation()
-                                } else {
-                                    locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
-                                }
-                            },
-                        )
-                        if (members.size >= 2 && detailType in 0..1) {
-                            ActionCapsule(
-                                label = if (memberSplits.size >= 2) "成员分摊(${memberSplits.size}人)" else "多成员分摊",
-                                selected = memberSplits.size >= 2,
-                                onClick = { showMemberSplitSheet = true },
-                            )
-                        }
-                        if (editDetailId != null && detailType in 0..1) {
-                            ActionCapsule(
-                                label = "拆分明细",
-                                onClick = {
-                                    val total = calcState.amountCentsOrNull() ?: 0L
-                                    val half = total / 2L
-                                    splitAmt1State.setTextAndPlaceCursorAtEnd(Money.format(half, showSymbol = false, grouping = false))
-                                    splitAmt2State.setTextAndPlaceCursorAtEnd(Money.format(total - half, showSymbol = false, grouping = false))
-                                    splitRmk1State.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
-                                    splitRmk2State.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
-                                    showSplitDialog = true
-                                },
-                            )
-                        }
-                        if (loadedLinkId > 0L && linkedGroupItems.size >= 2) {
-                            ActionCapsule(
-                                label = "关联明细(${linkedGroupItems.size}笔)",
-                                selected = true,
-                                onClick = { showLinkedGroupSheet = true },
-                            )
-                        }
-                    }
 
                     // Attached bill photo preview
                     val imgRel = attachedImagePath
@@ -1273,7 +1393,7 @@ internal fun DetailCreatePage(
     )
     DateTimePickerSheet(
         show = showDatePicker,
-        initialTimeMs = if (pickingBorrowDate) borrowDateMs else timeMs,
+        initialTimeMs = if (pickingBorrowDate) (borrowDateMs.takeIf { it > 0L } ?: timeMs) else timeMs,
         initialTab = datePickerInitialTab,
         onConfirm = { picked ->
             if (pickingBorrowDate) borrowDateMs = picked else timeMs = picked
@@ -1305,12 +1425,12 @@ internal fun DetailCreatePage(
         },
         onDismiss = { showCurrencyPicker = false },
     )
-    SimpleItemPickerSheet(
+    DetailTagPickerSheet(
         show = showTagPicker,
-        title = tr("picker.tag.title"),
-        items = tags.map { Triple(it.id, it.name, null) },
-        selectedId = selectedTagId,
-        onSelect = { selectedTagId = it },
+        tags = tags,
+        selectedIds = selectedTagIds,
+        multiSelect = accountingSettings.tagDefaultMulti,
+        onConfirm = { selectedTagIds = it },
         onDismiss = { showTagPicker = false },
     )
     SimpleItemPickerSheet(
@@ -1321,12 +1441,16 @@ internal fun DetailCreatePage(
         onSelect = { selectedShopId = it },
         onDismiss = { showShopPicker = false },
     )
-    SimpleItemPickerSheet(
+    DetailMemberPickerSheet(
         show = showMemberPicker,
-        title = tr("picker.member.title"),
-        items = members.map { Triple(it.id, it.name, null) },
-        selectedId = selectedMemberId,
-        onSelect = { selectedMemberId = it },
+        members = members,
+        selectedMemberId = selectedMemberId,
+        memberSplits = memberSplits,
+        onSelectSingle = { mid ->
+            selectedMemberId = mid
+            memberSplits = emptyList()
+        },
+        onOpenMultiSplit = { showMemberSplitSheet = true },
         onDismiss = { showMemberPicker = false },
     )
 
@@ -1350,6 +1474,7 @@ internal fun DetailCreatePage(
         detailType = detailType,
         mainAmountCents = calcState.amountCentsOrNull() ?: 0L,
         currencyCode = selectedCurrency?.code ?: "CNY",
+        currencies = currencies,
         refunds = refunds,
         accounts = accounts,
         onAddNew = {
@@ -1374,16 +1499,27 @@ internal fun DetailCreatePage(
         mainAmountCents = calcState.amountCentsOrNull() ?: 0L,
         existingOtherRefundsCents = refunds.filterIndexed { i, _ -> i != editingRefundIndex }.sumOf { it.amountCents },
         initialDraft = refunds.getOrNull(editingRefundIndex),
-        defaultAccountId = selectedAccountId,
+        defaultAccountId = (if (editingRefundIndex < 0) rememberedRefundAccountId.takeIf { it > 0L } else null) ?: selectedAccountId,
         currencyId = currencyId,
         currencyCode = selectedCurrency?.code ?: "CNY",
+        currencies = currencies,
         accounts = accounts,
         isEditMode = editingRefundIndex in refunds.indices,
-        onSave = { draft ->
-            refunds = if (editingRefundIndex in refunds.indices) {
+        onSave = { draft, rememberAccount ->
+            val isNewRefund = editingRefundIndex !in refunds.indices
+            refunds = if (!isNewRefund) {
                 refunds.mapIndexed { i, old -> if (i == editingRefundIndex) draft else old }
             } else {
                 refunds + draft
+            }
+            if (rememberAccount && isNewRefund) {
+                val key = if (detailType == 1) "refund_account_income" else "refund_account_speeding"
+                rememberedRefundAccountId = draft.accountId
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    StarroadDatabase.getInstance(appContext).appConfigDao().put(
+                        AppConfigEntity(key, draft.accountId.toString()),
+                    )
+                }
             }
             showRefundEditorSheet = false
         },
@@ -1396,6 +1532,200 @@ internal fun DetailCreatePage(
         onError = onShowNotice,
         onDismiss = { showRefundEditorSheet = false },
     )
+
+    // Transfer handling fee dialog (Xiaoxing DetailUtilBag.r)
+    AppDialog(
+        show = showHandlingFeeDialog,
+        title = "转账手续费",
+        summary = "手续费自动生成关联支出；负手续费记为转账优惠（关联收入）",
+        onDismissRequest = { showHandlingFeeDialog = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetCard {
+                SheetTextField(
+                    state = handlingFeeInput,
+                    label = "手续费金额（${selectedCurrency?.code ?: "CNY"}）",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            SheetCard(insideMargin = PaddingValues(0.dp)) {
+                BasicComponent(
+                    title = "记为转账优惠（负手续费，关联收入）",
+                    endActions = {
+                        Switch(
+                            checked = handlingFeeDiscount,
+                            onCheckedChange = { handlingFeeDiscount = it },
+                        )
+                    },
+                    onClick = { handlingFeeDiscount = !handlingFeeDiscount },
+                )
+                BasicComponent(
+                    title = "转出金额包含手续费",
+                    endActions = {
+                        Switch(
+                            checked = inclHandlingFee,
+                            onCheckedChange = { inclHandlingFee = it },
+                        )
+                    },
+                    onClick = { inclHandlingFee = !inclHandlingFee },
+                )
+            }
+            DialogActionRow(
+                onDismiss = { showHandlingFeeDialog = false },
+                onConfirm = {
+                    val cents = (Money.yuanStringToCents(handlingFeeInput.text.toString()) ?: 0L).coerceAtLeast(0L)
+                    handlingFeeCents = if (handlingFeeDiscount) -cents else cents
+                    outIncludeHandlingFee = inclHandlingFee
+                    showHandlingFeeDialog = false
+                },
+            )
+        }
+    }
+
+    // Borrow interest dialog (Xiaoxing glide.d.k)
+    AppDialog(
+        show = showInterestDialog,
+        title = "利息",
+        summary = "利息将按借贷类型自动生成关联明细",
+        onDismissRequest = { showInterestDialog = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            SheetCard {
+                SheetTextField(
+                    state = interestInput,
+                    label = "利息金额（${selectedCurrency?.code ?: "CNY"}）",
+                    useLabelAsPlaceholder = true,
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            DialogActionRow(
+                onDismiss = { showInterestDialog = false },
+                onConfirm = {
+                    interestCents = (Money.yuanStringToCents(interestInput.text.toString()) ?: 0L).coerceAtLeast(0L)
+                    showInterestDialog = false
+                },
+            )
+        }
+    }
+
+    // Borrow date edit/clear menu (Xiaoxing detail_borrow_date)
+    AppBottomSheet(
+        show = showBorrowDateMenu,
+        title = tr("detail.create.chip_borrow_date"),
+        onDismissRequest = { showBorrowDateMenu = false },
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 16.dp),
+        ) {
+            BasicComponent(
+                title = "修改日期",
+                startAction = {
+                    ColoredSymbolBadge(iconDate, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                },
+                onClick = {
+                    showBorrowDateMenu = false
+                    pickingBorrowDate = true
+                    datePickerInitialTab = 0
+                    showDatePicker = true
+                },
+            )
+            BasicComponent(
+                title = "清除日期",
+                startAction = {
+                    ColoredSymbolBadge(iconClose, SettingsAccents.Gray, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                },
+                onClick = {
+                    showBorrowDateMenu = false
+                    borrowDateMs = 0L
+                },
+            )
+        }
+    }
+
+    // Location edit/clear menu
+    AppBottomSheet(
+        show = showLocationMenu,
+        title = "位置",
+        onDismissRequest = { showLocationMenu = false },
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 16.dp),
+        ) {
+            BasicComponent(
+                title = "更新当前定位",
+                summary = locationAddress,
+                onClick = {
+                    showLocationMenu = false
+                    if (DetailMediaAndFilterStore.hasLocationPermission(appContext)) {
+                        fetchAndSaveLocation()
+                    } else {
+                        locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    }
+                },
+            )
+            BasicComponent(
+                title = "清除位置",
+                onClick = {
+                    showLocationMenu = false
+                    locationId = 0L
+                    locationAddress = null
+                },
+            )
+        }
+    }
+
+    // Edit-mode overflow menu (moved split & linked group actions from third-row capsules)
+    AppBottomSheet(
+        show = showEditMoreSheet,
+        title = "更多操作",
+        onDismissRequest = { showEditMoreSheet = false },
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 16.dp),
+        ) {
+            if (detailType in 0..1) {
+                BasicComponent(
+                    title = "拆分明细",
+                    summary = "一笔拆为两笔并自动关联",
+                    startAction = {
+                        ColoredSymbolBadge(iconEdit, SettingsAccents.Blue, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                    },
+                    onClick = {
+                        showEditMoreSheet = false
+                        val total = calcState.amountCentsOrNull() ?: 0L
+                        val half = total / 2L
+                        splitAmt1State.setTextAndPlaceCursorAtEnd(Money.format(half, showSymbol = false, grouping = false))
+                        splitAmt2State.setTextAndPlaceCursorAtEnd(Money.format(total - half, showSymbol = false, grouping = false))
+                        splitRmk1State.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
+                        splitRmk2State.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
+                        showSplitDialog = true
+                    },
+                )
+            }
+            if (loadedLinkId > 0L && linkedGroupItems.size >= 2) {
+                BasicComponent(
+                    title = "关联明细（${linkedGroupItems.size}笔）",
+                    summary = "查看并整体复制关联明细组",
+                    startAction = {
+                        ColoredSymbolBadge(iconListView, SettingsAccents.Teal, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                    },
+                    onClick = {
+                        showEditMoreSheet = false
+                        showLinkedGroupSheet = true
+                    },
+                )
+            }
+        }
+    }
 
     AppDialog(
         show = showSplitDialog,
@@ -1695,8 +2025,8 @@ internal fun DetailCreatePage(
                         smallTypeName = selectedSmall?.name,
                         accountId = selectedAccountId,
                         account2Id = if (detailType in 2..3) selectedAccount2Id else 0L,
-                        tagId = selectedTagId,
-                        tagName = tags.firstOrNull { it.id == selectedTagId }?.name,
+                        tagId = selectedTagIds.firstOrNull() ?: 0L,
+                        tagName = selectedTagIds.mapNotNull { id -> tags.firstOrNull { it.id == id }?.name }.joinToString(",").ifEmpty { null },
                         shopId = selectedShopId,
                         shopName = shops.firstOrNull { it.id == selectedShopId }?.name,
                         memberId = selectedMemberId,
@@ -1999,6 +2329,7 @@ private fun DetailRefundListSheet(
     detailType: Int,
     mainAmountCents: Long,
     currencyCode: String,
+    currencies: Map<Int, CurrencyEntity>,
     refunds: List<RefundDraft>,
     accounts: List<AccountEntity>,
     onAddNew: () -> Unit,
@@ -2043,7 +2374,8 @@ private fun DetailRefundListSheet(
             if (refunds.isNotEmpty()) {
                 SheetCard(insideMargin = PaddingValues(0.dp)) {
                     refunds.forEachIndexed { idx, r ->
-                        val accName = accountMap[r.accountId]?.name ?: tr("detail.create.account")
+                        val accObj = accountMap[r.accountId]
+                        val accName = accObj?.name ?: tr("detail.create.account")
                         val timeText = dtFmt.format(Date(r.timeMs))
                         val summaryLine = buildString {
                             append(accName)
@@ -2052,6 +2384,11 @@ private fun DetailRefundListSheet(
                             if (r.remark.isNotBlank()) {
                                 append("  ")
                                 append(r.remark)
+                            }
+                            val accAmt = r.accountAmountCents ?: 0L
+                            if (accAmt > 0L) {
+                                val accCurCode = currencies[accObj?.currencyId ?: 0]?.code ?: currencyCode
+                                append("  账户入账 ${Money.format(accAmt, accCurCode)}")
                             }
                         }
                         val sign = if (isIncomeRefund) "-" else "+"
@@ -2100,9 +2437,10 @@ private fun DetailRefundEditorSheet(
     defaultAccountId: Long,
     currencyId: Int,
     currencyCode: String,
+    currencies: Map<Int, CurrencyEntity>,
     accounts: List<AccountEntity>,
     isEditMode: Boolean,
-    onSave: (RefundDraft) -> Unit,
+    onSave: (RefundDraft, Boolean) -> Unit,
     onDelete: () -> Unit,
     onError: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -2111,8 +2449,10 @@ private fun DetailRefundEditorSheet(
     val maxAllowedCents = (mainAmountCents - existingOtherRefundsCents).coerceAtLeast(0L)
     val amountState = rememberTextFieldState()
     val remarkState = rememberTextFieldState()
+    val accountAmountState = rememberTextFieldState()
     var accountId by remember { mutableLongStateOf(defaultAccountId) }
     var refundTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var rememberAccount by remember { mutableStateOf(false) }
     var showAccountChooser by remember { mutableStateOf(false) }
     var showRefundDatePicker by remember { mutableStateOf(false) }
     val dtFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
@@ -2129,13 +2469,38 @@ private fun DetailRefundEditorSheet(
                 ?: activeAccounts.firstOrNull()?.id
                 ?: 0L
             refundTimeMs = initialDraft?.timeMs ?: System.currentTimeMillis()
+            rememberAccount = false
             showAccountChooser = false
             showRefundDatePicker = false
         }
     }
 
-    val selectedAccountName = accounts.firstOrNull { it.id == accountId }?.name ?: "请选择账户"
+    val selectedAcc = accounts.firstOrNull { it.id == accountId }
+    val selectedAccountName = selectedAcc?.name ?: "请选择账户"
     val isIncomeRefund = detailType == 1
+    val accountCurCode = currencies[selectedAcc?.currencyId ?: 0]?.code ?: currencyCode
+    val crossCurrency = (selectedAcc?.currencyId ?: 0) != currencyId
+
+    LaunchedEffect(show, accountId, crossCurrency) {
+        if (show && crossCurrency) {
+            val stored = initialDraft?.accountAmountCents?.takeIf { it > 0L }
+            if (stored != null) {
+                accountAmountState.setTextAndPlaceCursorAtEnd(
+                    Money.format(stored, showSymbol = false, grouping = false),
+                )
+            } else if (accountAmountState.text.isEmpty()) {
+                val amt = Money.yuanStringToCents(amountState.text.toString()) ?: 0L
+                if (amt > 0L) {
+                    val fromRate = currencies[currencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+                    val toRate = currencies[selectedAcc?.currencyId ?: 0]?.rate?.takeIf { it > 0.0 } ?: 1.0
+                    val conv = Money.convert(amt, fromRate, toRate)
+                    accountAmountState.setTextAndPlaceCursorAtEnd(
+                        Money.format(conv, showSymbol = false, grouping = false),
+                    )
+                }
+            }
+        }
+    }
 
     AppBottomSheet(
         show = show,
@@ -2164,6 +2529,15 @@ private fun DetailRefundEditorSheet(
                         lineLimits = TextFieldLineLimits.SingleLine,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (crossCurrency) {
+                        SheetTextField(
+                            state = accountAmountState,
+                            label = "账户入账金额（$accountCurCode）",
+                            useLabelAsPlaceholder = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             SheetCard(insideMargin = PaddingValues(0.dp)) {
@@ -2185,6 +2559,7 @@ private fun DetailRefundEditorSheet(
                             },
                             onClick = {
                                 accountId = acc.id
+                                accountAmountState.setTextAndPlaceCursorAtEnd("")
                                 showAccountChooser = false
                             },
                         )
@@ -2207,6 +2582,21 @@ private fun DetailRefundEditorSheet(
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            if (!isEditMode) {
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
+                    BasicComponent(
+                        title = if (isIncomeRefund) "记住本次付款账户" else "记住本次退款账户",
+                        summary = "下次新增退款自动使用该账户",
+                        endActions = {
+                            Switch(
+                                checked = rememberAccount,
+                                onCheckedChange = { rememberAccount = it },
+                            )
+                        },
+                        onClick = { rememberAccount = !rememberAccount },
+                    )
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -2227,10 +2617,16 @@ private fun DetailRefundEditorSheet(
                 Button(
                     onClick = {
                         val cents = Money.yuanStringToCents(amountState.text.toString())
+                        val accAmtCents = if (crossCurrency) {
+                            Money.yuanStringToCents(accountAmountState.text.toString())
+                        } else {
+                            null
+                        }
                         when {
                             cents == null || cents <= 0L -> onError(tr("detail.error.invalid_refund"))
                             cents > maxAllowedCents -> onError(tr("detail.error.refund_exceeds"))
                             accountId <= 0L -> onError("请选择退款账户")
+                            crossCurrency && (accAmtCents == null || accAmtCents <= 0L) -> onError("请输入账户入账金额")
                             else -> onSave(
                                 RefundDraft(
                                     amountCents = cents,
@@ -2238,7 +2634,9 @@ private fun DetailRefundEditorSheet(
                                     timeMs = refundTimeMs,
                                     remark = remarkState.text.toString().trim(),
                                     currencyId = currencyId,
+                                    accountAmountCents = accAmtCents,
                                 ),
+                                rememberAccount,
                             )
                         }
                     },
@@ -2261,6 +2659,179 @@ private fun DetailRefundEditorSheet(
         },
         onDismiss = { showRefundDatePicker = false },
     )
+}
+
+@Composable
+private fun DetailTagPickerSheet(
+    show: Boolean,
+    tags: List<TagEntity>,
+    selectedIds: List<Long>,
+    multiSelect: Boolean,
+    onConfirm: (List<Long>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var draftIds by remember(show, selectedIds) { mutableStateOf(selectedIds) }
+    AppBottomSheet(
+        show = show,
+        title = if (multiSelect) "${tr("picker.tag.title")}（多选）" else tr("picker.tag.title"),
+        onDismissRequest = onDismiss,
+        endAction = if (multiSelect && draftIds.isNotEmpty()) {
+            {
+                SheetTextAction(
+                    text = "清空",
+                    icon = iconClose,
+                    onClick = { draftIds = emptyList() },
+                )
+            }
+        } else {
+            null
+        },
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.68f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = p.calculateTopPadding() + 8.dp,
+                    bottom = p.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SheetCard(insideMargin = PaddingValues(0.dp)) {
+                BasicComponent(
+                    title = "不选择标签",
+                    endActions = {
+                        val none = if (multiSelect) draftIds.isEmpty() else selectedIds.isEmpty()
+                        if (none) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                    },
+                    onClick = {
+                        if (multiSelect) {
+                            draftIds = emptyList()
+                        } else {
+                            onConfirm(emptyList())
+                            onDismiss()
+                        }
+                    },
+                )
+                tags.forEach { tag ->
+                    val checked = if (multiSelect) tag.id in draftIds else tag.id in selectedIds
+                    BasicComponent(
+                        title = tag.name,
+                        endActions = {
+                            if (checked) {
+                                if (multiSelect) {
+                                    Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                                } else {
+                                    Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                                }
+                            }
+                        },
+                        onClick = {
+                            if (multiSelect) {
+                                draftIds = if (tag.id in draftIds) draftIds - tag.id else draftIds + tag.id
+                            } else {
+                                onConfirm(if (tag.id in selectedIds) emptyList() else listOf(tag.id))
+                                onDismiss()
+                            }
+                        },
+                    )
+                }
+            }
+            if (multiSelect) {
+                Button(
+                    onClick = {
+                        onConfirm(draftIds)
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailMemberPickerSheet(
+    show: Boolean,
+    members: List<MemberEntity>,
+    selectedMemberId: Long,
+    memberSplits: List<Pair<Long, Long>>,
+    onSelectSingle: (Long) -> Unit,
+    onOpenMultiSplit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppBottomSheet(
+        show = show,
+        title = tr("picker.member.title"),
+        onDismissRequest = onDismiss,
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.68f)
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = p.calculateTopPadding() + 8.dp,
+                    bottom = p.calculateBottomPadding() + 16.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (members.size >= 2) {
+                SheetCard(insideMargin = PaddingValues(0.dp)) {
+                    BasicComponent(
+                        title = if (memberSplits.size >= 2) "多成员金额分摊（已选${memberSplits.size}人）" else "多成员金额分摊",
+                        summary = "按成员分别录入金额",
+                        startAction = {
+                            ColoredSymbolBadge(iconMembers, SettingsAccents.Teal, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                        },
+                        endActions = {
+                            Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
+                        },
+                        onClick = {
+                            onDismiss()
+                            onOpenMultiSplit()
+                        },
+                    )
+                }
+            }
+            SheetCard(insideMargin = PaddingValues(0.dp)) {
+                BasicComponent(
+                    title = "不指定成员",
+                    endActions = {
+                        if (memberSplits.isEmpty() && selectedMemberId == 0L) {
+                            Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                        }
+                    },
+                    onClick = {
+                        onSelectSingle(0L)
+                        onDismiss()
+                    },
+                )
+                members.forEach { m ->
+                    BasicComponent(
+                        title = m.name,
+                        endActions = {
+                            if (memberSplits.isEmpty() && m.id == selectedMemberId) {
+                                Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                            }
+                        },
+                        onClick = {
+                            onSelectSingle(m.id)
+                            onDismiss()
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 private data class CategoryDefaultEntry(
