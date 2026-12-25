@@ -95,7 +95,18 @@ class DetailRepository(private val database: StarroadDatabase) {
 
             val big = if (form.bigTypeId > 0L) database.categoryDao().getBigById(form.bigTypeId) else null
             val small = if (form.smallTypeId > 0L) database.categoryDao().getSmallById(form.smallTypeId) else null
-            val tag = if (form.tagId > 0L) database.tagDao().getById(form.tagId) else null
+            val effectiveTagIds = if (form.tagIds.isNotEmpty()) {
+                form.tagIds.filter { it > 0L }.distinct()
+            } else if (form.tagId > 0L) {
+                listOf(form.tagId)
+            } else {
+                emptyList()
+            }
+            val resolvedTagId = effectiveTagIds.firstOrNull() ?: 0L
+            val resolvedTagName = effectiveTagIds
+                .mapNotNull { database.tagDao().getById(it)?.name?.takeIf { n -> n.isNotBlank() } }
+                .joinToString(",")
+                .ifEmpty { null }
             val shop = if (form.shopId > 0L) database.shopDao().getById(form.shopId) else null
 
             val bookAmount = Money.convert(form.amountCents, inputRate, baseRate)
@@ -144,8 +155,8 @@ class DetailRepository(private val database: StarroadDatabase) {
                         bigTypeName = big?.name ?: prev?.bigTypeName,
                         smallTypeId = form.smallTypeId,
                         smallTypeName = small?.name ?: prev?.smallTypeName,
-                        tagId = form.tagId,
-                        tagName = tag?.name,
+                        tagId = resolvedTagId,
+                        tagName = resolvedTagName,
                         shopId = form.shopId,
                         shopName = shop?.name,
                         accountId = alloc.accountId,
@@ -204,17 +215,40 @@ class DetailRepository(private val database: StarroadDatabase) {
 
             val acc1 = database.accountDao().getById(form.accountId)
             val acc1Rate = acc1?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
+            val effectiveTransferInputCents = if (
+                existing == null &&
+                form.detailType == 2 &&
+                form.handlingFeeCents > 0L &&
+                form.outIncludeHandlingFee &&
+                form.amountCents > form.handlingFeeCents
+            ) {
+                form.amountCents - form.handlingFeeCents
+            } else {
+                form.amountCents
+            }
+            val effectiveBookAmt = Money.convert(effectiveTransferInputCents, inputRate, baseRate)
             val acc1Amount = form.overrideAccountAmountCents?.takeIf { it > 0L }
-                ?: Money.convert(form.amountCents, inputRate, acc1Rate)
-            val finalBookAmount = form.overrideBookAmountCents?.takeIf { it > 0L } ?: bookAmount
+                ?: Money.convert(effectiveTransferInputCents, inputRate, acc1Rate)
+            val finalBookAmount = form.overrideBookAmountCents?.takeIf { it > 0L } ?: effectiveBookAmt
 
             val acc2Amount = if (form.detailType == 2 || form.detailType == 3) {
                 val acc2 = database.accountDao().getById(form.account2Id)
                 val acc2Rate = acc2?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
                 form.overrideAccount2AmountCents?.takeIf { it > 0L }
-                    ?: Money.convert(form.amountCents, inputRate, acc2Rate)
+                    ?: Money.convert(effectiveTransferInputCents, inputRate, acc2Rate)
             } else {
                 acc1Amount
+            }
+
+            val companionLinkId = if (
+                existing == null &&
+                ((form.detailType == 2 && form.handlingFeeCents != 0L) || (form.detailType == 3 && form.interestCents > 0L))
+            ) {
+                database.detailDao().insertLink(
+                    DetailLinkEntity(name = if (form.detailType == 2) "转账手续费" else "借贷利息"),
+                )
+            } else {
+                0L
             }
 
             val entity = DetailEntity(
@@ -226,7 +260,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                 amountCents = finalBookAmount,
                 baseCurrencyId = baseCurrencyId,
                 currencyId = form.currencyId,
-                currencyAmountCents = form.amountCents,
+                currencyAmountCents = effectiveTransferInputCents,
                 accountAmountCents = acc1Amount,
                 accountAmount2Cents = acc2Amount,
                 baseCurrencyAmountCents = finalBookAmount,
@@ -239,8 +273,8 @@ class DetailRepository(private val database: StarroadDatabase) {
                 bigTypeName = big?.name ?: existing?.bigTypeName,
                 smallTypeId = form.smallTypeId,
                 smallTypeName = small?.name ?: existing?.smallTypeName,
-                tagId = form.tagId,
-                tagName = tag?.name,
+                tagId = resolvedTagId,
+                tagName = resolvedTagName,
                 shopId = form.shopId,
                 shopName = shop?.name,
                 accountId = form.accountId,
@@ -263,7 +297,11 @@ class DetailRepository(private val database: StarroadDatabase) {
                 } else {
                     encodeMemberAmount(form.memberId, bookAmount, existing?.memberAmount)
                 },
-                linkId = if (existingSiblings.isNotEmpty()) 0L else existing?.linkId ?: 0L,
+                linkId = when {
+                    companionLinkId > 0L -> companionLinkId
+                    existingSiblings.isNotEmpty() -> 0L
+                    else -> existing?.linkId ?: 0L
+                },
                 locationId = if (form.locationId > 0L) form.locationId else (existing?.locationId ?: 0L),
                 createdAtMs = existing?.createdAtMs ?: nowMs,
             )
@@ -273,6 +311,55 @@ class DetailRepository(private val database: StarroadDatabase) {
                 existing.id
             } else {
                 database.detailDao().insertDetail(entity)
+            }
+
+            // Linked companion detail for transfer handling fee or borrow interest (matching Xiaoxing)
+            if (companionLinkId > 0L) {
+                val companionIsIncome = if (form.detailType == 2) {
+                    form.handlingFeeCents < 0L
+                } else {
+                    small?.name.orEmpty().contains("收")
+                }
+                val companionType = if (companionIsIncome) 1 else 0
+                val companionCents = kotlin.math.abs(
+                    if (form.detailType == 2) form.handlingFeeCents else form.interestCents,
+                )
+                val companionBookCents = Money.convert(companionCents, inputRate, baseRate)
+                val companionAccCents = Money.convert(companionCents, inputRate, acc1Rate)
+                val companionLabel = if (form.detailType == 2) {
+                    if (companionIsIncome) "转账优惠" else "手续费"
+                } else {
+                    "利息"
+                }
+                val companionRemark = if (form.remark.isNotBlank()) {
+                    "${form.remark.trim()}-$companionLabel"
+                } else {
+                    if (form.detailType == 2) "转账$companionLabel" else "借贷$companionLabel"
+                }
+                database.detailDao().insertDetail(
+                    DetailEntity(
+                        bookId = entity.bookId,
+                        timeMs = form.timeMs,
+                        detailType = companionType,
+                        source = form.source,
+                        amountCents = companionBookCents,
+                        baseCurrencyId = baseCurrencyId,
+                        currencyId = form.currencyId,
+                        currencyAmountCents = companionCents,
+                        accountAmountCents = companionAccCents,
+                        accountAmount2Cents = companionAccCents,
+                        baseCurrencyAmountCents = companionBookCents,
+                        bigTypeId = 0L,
+                        bigTypeName = companionLabel,
+                        smallTypeId = 0L,
+                        smallTypeName = companionLabel,
+                        accountId = form.accountId,
+                        remark = companionRemark,
+                        linkId = companionLinkId,
+                        lastUpdateTimeMs = nowMs,
+                        createdAtMs = nowMs,
+                    ),
+                )
             }
 
             // Rebuild active refund children atomically (expense parent -> positive child, income -> negative)
@@ -289,7 +376,8 @@ class DetailRepository(private val database: StarroadDatabase) {
                         val rAccRate = rAcc?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
                         val signedCur = sign * r.amountCents
                         val signedBook = sign * Money.convert(r.amountCents, rRate, baseRate)
-                        val signedAcc = sign * Money.convert(r.amountCents, rRate, rAccRate)
+                        val accAmtAbs = r.accountAmountCents?.takeIf { it > 0L } ?: Money.convert(r.amountCents, rRate, rAccRate)
+                        val signedAcc = sign * accAmtAbs
                         val smallName = entity.smallTypeName.orEmpty()
                         val autoRemark = "${dateFmt.format(Date(r.timeMs))}${smallName}-退款"
                         val remark = if (r.remark.isBlank() || r.remark.endsWith("-退款")) autoRemark else r.remark.trim()
