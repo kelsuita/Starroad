@@ -387,31 +387,43 @@ internal fun DetailListPage(
                             }
                         }
                     } else if (viewMode == 0) {
-                        // Monthly view: non-collapsible day headers per §5.2
-                        items(dayGroups, key = { it.date.toString() }) { group ->
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = group.date.format(DateTimeFormatter.ofPattern("MM-dd EEEE", Locale.CHINA)),
-                                        style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                    Text(
-                                        text = tr(
-                                            "detail.list.day_summary",
-                                            Money.format(group.incomeCents, baseCode, showSymbol = false, hidden = amountsHidden),
-                                            Money.format(group.expenseCents, baseCode, showSymbol = false, hidden = amountsHidden),
-                                        ),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                    )
-                                }
-                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                    group.items.forEachIndexed { idx, d ->
+                        // Monthly view: collapsible day cards matching yearly expandable group style
+                        items(dayGroups.size, key = { "day_${dayGroups[it].date}" }) { idx ->
+                            val group = dayGroups[idx]
+                            val dayKey = "day_${group.date}"
+                            val expanded = expandedGroups[dayKey] ?: true
+                            val dayTitle = group.date.format(DateTimeFormatter.ofPattern("MM-dd EEEE", Locale.CHINA))
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                BasicComponent(
+                                    modifier = Modifier.semantics {
+                                        if (expanded) {
+                                            collapse {
+                                                expandedGroups[dayKey] = false
+                                                true
+                                            }
+                                        } else {
+                                            expand {
+                                                expandedGroups[dayKey] = true
+                                                true
+                                            }
+                                        }
+                                    },
+                                    title = dayTitle,
+                                    summary = tr(
+                                        "detail.list.day_summary",
+                                        Money.format(group.incomeCents, baseCode, showSymbol = false, hidden = amountsHidden),
+                                        Money.format(group.expenseCents, baseCode, showSymbol = false, hidden = amountsHidden),
+                                    ),
+                                    onClick = { expandedGroups[dayKey] = !expanded },
+                                    endActions = {
+                                        MiuixExpandArrow(
+                                            expanded = expanded,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                )
+                                MiuixExpandableContent(expanded = expanded) {
+                                    group.items.forEachIndexed { _, d ->
                                         DetailListRow(
                                             detail = d,
                                             accountName = accountNames[d.accountId],
