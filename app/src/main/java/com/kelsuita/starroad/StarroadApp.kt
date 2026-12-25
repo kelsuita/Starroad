@@ -909,6 +909,8 @@ internal fun StarroadApp(
                             templateRepository = templateRepository,
                             onOpenTemplateList = { pushRoute(StarroadRoute.TemplateList) },
                             accountingSettings = accountingSettings,
+                            showRecordTime = displaySettings.dataDisplay.showRecordTime,
+                            onOpenInstallmentPlans = { pushRoute(StarroadRoute.CycleList) },
                             currentBook = currentBook,
                             books = books,
                             accounts = accounts,
