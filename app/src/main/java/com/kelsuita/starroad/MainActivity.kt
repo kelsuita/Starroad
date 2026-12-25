@@ -45,6 +45,7 @@ import com.kelsuita.starroad.data.KEY_COLOR_VALUES
 import com.kelsuita.starroad.data.UpdateNotifications
 import com.kelsuita.starroad.data.normalizeUiScale
 import com.kelsuita.starroad.data.withMonet
+import com.kelsuita.starroad.sync.CurrencyRateService
 import com.kelsuita.starroad.sync.LocalBackupService
 import com.kelsuita.starroad.sync.QuickRecordNotification
 import com.kelsuita.starroad.sync.QuickSync
@@ -508,6 +509,10 @@ class MainActivity : ComponentActivity() {
             }
             try {
                 QuickRecordNotification.sync(this@MainActivity, app.database, prefs.reminderSettings())
+            } catch (_: Exception) {
+            }
+            try {
+                CurrencyRateService.syncDatabaseRates(this@MainActivity, app.database, force = false)
             } catch (_: Exception) {
             }
             LocalBackupService.autoBackupIfDue(this@MainActivity, app.database, prefs)
