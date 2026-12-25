@@ -79,6 +79,7 @@ import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountAllocation
+import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.CalculatorEngine
 import com.kelsuita.starroad.domain.CalculatorState
 import com.kelsuita.starroad.domain.DetailForm
@@ -317,6 +318,10 @@ internal fun DetailCreatePage(
         }
     }
 
+    val bookAccounts = remember(accounts, currentBook?.id) {
+        AccountLinkRules.filterForBook(accounts, currentBook?.id)
+    }
+
     val categoryDefaults = remember(categoryDefaultsJson) {
         parseCategoryDefaultsMap(categoryDefaultsJson)
     }
@@ -324,7 +329,7 @@ internal fun DetailCreatePage(
     fun applyCategoryDefaults(smallId: Long) {
         if (editDetailId != null || smallId <= 0L) return
         val def = categoryDefaults[smallId] ?: return
-        if (accountingSettings.autoRememberAccount && def.accountId > 0L && accounts.any { it.id == def.accountId }) {
+        if (accountingSettings.autoRememberAccount && def.accountId > 0L && bookAccounts.any { it.id == def.accountId }) {
             selectedAccountId = def.accountId
             multiAccounts = emptyList()
         }
@@ -355,12 +360,15 @@ internal fun DetailCreatePage(
             selectedMemberId = defaultMemberId
         }
     }
-    LaunchedEffect(accounts, editDetailId, defaultAccountId, initialAccountId) {
-        if (editDetailId == null && selectedAccountId == 0L && accounts.isNotEmpty()) {
-            selectedAccountId = initialAccountId?.let { id -> accounts.firstOrNull { it.id == id }?.id }
-                ?: accounts.firstOrNull { it.id == defaultAccountId }?.id
-                ?: accounts.firstOrNull { it.isHidden == 0 }?.id
-                ?: accounts.first().id
+    LaunchedEffect(bookAccounts, accounts, editDetailId, defaultAccountId, initialAccountId) {
+        val pool = bookAccounts.ifEmpty { accounts }
+        if (editDetailId == null && pool.isNotEmpty()) {
+            if (selectedAccountId == 0L || pool.none { it.id == selectedAccountId }) {
+                selectedAccountId = initialAccountId?.let { id -> pool.firstOrNull { it.id == id }?.id }
+                    ?: pool.firstOrNull { it.id == defaultAccountId }?.id
+                    ?: pool.firstOrNull { it.isHidden == 0 }?.id
+                    ?: pool.first().id
+            }
         }
     }
 
@@ -1059,7 +1067,11 @@ internal fun DetailCreatePage(
     )
     AccountPickerSheet(
         show = showAccountPicker,
-        accounts = accounts,
+        accounts = AccountLinkRules.filterForBook(
+            accounts = accounts,
+            bookId = currentBook?.id,
+            includeAccountId = (if (pickingAccount2) selectedAccount2Id else selectedAccountId).takeIf { it > 0L },
+        ),
         accountGroups = accountGroups,
         balances = balances,
         currencies = currencies,

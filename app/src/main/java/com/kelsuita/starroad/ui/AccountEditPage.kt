@@ -25,9 +25,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
+import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.repo.MasterDataRules
@@ -38,6 +40,7 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -57,6 +60,7 @@ internal fun AccountEditPage(
     currencies: List<CurrencyEntity>,
     groups: List<AccountGroupEntity> = emptyList(),
     accounts: List<AccountEntity> = emptyList(),
+    books: List<BookEntity> = emptyList(),
     currentBookId: Long,
     masterRepo: MasterDataRepository,
     onBack: () -> Unit,
@@ -107,7 +111,21 @@ internal fun AccountEditPage(
     var isHidden by remember { mutableStateOf((existing?.isHidden ?: 0) != 0) }
     var shareId by remember(existing?.id, existing?.shareId) { mutableLongStateOf(existing?.shareId ?: 0L) }
     var showShareDialog by remember { mutableStateOf(false) }
+    var selectedBookIds by remember(existing?.id, existing?.books) {
+        mutableStateOf(AccountLinkRules.parseApplicableBookIds(existing?.books))
+    }
+    var showBooksDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
+
+    val activeBooks = remember(books) { books.filter { it.isDeleted == 0 } }
+    val booksDisplayLabel = remember(selectedBookIds, activeBooks) {
+        val matched = activeBooks.filter { it.id in selectedBookIds }
+        when {
+            matched.isEmpty() -> tr("account.edit.books_all")
+            matched.size <= 2 -> matched.joinToString("、") { it.name }
+            else -> tr("account.edit.books_selected_more", matched.take(2).joinToString("、") { it.name }, matched.size)
+        }
+    }
 
     val selectedCurId = curList.getOrNull(currencyIndex)?.id?.toInt() ?: 0
     val isSharedByOthers = remember(existing?.id, shareId, accounts) {
@@ -150,6 +168,7 @@ internal fun AccountEditPage(
             billingDate = if (selectedType == 2) billing else 0,
             repayDate = if (selectedType == 2) repay else 0,
             shareId = effectiveShareId,
+            books = AccountLinkRules.formatApplicableBookIds(selectedBookIds),
             cardNum = cardNumState.text.toString().trim().ifEmpty { null },
             remark = remarkState.text.toString().trim().ifEmpty { null },
         )
@@ -242,6 +261,20 @@ internal fun AccountEditPage(
                                             }
                                         }
                                     },
+                                )
+                            }
+                            if (activeBooks.size > 1) {
+                                ArrowPreference(
+                                    title = tr("account.edit.books"),
+                                    summary = tr("account.edit.books_sub"),
+                                    endActions = {
+                                        Text(
+                                            text = booksDisplayLabel,
+                                            style = MiuixTheme.textStyles.body2,
+                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                        )
+                                    },
+                                    onClick = { showBooksDialog = true },
                                 )
                             }
                             SwitchPreference(
@@ -353,6 +386,66 @@ internal fun AccountEditPage(
                     }
                 }
             }
+        }
+    }
+
+    AppDialog(
+        show = showBooksDialog,
+        title = tr("account.edit.books"),
+        summary = tr("account.edit.books_sub"),
+        onDismissRequest = { showBooksDialog = false },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 360.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth()) {
+                BasicComponent(
+                    title = tr("account.edit.books_all"),
+                    endActions = {
+                        Checkbox(
+                            state = ToggleableState(selectedBookIds.isEmpty()),
+                            onClick = { selectedBookIds = emptySet() },
+                        )
+                    },
+                    onClick = { selectedBookIds = emptySet() },
+                )
+                activeBooks.forEach { book ->
+                    val checked = book.id in selectedBookIds
+                    BasicComponent(
+                        title = book.name,
+                        endActions = {
+                            Checkbox(
+                                state = ToggleableState(checked),
+                                onClick = {
+                                    selectedBookIds = if (checked) {
+                                        selectedBookIds - book.id
+                                    } else {
+                                        val next = selectedBookIds + book.id
+                                        if (next.size >= activeBooks.size) emptySet() else next
+                                    }
+                                },
+                            )
+                        },
+                        onClick = {
+                            selectedBookIds = if (checked) {
+                                selectedBookIds - book.id
+                            } else {
+                                val next = selectedBookIds + book.id
+                                if (next.size >= activeBooks.size) emptySet() else next
+                            }
+                        },
+                    )
+                }
+            }
+            DialogTextButton(
+                text = tr("common.confirm"),
+                onClick = { showBooksDialog = false },
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 

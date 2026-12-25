@@ -1250,6 +1250,7 @@ internal fun StarroadApp(
                             currencies = currenciesList,
                             groups = accountGroups,
                             accounts = accounts,
+                            books = books,
                             currentBookId = effectiveBookId,
                             masterRepo = masterDataRepository,
                             onBack = { backStack.removeLastOrNull() },
