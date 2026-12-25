@@ -1,9 +1,13 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -12,10 +16,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -109,6 +119,17 @@ internal fun AccountEditPage(
     }
     var recordNetAssets by remember { mutableStateOf((existing?.isRecordNetAssets ?: 1) != 0) }
     var isHidden by remember { mutableStateOf((existing?.isHidden ?: 0) != 0) }
+    var isNotRanking by remember { mutableStateOf((existing?.isNotRanking ?: 0) != 0) }
+    var repayDayType by remember(existing?.id, existing?.repayDayType) { mutableIntStateOf(existing?.repayDayType ?: 0) }
+    var notifyType by remember(existing?.id, existing?.notifyType) { mutableIntStateOf(existing?.notifyType ?: 2) }
+    var expireDateMs by remember(existing?.id, existing?.expireDateMs) { mutableLongStateOf(existing?.expireDateMs ?: 0L) }
+    var showExpirePicker by remember { mutableStateOf(false) }
+    var showNewGroupDialog by remember { mutableStateOf(false) }
+    val newGroupNameState = rememberTextFieldState()
+    val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()) }
+    val bankPresets = remember {
+        listOf("招商银行", "工商银行", "建设银行", "农业银行", "中国银行", "交通银行", "浦发银行", "广发银行", "中信银行", "平安银行", "兴业银行", "邮储银行")
+    }
     var shareId by remember(existing?.id, existing?.shareId) { mutableLongStateOf(existing?.shareId ?: 0L) }
     var showShareDialog by remember { mutableStateOf(false) }
     var selectedBookIds by remember(existing?.id, existing?.books) {
@@ -151,7 +172,7 @@ internal fun AccountEditPage(
         }
         val limitCents = Money.yuanStringToCents(creditLimitState.text.toString()) ?: 0L
         val billing = billingState.text.toString().toIntOrNull()?.coerceIn(0, 28) ?: 0
-        val repay = repayState.text.toString().toIntOrNull()?.coerceIn(0, 28) ?: 0
+        val repay = repayState.text.toString().toIntOrNull()?.coerceIn(0, if (repayDayType == 1) 60 else 28) ?: 0
         val effectiveShareId = if (selectedType == 2 && shareId > 0L) {
             val target = accounts.firstOrNull { it.id == shareId && it.isDeleted == 0 && it.type == 2 }
             if (target != null && target.currencyId == selectedCurId) shareId else 0L
@@ -164,9 +185,13 @@ internal fun AccountEditPage(
             currencyId = selectedCurId,
             isRecordNetAssets = if (recordNetAssets) 1 else 0,
             isHidden = if (isHidden) 1 else 0,
+            isNotRanking = if (isNotRanking) 1 else 0,
             creditLimitCents = if (selectedType == 2) limitCents else 0L,
             billingDate = if (selectedType == 2) billing else 0,
             repayDate = if (selectedType == 2) repay else 0,
+            repayDayType = if (selectedType == 2) repayDayType else 0,
+            notifyType = notifyType,
+            expireDateMs = expireDateMs,
             shareId = effectiveShareId,
             books = AccountLinkRules.formatApplicableBookIds(selectedBookIds),
             cardNum = cardNumState.text.toString().trim().ifEmpty { null },
@@ -226,13 +251,38 @@ internal fun AccountEditPage(
                 ) {
                     item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(12.dp)) {
-                            TextField(
-                                state = nameState,
-                                label = tr("account.edit.name"),
-                                useLabelAsPlaceholder = true,
-                                lineLimits = TextFieldLineLimits.SingleLine,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                TextField(
+                                    state = nameState,
+                                    label = tr("account.edit.name"),
+                                    useLabelAsPlaceholder = true,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                if (existing == null && (selectedType == 1 || selectedType == 2)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    ) {
+                                        bankPresets.forEach { bank ->
+                                            val suffix = if (selectedType == 2) "信用卡" else "储蓄卡"
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                                                    .clickable { nameState.setTextAndPlaceCursorAtEnd("$bank$suffix") }
+                                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                            ) {
+                                                Text(
+                                                    text = bank,
+                                                    style = MiuixTheme.textStyles.footnote2,
+                                                    color = MiuixTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     item {
@@ -243,6 +293,14 @@ internal fun AccountEditPage(
                                 selectedIndex = selectedTypeIndex,
                                 onSelectedIndexChange = { idx ->
                                     typeOptions.getOrNull(idx)?.let { selectedType = it }
+                                },
+                            )
+                            BasicComponent(
+                                title = "新建自定义账户类型",
+                                summary = "如公积金、校园卡、海外钱包等",
+                                onClick = {
+                                    newGroupNameState.setTextAndPlaceCursorAtEnd("")
+                                    showNewGroupDialog = true
                                 },
                             )
                             if (curList.isNotEmpty()) {
@@ -287,6 +345,32 @@ internal fun AccountEditPage(
                                 checked = isHidden,
                                 onCheckedChange = { isHidden = it },
                             )
+                            SwitchPreference(
+                                title = "不参与排行统计",
+                                summary = "在资产排行与统计对比中排除此账户",
+                                checked = isNotRanking,
+                                onCheckedChange = { isNotRanking = it },
+                            )
+                            ArrowPreference(
+                                title = "账户到期日（可选）",
+                                summary = "设置银行卡/理财/会员到期提醒日期",
+                                endActions = {
+                                    Text(
+                                        text = if (expireDateMs > 0L) dayFmt.format(Date(expireDateMs)) else "未设置",
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                    )
+                                },
+                                onClick = { showExpirePicker = true },
+                            )
+                            if (expireDateMs > 0L || selectedType == 2) {
+                                AppDropdownPreference(
+                                    title = "到期/还款提醒时机",
+                                    items = listOf("不提醒", "当日提醒", "提前 3 天及当日", "提前 7 天及当日"),
+                                    selectedIndex = notifyType.coerceIn(0, 3),
+                                    onSelectedIndexChange = { notifyType = it },
+                                )
+                            }
                         }
                     }
                     if (existing == null) {
@@ -322,7 +406,7 @@ internal fun AccountEditPage(
                                     )
                                     TextField(
                                         state = repayState,
-                                        label = tr("account.edit.repay_date"),
+                                        label = if (repayDayType == 1) "账单日后第几天还款（天）" else tr("account.edit.repay_date"),
                                         useLabelAsPlaceholder = true,
                                         lineLimits = TextFieldLineLimits.SingleLine,
                                         modifier = Modifier.fillMaxWidth(),
@@ -332,6 +416,12 @@ internal fun AccountEditPage(
                         }
                         item {
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                AppDropdownPreference(
+                                    title = "还款日计算方式",
+                                    items = listOf("每月固定还款日", "账单日后固定天数"),
+                                    selectedIndex = repayDayType.coerceIn(0, 1),
+                                    onSelectedIndexChange = { repayDayType = it },
+                                )
                                 ArrowPreference(
                                     title = tr("account.edit.credit_share"),
                                     summary = tr("account.edit.credit_share_sub"),
@@ -386,6 +476,44 @@ internal fun AccountEditPage(
                     }
                 }
             }
+        }
+    }
+
+    DateTimePickerSheet(
+        show = showExpirePicker,
+        initialTimeMs = if (expireDateMs > 0L) expireDateMs else System.currentTimeMillis(),
+        initialTab = 0,
+        onConfirm = { picked -> expireDateMs = picked },
+        onDismiss = { showExpirePicker = false },
+    )
+
+    AppDialog(
+        show = showNewGroupDialog,
+        title = "新建自定义账户类型",
+        onDismissRequest = { showNewGroupDialog = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            SheetTextField(
+                state = newGroupNameState,
+                label = "类型名称",
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            DialogActionRow(
+                onDismiss = { showNewGroupDialog = false },
+                onConfirm = {
+                    val clean = newGroupNameState.text.toString().trim()
+                    if (clean.isNotEmpty()) {
+                        scope.launch {
+                            val newId = masterRepo.createCustomAccountGroup(clean)
+                            selectedType = newId.toInt()
+                            showNewGroupDialog = false
+                            onShowNotice(tr("common.saved"))
+                        }
+                    }
+                },
+            )
         }
     }
 
