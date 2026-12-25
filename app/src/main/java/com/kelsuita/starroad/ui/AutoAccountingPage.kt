@@ -493,6 +493,10 @@ internal fun AutoAccountingPage(
             AutoAssetManager.addRule(context, rule)
             assetRules = AutoAssetManager.getRules(context)
         },
+        onUpdate = { oldRule, newRule ->
+            AutoAssetManager.updateRule(context, oldRule, newRule)
+            assetRules = AutoAssetManager.getRules(context)
+        },
         onDelete = { rule ->
             AutoAssetManager.removeRule(context, rule)
             assetRules = AutoAssetManager.getRules(context)
@@ -769,18 +773,39 @@ private fun AutoAssetRulesSheet(
     rules: List<AutoAssetRule>,
     accounts: List<AccountEntity>,
     onAdd: (AutoAssetRule) -> Unit,
+    onUpdate: (AutoAssetRule, AutoAssetRule) -> Unit,
     onDelete: (AutoAssetRule) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val context = LocalContext.current
     val pkgState = rememberTextFieldState()
     val kwState = rememberTextFieldState()
+    val testState = rememberTextFieldState()
     var selectedAccountId by remember { mutableLongStateOf(accounts.firstOrNull()?.id ?: 0L) }
+    var editingRule by remember { mutableStateOf<AutoAssetRule?>(null) }
     val accNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val appPresets = remember {
+        listOf(
+            "" to "全部应用",
+            "com.tencent.mm" to "微信",
+            "com.eg.android.AlipayGphone" to "支付宝",
+            "com.unionpay" to "云闪付",
+            "com.sankuai.meituan" to "美团",
+            "com.jingdong.app.mall" to "京东",
+        )
+    }
 
     LaunchedEffect(accounts, show) {
         if (selectedAccountId == 0L || accounts.none { it.id == selectedAccountId }) {
             selectedAccountId = accounts.firstOrNull()?.id ?: 0L
         }
+        if (!show) editingRule = null
+    }
+
+    val testText = testState.text.toString().trim()
+    val testMatchedId = remember(testText, pkgState.text.toString(), rules, accounts) {
+        if (testText.isBlank()) 0L
+        else AutoAssetManager.testMatchAccountId(context, pkgState.text.toString().trim(), testText, accounts)
     }
 
     AppBottomSheet(
@@ -791,7 +816,7 @@ private fun AutoAssetRulesSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .sheetMaxHeight(0.66f)
+                .sheetMaxHeight(0.76f)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -807,6 +832,30 @@ private fun AutoAssetRulesSheet(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                val currentPkg = pkgState.text.toString().trim()
+                appPresets.forEach { (pkg, label) ->
+                    val selected = currentPkg == pkg
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(if (selected) selectedContainerColor() else MiuixTheme.colorScheme.surfaceContainerHigh)
+                            .clickable { pkgState.setTextAndPlaceCursorAtEnd(pkg) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MiuixTheme.textStyles.footnote2.copy(
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            ),
+                            color = if (selected) selectedContentColor() else MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
             SheetTextField(
                 state = pkgState,
                 label = tr("auto.asset_pkg_hint"),
@@ -819,7 +868,7 @@ private fun AutoAssetRulesSheet(
                     modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    accounts.take(20).forEach { acc ->
+                    accounts.take(30).forEach { acc ->
                         val selected = acc.id == selectedAccountId
                         Box(
                             modifier = Modifier
@@ -839,17 +888,59 @@ private fun AutoAssetRulesSheet(
                     }
                 }
             }
-            Button(
-                onClick = {
-                    val kw = kwState.text.toString().trim()
-                    if (kw.isBlank() || selectedAccountId <= 0L) return@Button
-                    onAdd(AutoAssetRule(pkgState.text.toString().trim(), kw, selectedAccountId))
-                    kwState.setTextAndPlaceCursorAtEnd("")
-                },
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (editingRule != null) {
+                    TextButton(
+                        text = tr("common.cancel"),
+                        onClick = {
+                            editingRule = null
+                            kwState.setTextAndPlaceCursorAtEnd("")
+                            pkgState.setTextAndPlaceCursorAtEnd("")
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Button(
+                    onClick = {
+                        val kw = kwState.text.toString().trim()
+                        if (kw.isBlank() || selectedAccountId <= 0L) return@Button
+                        val nextRule = AutoAssetRule(pkgState.text.toString().trim(), kw, selectedAccountId)
+                        val old = editingRule
+                        if (old != null) {
+                            onUpdate(old, nextRule)
+                            editingRule = null
+                        } else {
+                            onAdd(nextRule)
+                        }
+                        kwState.setTextAndPlaceCursorAtEnd("")
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(
+                        text = tr(if (editingRule != null) "common.save" else "common.add"),
+                        color = MiuixTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
+
+            SheetTextField(
+                state = testState,
+                label = tr("auto.asset_test_hint"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(tr("common.add"), color = MiuixTheme.colorScheme.onPrimary)
+            )
+            if (testText.isNotBlank()) {
+                Text(
+                    text = if (testMatchedId > 0L) {
+                        tr("auto.asset_test_matched", accNames[testMatchedId] ?: "#$testMatchedId")
+                    } else {
+                        tr("auto.asset_test_none")
+                    },
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = if (testMatchedId > 0L) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
 
             LazyColumn(
@@ -857,6 +948,8 @@ private fun AutoAssetRulesSheet(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 items(rules, key = { "${it.packageName}|${it.keyword}|${it.accountId}" }) { r ->
+                    val pkgLabel = appPresets.firstOrNull { it.first == r.packageName }?.second
+                        ?: r.packageName.ifBlank { tr("common.all") }
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         cornerRadius = AppCardRadius,
@@ -864,11 +957,17 @@ private fun AutoAssetRulesSheet(
                     ) {
                         BasicComponent(
                             title = "${r.keyword} → ${accNames[r.accountId] ?: "#${r.accountId}"}",
-                            summary = r.packageName.ifBlank { tr("common.all") },
+                            summary = pkgLabel,
                             endActions = {
                                 IconButton(onClick = { onDelete(r) }) {
                                     Icon(iconDelete, tr("common.delete"), tint = MiuixTheme.colorScheme.error)
                                 }
+                            },
+                            onClick = {
+                                editingRule = r
+                                kwState.setTextAndPlaceCursorAtEnd(r.keyword)
+                                pkgState.setTextAndPlaceCursorAtEnd(r.packageName)
+                                selectedAccountId = r.accountId
                             },
                         )
                     }

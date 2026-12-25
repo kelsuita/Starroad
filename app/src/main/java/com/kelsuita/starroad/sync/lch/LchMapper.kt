@@ -227,6 +227,7 @@ data class MappedLchData(
     val templates: List<TemplateEntity>,
     val cyclePlans: List<CyclePlanEntity>,
     val residuals: List<ImportResidualEntity>,
+    val autoAccountMaps: List<Pair<String, Long>> = emptyList(),
     val importedSettings: ImportedLchSettings,
     val importLog: ImportLogEntity,
     val totalRecords: Int,
@@ -1068,6 +1069,12 @@ object LchMapper {
             statsJson = countsJson,
         )
 
+        val autoAccountMaps = records["AutoAccountMapEntity"].orEmpty().mapNotNull { row ->
+            val kw = row.str("text")?.trim().orEmpty()
+            val accId = row.long("accountId")
+            if (kw.isNotEmpty() && accId in activeAccountIds) kw to accId else null
+        }
+
         return MappedLchData(
             configEntries = configMap.entries.map { AppConfigEntity(it.key, it.value) },
             currencies = finalCurrencies,
@@ -1090,6 +1097,7 @@ object LchMapper {
             templates = templates,
             cyclePlans = cyclePlans,
             residuals = residuals,
+            autoAccountMaps = autoAccountMaps,
             importedSettings = importedSettings,
             importLog = importLog,
             totalRecords = snapshot.totalRecords,

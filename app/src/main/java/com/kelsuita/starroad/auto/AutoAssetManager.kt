@@ -54,6 +54,28 @@ object AutoAssetManager {
         saveRules(ctx, cur + rule)
     }
 
+    fun updateRule(ctx: Context, oldRule: AutoAssetRule, newRule: AutoAssetRule) {
+        val cur = getRules(ctx)
+            .filterNot { it == oldRule || (it.packageName == newRule.packageName && it.keyword == newRule.keyword) }
+        saveRules(ctx, cur + newRule)
+    }
+
+    fun importFromXiaoxing(ctx: Context, pairs: List<Pair<String, Long>>): Int {
+        if (pairs.isEmpty()) return 0
+        val existing = getRules(ctx).toMutableList()
+        var added = 0
+        for ((kwRaw, accId) in pairs) {
+            val kw = kwRaw.trim()
+            if (kw.isEmpty() || accId <= 0L) continue
+            if (existing.none { it.packageName.isBlank() && it.keyword.equals(kw, ignoreCase = true) }) {
+                existing.add(AutoAssetRule(packageName = "", keyword = kw, accountId = accId))
+                added++
+            }
+        }
+        if (added > 0) saveRules(ctx, existing)
+        return added
+    }
+
     fun removeRule(ctx: Context, rule: AutoAssetRule) {
         val cur = getRules(ctx).filterNot { it == rule }
         saveRules(ctx, cur)
@@ -61,7 +83,7 @@ object AutoAssetManager {
 
     /**
      * Match Starroad account ID from package name + extracted asset/screen text.
-     * Priority: 1. Custom exact rule -> 2. Account name / card last-4 fuzzy match -> 3. 0L (fallback default).
+     * Priority: 1. Custom exact/multi-keyword rule -> 2. Account name / card last-4 fuzzy match -> 3. 0L (fallback default).
      */
     fun matchAccountId(
         ctx: Context,
@@ -70,13 +92,26 @@ object AutoAssetManager {
         accounts: List<AccountEntity>,
     ): Long {
         if (!AutoTrackConfig.isAutoAssetEnabled(ctx)) return 0L
+        return testMatchAccountId(ctx, packageName, text, accounts)
+    }
+
+    fun testMatchAccountId(
+        ctx: Context,
+        packageName: String,
+        text: String,
+        accounts: List<AccountEntity>,
+    ): Long {
         val clean = text.trim()
         if (clean.isEmpty()) return 0L
 
         val rules = getRules(ctx)
         for (r in rules) {
             val pkgOk = r.packageName.isBlank() || r.packageName == packageName
-            if (pkgOk && clean.contains(r.keyword, ignoreCase = true)) {
+            if (!pkgOk) continue
+            val keywords = r.keyword.split(',', '，', '、', '\n')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            if (keywords.any { clean.contains(it, ignoreCase = true) }) {
                 if (accounts.any { it.id == r.accountId && it.isDeleted == 0 }) {
                     return r.accountId
                 }

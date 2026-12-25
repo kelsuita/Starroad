@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.auto.AutoAssetManager
 import com.kelsuita.starroad.data.db.ImportLogEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.sync.lch.LchImportException
@@ -123,6 +124,9 @@ internal fun BackupPage(
                         }
                     },
                 )
+                if (mapped.autoAccountMaps.isNotEmpty()) {
+                    AutoAssetManager.importFromXiaoxing(context, mapped.autoAccountMaps)
+                }
                 onImported()
                 resultTitle = tr("backup.import_success_title")
                 resultBody = tr(
