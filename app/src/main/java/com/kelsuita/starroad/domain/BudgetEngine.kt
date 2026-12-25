@@ -157,8 +157,9 @@ object BudgetEngine {
         if (filters.accountIds.isNotEmpty() && d.accountId !in filters.accountIds) return false
         if (filters.shopIds.isNotEmpty() && d.shopId !in filters.shopIds) return false
         if (filters.tagIds.isNotEmpty()) {
-            val matchNoTag = 0L in filters.tagIds && d.tagId == 0L
-            if (!matchNoTag && d.tagId !in filters.tagIds) return false
+            val ids = TagCodec.detailTagIds(d)
+            val matchNoTag = 0L in filters.tagIds && !TagCodec.detailHasAnyTag(d)
+            if (!matchNoTag && ids.none { it in filters.tagIds }) return false
         }
         if (filters.memberIds.isNotEmpty()) {
             val raw = d.memberAmount.orEmpty()

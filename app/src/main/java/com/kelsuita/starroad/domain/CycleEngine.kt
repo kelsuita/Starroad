@@ -5,6 +5,11 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 data class InstallmentPeriod(
     val index: Int, // 0-based
@@ -16,6 +21,11 @@ data class InstallmentPeriod(
 data class PlannedCycleExecution(
     val runTimeMs: Long,
     val installmentIndex: Int, // 1-based for installments, 0 for normal/family
+    val principalCents: Long,
+    val feeCents: Long,
+)
+
+data class InstallmentOverride(
     val principalCents: Long,
     val feeCents: Long,
 )
@@ -170,6 +180,31 @@ object CycleEngine {
         return adjusted.toInstant().toEpochMilli()
     }
 
+    fun parseCustomSchedule(raw: String?): Map<Int, InstallmentOverride> {
+        val text = raw?.trim().orEmpty()
+        if (text.isEmpty()) return emptyMap()
+        val root = runCatching { Json.parseToJsonElement(text) }.getOrNull() ?: return emptyMap()
+        val arr = when (root) {
+            is JsonArray -> root
+            is JsonObject -> root["data"] as? JsonArray
+            else -> null
+        } ?: return emptyMap()
+        val out = LinkedHashMap<Int, InstallmentOverride>()
+        for (el in arr) {
+            val obj = el as? JsonObject ?: continue
+            val index = (obj["index"] as? JsonPrimitive)?.longOrNull?.toInt() ?: continue
+            if (index < 0) continue
+            val principal = (obj["principalCents"] as? JsonPrimitive)?.longOrNull
+            val fee = (obj["feeCents"] as? JsonPrimitive)?.longOrNull
+            if (principal == null && fee == null) continue
+            out[index] = InstallmentOverride(
+                principalCents = (principal ?: 0L).coerceAtLeast(0L),
+                feeCents = (fee ?: 0L).coerceAtLeast(0L),
+            )
+        }
+        return out
+    }
+
     fun installmentSchedule(
         plan: CyclePlanEntity,
         zoneId: ZoneId = ZoneId.systemDefault(),
@@ -182,21 +217,23 @@ object CycleEngine {
         val totalFee = plan.handlingFeeCents.coerceAtLeast(0L)
         val baseFee = totalFee / n
         val feeRem = totalFee - baseFee * n
+        val overrides = parseCustomSchedule(plan.customScheduleJson)
 
         val result = ArrayList<InstallmentPeriod>(n)
         var dueMs = plan.startTimeMs
         for (i in 0 until n) {
             val isRemTarget = if (plan.remainderMode == 0) i == 0 else i == n - 1
-            val principal = basePrincipal + if (isRemTarget) principalRem else 0L
-            val fee = if (plan.handlingFeeMode == 1) {
+            val computedPrincipal = basePrincipal + if (isRemTarget) principalRem else 0L
+            val computedFee = if (plan.handlingFeeMode == 1) {
                 if (i == 0) totalFee else 0L
             } else {
                 baseFee + if (isRemTarget) feeRem else 0L
             }
+            val override = overrides[i]
             result += InstallmentPeriod(
                 index = i,
-                principalCents = principal,
-                feeCents = fee,
+                principalCents = override?.principalCents ?: computedPrincipal,
+                feeCents = override?.feeCents ?: computedFee,
                 dueTimeMs = dueMs,
             )
             if (i < n - 1) {

@@ -147,6 +147,30 @@ object ChartEngine {
                 continue
             }
 
+            if (dimension == ChartDimension.TAG) {
+                val tagIds = TagCodec.detailTagIds(d)
+                val names = TagCodec.splitTagNames(d.tagName)
+                if (tagIds.isEmpty() && names.isEmpty()) {
+                    val acc = buckets.getOrPut("tag:0") { Acc(noTagLabel, 0L, true) }
+                    acc.amount += net
+                    acc.count += 1
+                } else if (tagIds.isNotEmpty()) {
+                    tagIds.forEachIndexed { idx, id ->
+                        val name = names.getOrNull(idx)?.takeIf { it.isNotBlank() } ?: "#$id"
+                        val acc = buckets.getOrPut("tag:$id") { Acc(name, id, false) }
+                        acc.amount += net
+                        acc.count += 1
+                    }
+                } else {
+                    names.forEach { name ->
+                        val acc = buckets.getOrPut("tag:$name") { Acc(name, 0L, false) }
+                        acc.amount += net
+                        acc.count += 1
+                    }
+                }
+                continue
+            }
+
             val (key, label, refId, isNone) = when (dimension) {
                 ChartDimension.SMALL_CATEGORY -> {
                     val big = d.bigTypeName?.takeIf { it.isNotBlank() } ?: unknownLabel
@@ -157,14 +181,7 @@ object ChartEngine {
                     val big = d.bigTypeName?.takeIf { it.isNotBlank() } ?: unknownLabel
                     BucketKey(big, big, d.bigTypeId, false)
                 }
-                ChartDimension.TAG -> {
-                    if (d.tagId == 0L && d.tagName.isNullOrBlank()) {
-                        BucketKey("tag:0", noTagLabel, 0L, true)
-                    } else {
-                        val name = d.tagName?.takeIf { it.isNotBlank() } ?: "#${d.tagId}"
-                        BucketKey("tag:${if (d.tagId > 0L) d.tagId else name}", name, d.tagId, false)
-                    }
-                }
+                ChartDimension.TAG -> error("handled above")
                 ChartDimension.MEMBER -> error("handled above")
                 ChartDimension.SHOP -> {
                     if (d.shopId == 0L) {
@@ -321,19 +338,25 @@ object ChartEngine {
         details: List<DetailEntity>,
         anchorDate: LocalDate,
         mode: ChartPeriodMode,
+        monthStart: Int = 1,
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): List<ChartTrendPoint> {
+        val startDay = DatePeriods.clampMonthStart(monthStart)
+        val anchorPeriodStart = if (anchorDate.dayOfMonth >= startDay) {
+            anchorDate.withDayOfMonth(startDay)
+        } else {
+            anchorDate.minusMonths(1).withDayOfMonth(startDay)
+        }
         val months = if (mode == ChartPeriodMode.YEAR) {
             (1..12).map { YearMonth.of(anchorDate.year, it) }
         } else {
-            val base = YearMonth.from(anchorDate)
+            val base = YearMonth.from(anchorPeriodStart)
             (-5..0).map { base.plusMonths(it.toLong()) }
         }
         val eligible = details.filter { isEligible(it) }
         val ranges = months.map { ym ->
-            val start = DatePeriods.startOfDayMs(ym.atDay(1), zoneId)
-            val end = DatePeriods.startOfDayMs(ym.plusMonths(1).atDay(1), zoneId)
-            PeriodRange(start, end)
+            val periodAnchor = DatePeriods.startOfDayMs(ym.atDay(startDay), zoneId)
+            DatePeriods.monthRange(periodAnchor, startDay, zoneId)
         }
         val expenseSums = LongArray(months.size)
         val incomeSums = LongArray(months.size)

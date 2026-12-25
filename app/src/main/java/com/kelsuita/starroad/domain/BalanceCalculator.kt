@@ -108,9 +108,9 @@ object NetAssetsCalculator {
                 val accRate = currencies[a.currencyId]?.rate ?: 1.0
                 Money.convert(raw, accRate, baseRate)
             }
-            if (b >= 0L) {
+            if (b >= 0L || (a.type != 2 && a.type != 7)) {
                 assets += b
-            } else if (a.type == 2 || a.type == 7) {
+            } else {
                 liabilities += -b
             }
         }

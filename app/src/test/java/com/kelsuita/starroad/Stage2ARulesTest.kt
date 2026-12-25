@@ -161,9 +161,9 @@ class Stage2ARulesTest {
             balances = mapOf(1L to -10000L),
             pendingReimburseAssetsCents = 10000L,
         )
-        assertEquals(10000L, net.totalAssetsCents)
+        assertEquals(0L, net.totalAssetsCents)
         assertEquals(0L, net.totalLiabilitiesCents)
-        assertEquals(10000L, net.netAssetsCents)
+        assertEquals(0L, net.netAssetsCents)
 
         // Exact full settlement
         val exact = ReimbursementEngine.planSettlement(listOf(d1), 10000L, complete = true, nowMs = ms(2026, 2, 5))

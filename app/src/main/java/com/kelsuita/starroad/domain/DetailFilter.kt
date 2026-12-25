@@ -88,7 +88,7 @@ object DetailFilterEngine {
             if (criteria.excludeNotInclude && d.isNotInclude != 0) return@filter false
             if (criteria.excludeBx && d.bx != 0) return@filter false
             if (criteria.excludeReimbursement && d.isReimbursement != 0) return@filter false
-            if (criteria.onlyNoTag && d.tagId != 0L) return@filter false
+            if (criteria.onlyNoTag && TagCodec.detailHasAnyTag(d)) return@filter false
             if (criteria.onlyNoShop && d.shopId != 0L) return@filter false
             if (criteria.range != null && !criteria.range.contains(d.timeMs)) return@filter false
             if (criteria.detailTypes.isNotEmpty() && d.detailType !in criteria.detailTypes) return@filter false
@@ -97,7 +97,11 @@ object DetailFilterEngine {
             }
             if (criteria.bigTypeIds.isNotEmpty() && d.bigTypeId !in criteria.bigTypeIds) return@filter false
             if (criteria.smallTypeIds.isNotEmpty() && d.smallTypeId !in criteria.smallTypeIds) return@filter false
-            if (criteria.tagIds.isNotEmpty() && d.tagId !in criteria.tagIds) return@filter false
+            if (criteria.tagIds.isNotEmpty()) {
+                val ids = TagCodec.detailTagIds(d)
+                val matchNoTag = 0L in criteria.tagIds && !TagCodec.detailHasAnyTag(d)
+                if (!matchNoTag && ids.none { it in criteria.tagIds }) return@filter false
+            }
             if (criteria.shopIds.isNotEmpty() && d.shopId !in criteria.shopIds) return@filter false
             if (criteria.currencyIds.isNotEmpty() && d.currencyId !in criteria.currencyIds) return@filter false
             if (criteria.minAmountCents != null && d.amountCents < criteria.minAmountCents) return@filter false
