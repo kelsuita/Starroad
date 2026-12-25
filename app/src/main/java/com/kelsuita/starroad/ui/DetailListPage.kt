@@ -612,9 +612,11 @@ internal fun DetailListRow(
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val isExpense = detail.detailType == 0
     val isIncome = detail.detailType == 1
-    // Mirrors Xiaoxing DetailEntity.q(): isNotInclude or completed reimbursement (bx==2) renders neutral gray
+    // Mirrors Xiaoxing TypeIconUtil.i() & DetailEntity.q():
+    // Only bx == 0 && isNotInclude == 0 uses vivid category/amount colors; otherwise muted neutral gray.
+    val isMuted = detail.bx != 0 || detail.isNotInclude != 0
     val amountColor = when {
-        detail.isNotInclude != 0 || detail.bx == 2 -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+        isMuted -> MiuixTheme.colorScheme.onSurfaceVariantSummary
         isExpense -> expenseColor()
         isIncome -> incomeColor()
         else -> MiuixTheme.colorScheme.onSurface
@@ -701,7 +703,8 @@ internal fun DetailListRow(
                 } else {
                     ColoredSymbolBadge(
                         icon = CategoryIcons.resolve(null, detail.smallTypeName, detail.bigTypeName, detail.detailType),
-                        color = badgeColor,
+                        color = if (isMuted) MiuixTheme.colorScheme.surfaceContainerHigh else badgeColor,
+                        tint = if (isMuted) MiuixTheme.colorScheme.onSurfaceVariantSummary else androidx.compose.ui.graphics.Color.White,
                         sizeDp = 34,
                         iconSizeDp = 18,
                         cornerDp = 10,
