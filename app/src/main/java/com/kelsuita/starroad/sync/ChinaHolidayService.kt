@@ -52,6 +52,25 @@ object ChinaHolidayService {
 
     fun lastSyncMs(ctx: Context): Long = prefs(ctx).getLong(KEY_LAST_SYNC_MS, 0L)
 
+    fun exportPrefs(ctx: Context): Map<String, String> {
+        val p = prefs(ctx)
+        val out = LinkedHashMap<String, String>()
+        p.getString(KEY_HOLIDAYS, null)?.let { out[KEY_HOLIDAYS] = it }
+        p.getString(KEY_MAKEUPS, null)?.let { out[KEY_MAKEUPS] = it }
+        out[KEY_LAST_SYNC_MS] = p.getLong(KEY_LAST_SYNC_MS, 0L).toString()
+        return out
+    }
+
+    fun importPrefs(ctx: Context, values: Map<String, String>) {
+        if (values.isEmpty()) return
+        prefs(ctx).edit {
+            values[KEY_HOLIDAYS]?.let { putString(KEY_HOLIDAYS, it) }
+            values[KEY_MAKEUPS]?.let { putString(KEY_MAKEUPS, it) }
+            values[KEY_LAST_SYNC_MS]?.toLongOrNull()?.let { putLong(KEY_LAST_SYNC_MS, it) }
+        }
+        loadCachedIntoEngine(ctx)
+    }
+
     suspend fun syncIfNeeded(
         ctx: Context,
         force: Boolean = false,

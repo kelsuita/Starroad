@@ -25,7 +25,10 @@ import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
+import com.kelsuita.starroad.sync.ChinaHolidayService
+import com.kelsuita.starroad.sync.CurrencyRateService
 import com.kelsuita.starroad.sync.WebDavSettings
+import com.kelsuita.starroad.sync.bill.ExternalAccountMapStore
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.File
@@ -130,6 +133,11 @@ data class BackupImageRef(
 data class BackupExtras(
     val webDavBackup: WebDavCredentialsBackup? = null,
     val images: List<BackupImageRef> = emptyList(),
+    val accountExtras: Map<String, String> = emptyMap(),
+    val savedFiltersJson: String? = null,
+    val externalAccountMapJson: String? = null,
+    val currencyRatePrefs: Map<String, String> = emptyMap(),
+    val chinaHolidayPrefs: Map<String, String> = emptyMap(),
 )
 
 class BackupPayload internal constructor(
@@ -211,7 +219,13 @@ object BackupArchive {
         }
 
         val encrypted = !password.isNullOrEmpty()
-        var extras = BackupExtras()
+        var extras = BackupExtras(
+            accountExtras = AccountExtrasStore.exportAll(context),
+            savedFiltersJson = DetailMediaAndFilterStore.exportRaw(context),
+            externalAccountMapJson = ExternalAccountMapStore.exportRaw(context),
+            currencyRatePrefs = CurrencyRateService.exportPrefs(context),
+            chinaHolidayPrefs = ChinaHolidayService.exportPrefs(context),
+        )
         if (encrypted && options.webDavConfig) {
             val url = prefs.webDavBackupUrl()
             val account = prefs.webDavBackupAccount()
@@ -468,6 +482,13 @@ object BackupArchive {
             if (!ok) {
                 failures++
             }
+        }
+        payload.extras?.let { ex ->
+            if (ex.accountExtras.isNotEmpty()) AccountExtrasStore.importAll(context, ex.accountExtras)
+            if (ex.savedFiltersJson != null) DetailMediaAndFilterStore.importRaw(context, ex.savedFiltersJson)
+            if (ex.externalAccountMapJson != null) ExternalAccountMapStore.importRaw(context, ex.externalAccountMapJson)
+            if (ex.currencyRatePrefs.isNotEmpty()) CurrencyRateService.importPrefs(context, ex.currencyRatePrefs)
+            if (ex.chinaHolidayPrefs.isNotEmpty()) ChinaHolidayService.importPrefs(context, ex.chinaHolidayPrefs)
         }
         ImageStorageCleaner.cleanupOrphans(context, database)
         prefs.touchLocalDataChange()

@@ -77,6 +77,18 @@ object ExternalAccountMapStore {
         merged.forEach { (k, v) -> obj.put(k, v) }
         prefs(ctx).edit { putString(KEY_MAP, obj.toString()) }
     }
+
+    fun exportRaw(ctx: Context): String? = prefs(ctx).getString(KEY_MAP, null)
+
+    fun importRaw(ctx: Context, raw: String?) {
+        prefs(ctx).edit {
+            if (raw.isNullOrBlank()) remove(KEY_MAP) else putString(KEY_MAP, raw)
+        }
+    }
+
+    fun clearMappings(ctx: Context) {
+        prefs(ctx).edit { remove(KEY_MAP) }
+    }
 }
 
 /**

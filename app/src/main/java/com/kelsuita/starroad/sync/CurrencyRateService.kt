@@ -74,6 +74,27 @@ object CurrencyRateService {
         }
     }
 
+    fun exportPrefs(ctx: Context): Map<String, String> {
+        val cfg = loadConfig(ctx)
+        return mapOf(
+            KEY_SOURCE to cfg.source.id.toString(),
+            KEY_AUTO to cfg.autoUpdateEnabled.toString(),
+            KEY_LAST_MS to cfg.lastUpdatedMs.toString(),
+        )
+    }
+
+    fun importPrefs(ctx: Context, values: Map<String, String>) {
+        if (values.isEmpty()) return
+        val source = values[KEY_SOURCE]?.toIntOrNull()
+        val auto = values[KEY_AUTO]?.toBooleanStrictOrNull()
+        val last = values[KEY_LAST_MS]?.toLongOrNull()
+        prefs(ctx).edit {
+            if (source != null) putInt(KEY_SOURCE, source)
+            if (auto != null) putBoolean(KEY_AUTO, auto)
+            if (last != null) putLong(KEY_LAST_MS, last)
+        }
+    }
+
     internal fun mastercardUrlsForLocale(locale: Locale = Locale.getDefault()): List<String> {
         val isZhCn = locale.language.equals("zh", ignoreCase = true) &&
             (locale.country.equals("CN", ignoreCase = true) || locale.script.equals("Hans", ignoreCase = true) || locale.country.isBlank())

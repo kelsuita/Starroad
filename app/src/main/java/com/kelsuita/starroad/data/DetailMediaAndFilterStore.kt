@@ -64,6 +64,18 @@ object DetailMediaAndFilterStore {
         return next
     }
 
+    fun exportRaw(ctx: Context): String? = prefs(ctx).getString(KEY_FILTERS, null)
+
+    fun importRaw(ctx: Context, raw: String?) {
+        prefs(ctx).edit {
+            if (raw.isNullOrBlank()) remove(KEY_FILTERS) else putString(KEY_FILTERS, raw)
+        }
+    }
+
+    fun clearFilterPresets(ctx: Context) {
+        prefs(ctx).edit { remove(KEY_FILTERS) }
+    }
+
     /**
      * Copies and compresses a picked bill photo into app-private `filesDir/bill_images/`.
      * @param qualityMode 0 = standard (1280px, 80%), 1 = high (1920px, 88%), 2 = original (2560px, 95%)

@@ -3,7 +3,9 @@ package com.kelsuita.starroad.data
 import android.content.Context
 import androidx.core.content.edit
 import com.kelsuita.starroad.data.db.AccountEntity
+import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.domain.Money
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -55,6 +57,22 @@ object AccountExtrasStore {
 
     fun saveBalanceAlert(ctx: Context, accountId: Long, config: AccountBalanceAlertConfig) {
         prefs(ctx).edit { putString("$KEY_ALERT_PREFIX$accountId", json.encodeToString(config)) }
+    }
+
+    fun exportAll(ctx: Context): Map<String, String> =
+        prefs(ctx).all.entries.mapNotNull { (k, v) ->
+            (v as? String)?.let { k to it }
+        }.toMap()
+
+    fun importAll(ctx: Context, values: Map<String, String>) {
+        prefs(ctx).edit {
+            clear()
+            values.forEach { (k, v) -> putString(k, v) }
+        }
+    }
+
+    fun clearAll(ctx: Context) {
+        prefs(ctx).edit { clear() }
     }
 
     /**
@@ -139,6 +157,60 @@ object AccountExtrasStore {
             running -= (deltaByYm[monthList[i]] ?: 0L)
         }
         return monthList.mapIndexed { idx, ym -> "${ym.monthValue}月" to snapshots[idx] }
+    }
+
+    fun computeAssetsLiabilitiesMonthlyTrend(
+        accounts: List<AccountEntity>,
+        balances: Map<Long, Long>,
+        currencies: Map<Int, CurrencyEntity>,
+        baseCurrencyId: Int,
+        allDetails: List<DetailEntity>,
+        months: Int = 12,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): Triple<List<Pair<String, Long>>, List<Pair<String, Long>>, List<Pair<String, Long>>> {
+        val baseRate = currencies[baseCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+        val curYm = YearMonth.from(Instant.ofEpochMilli(nowMs).atZone(zoneId))
+        val monthList = (months - 1 downTo 0).map { curYm.minusMonths(it.toLong()) }
+        val assetSums = LongArray(monthList.size)
+        val liabilitySums = LongArray(monthList.size)
+        val included = accounts.filter { it.isDeleted == 0 && it.isRecordNetAssets != 0 }
+        for (a in included) {
+            val accRate = currencies[a.currencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
+            val deltaByYm = HashMap<YearMonth, Long>()
+            for (d in allDetails) {
+                if (d.isDeleted != 0 || d.isPre != 0) continue
+                if (d.accountId != a.id && !(d.detailType in 2..3 && d.account2Id == a.id)) continue
+                val ym = YearMonth.from(Instant.ofEpochMilli(d.timeMs).atZone(zoneId))
+                var delta = 0L
+                if (d.accountId == a.id) {
+                    delta += when (d.detailType) {
+                        1, 4 -> d.accountAmountCents
+                        0, 2, 3 -> -d.accountAmountCents
+                        else -> 0L
+                    }
+                }
+                if (d.detailType in 2..3 && d.account2Id == a.id) {
+                    delta += d.accountAmount2Cents
+                }
+                deltaByYm[ym] = (deltaByYm[ym] ?: 0L) + delta
+            }
+            var running = balances[a.id] ?: 0L
+            for (i in monthList.lastIndex downTo 0) {
+                val baseBal = Money.convert(running, accRate, baseRate)
+                if (baseBal >= 0L || (a.type != 2 && a.type != 7)) {
+                    assetSums[i] += baseBal
+                } else {
+                    liabilitySums[i] += -baseBal
+                }
+                running -= (deltaByYm[monthList[i]] ?: 0L)
+            }
+        }
+        val labels = monthList.map { "${it.monthValue}月" }
+        val assets = labels.mapIndexed { idx, label -> label to assetSums[idx] }
+        val liabilities = labels.mapIndexed { idx, label -> label to liabilitySums[idx] }
+        val net = labels.mapIndexed { idx, label -> label to (assetSums[idx] - liabilitySums[idx]) }
+        return Triple(assets, liabilities, net)
     }
 
     fun currentYearCreditUsage(

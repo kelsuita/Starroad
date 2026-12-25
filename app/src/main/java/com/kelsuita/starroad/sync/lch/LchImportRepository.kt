@@ -1,8 +1,13 @@
 package com.kelsuita.starroad.sync.lch
 
+import android.content.Context
 import androidx.room.withTransaction
+import com.kelsuita.starroad.data.AccountExtrasStore
+import com.kelsuita.starroad.data.DetailMediaAndFilterStore
+import com.kelsuita.starroad.data.ImageStorageCleaner
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.sync.bill.ExternalAccountMapStore
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -15,6 +20,7 @@ import kotlinx.coroutines.withContext
 class LchImportRepository(
     private val database: StarroadDatabase,
     private val prefs: PreferencesStore? = null,
+    private val appContext: Context? = null,
 ) {
     suspend fun importFromFile(
         file: File,
@@ -48,6 +54,12 @@ class LchImportRepository(
             prefs?.let { store ->
                 mapped.importedSettings.applyTo(store)
                 store.touchLocalDataChange()
+            }
+            appContext?.let { ctx ->
+                runCatching { AccountExtrasStore.clearAll(ctx) }
+                runCatching { DetailMediaAndFilterStore.clearFilterPresets(ctx) }
+                runCatching { ExternalAccountMapStore.clearMappings(ctx) }
+                runCatching { ImageStorageCleaner.cleanupOrphans(ctx, database) }
             }
         } catch (e: Exception) {
             throw LchImportException(
