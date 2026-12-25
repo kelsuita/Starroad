@@ -969,9 +969,13 @@ internal fun StarroadApp(
                     entry<StarroadRoute.Reimbursement>(swipeDismiss = swipeDismissDir) {
                         ReimbursementPage(
                             currentBook = currentBook,
+                            books = books,
                             details = allDetails,
                             accounts = accounts,
                             accountGroups = accountGroups,
+                            smallCategories = smallCategories,
+                            tags = tags,
+                            shops = shops,
                             balances = balances,
                             currencies = currencies,
                             amountsHidden = appearance.amountsHidden,

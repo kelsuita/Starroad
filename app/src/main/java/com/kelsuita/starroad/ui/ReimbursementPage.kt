@@ -38,15 +38,21 @@ import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.ShopEntity
+import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.DetailFilterCriteria
+import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.ReimbursementEngine
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
@@ -58,9 +64,9 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Surface
-import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -70,9 +76,13 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @Composable
 internal fun ReimbursementPage(
     currentBook: BookEntity?,
+    books: List<BookEntity> = emptyList(),
     details: List<DetailEntity>,
     accounts: List<AccountEntity>,
     accountGroups: List<AccountGroupEntity>,
+    smallCategories: List<CategorySmallEntity> = emptyList(),
+    tags: List<TagEntity> = emptyList(),
+    shops: List<ShopEntity> = emptyList(),
     balances: Map<Long, Long>,
     currencies: Map<Int, CurrencyEntity>,
     amountsHidden: Boolean,
@@ -93,28 +103,47 @@ internal fun ReimbursementPage(
     val scrollBehavior = MiuixScrollBehavior()
     val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
 
+    var selectedBookId by remember(currentBook?.id) { mutableLongStateOf(currentBook?.id ?: 0L) }
+    val activeBook = remember(books, currentBook, selectedBookId) {
+        books.firstOrNull { it.id == selectedBookId } ?: currentBook
+    }
     var selectedTab by remember { mutableIntStateOf(0) } // 0 pending, 1 completed
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val expandedGroups = remember { mutableStateMapOf<String, Boolean>() }
     var showConfirmSheet by remember { mutableStateOf(false) }
+    var showBookPicker by remember { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+    var filterCriteria by remember { mutableStateOf(DetailFilterCriteria()) }
+    var inspectedExpense by remember { mutableStateOf<DetailEntity?>(null) }
+    var lastInspectedExpense by remember { mutableStateOf<DetailEntity?>(null) }
+    if (inspectedExpense != null) lastInspectedExpense = inspectedExpense
 
-    val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
+    val baseCurrencyId = activeBook?.currencyId ?: 0
+    val baseCode = currencies[baseCurrencyId]?.code ?: "CNY"
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val monthFmt = remember { SimpleDateFormat("yyyy年M月", Locale.CHINA) }
     val dayFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
+    val fullDateFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
-    val pending = remember(details, currentBook?.id) {
-        ReimbursementEngine.pendingItems(details, currentBook?.id)
+    val pendingAll = remember(details, activeBook?.id) {
+        ReimbursementEngine.pendingItems(details, activeBook?.id)
     }
-    val completed = remember(details, currentBook?.id) {
-        ReimbursementEngine.completedItems(details, currentBook?.id)
+    val completedAll = remember(details, activeBook?.id) {
+        ReimbursementEngine.completedItems(details, activeBook?.id)
+    }
+    val hasActiveFilter = filterCriteria.activeFilterCount > 0
+    val pending = remember(pendingAll, filterCriteria) {
+        if (filterCriteria.activeFilterCount == 0) pendingAll else DetailFilterEngine.filter(pendingAll, filterCriteria)
+    }
+    val completed = remember(completedAll, filterCriteria) {
+        if (filterCriteria.activeFilterCount == 0) completedAll else DetailFilterEngine.filter(completedAll, filterCriteria)
     }
     val shownItems = if (selectedTab == 0) pending else completed
     val totalCents = remember(shownItems, selectedTab) {
         if (selectedTab == 0) {
             shownItems.sumOf { ReimbursementEngine.remainingCents(it) }
         } else {
-            shownItems.sumOf { (it.bxAmountCents.takeIf { b -> b > 0L } ?: (it.amountCents - it.refundAmountCents)).coerceAtLeast(0L) }
+            shownItems.sumOf { ReimbursementEngine.completedCents(it) }
         }
     }
     val grouped = remember(shownItems) {
@@ -133,7 +162,11 @@ internal fun ReimbursementPage(
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
-                title = tr("reimburse.title"),
+                title = if (books.size > 1 && activeBook != null) {
+                    "${tr("reimburse.title")} · ${activeBook.name}"
+                } else {
+                    tr("reimburse.title")
+                },
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
@@ -143,6 +176,19 @@ internal fun ReimbursementPage(
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
+                    if (books.size > 1) {
+                        TopBarIconButton(
+                            onClick = { showBookPicker = true },
+                            icon = iconBook,
+                            contentDescription = tr("picker.book.title"),
+                        )
+                    }
+                    TopBarIconButton(
+                        onClick = { showFilterSheet = true },
+                        icon = iconFilter,
+                        contentDescription = tr("common.filter"),
+                        tint = if (hasActiveFilter) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
+                    )
                     if (selectedTab == 0 && pending.isNotEmpty()) {
                         TopBarIconButton(
                             onClick = {
@@ -296,7 +342,14 @@ internal fun ReimbursementPage(
                             val groupTotal = if (selectedTab == 0) {
                                 items.sumOf { ReimbursementEngine.remainingCents(it) }
                             } else {
-                                items.sumOf { (it.bxAmountCents.takeIf { b -> b > 0L } ?: (it.amountCents - it.refundAmountCents)).coerceAtLeast(0L) }
+                                items.sumOf { ReimbursementEngine.completedCents(it) }
+                            }
+                            val groupIds = items.map { it.id }
+                            val groupSelectedCount = groupIds.count { it in selectedIds }
+                            val groupToggleState = when {
+                                groupSelectedCount == 0 -> ToggleableState.Off
+                                groupSelectedCount == groupIds.size -> ToggleableState.On
+                                else -> ToggleableState.Indeterminate
                             }
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
@@ -305,6 +358,22 @@ internal fun ReimbursementPage(
                             ) {
                                 BasicComponent(
                                     title = month,
+                                    startAction = if (selectedTab == 0) {
+                                        {
+                                            Checkbox(
+                                                state = groupToggleState,
+                                                onClick = {
+                                                    selectedIds = if (groupSelectedCount == groupIds.size) {
+                                                        selectedIds - groupIds.toSet()
+                                                    } else {
+                                                        selectedIds + groupIds
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    } else {
+                                        null
+                                    },
                                     onClick = { expandedGroups[month] = !isExpanded },
                                     endActions = {
                                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -322,9 +391,23 @@ internal fun ReimbursementPage(
                                     },
                                 )
                                 MiuixExpandableContent(expanded = isExpanded) {
-                                    items.forEachIndexed { idx, item ->
+                                    items.forEach { item ->
                                         val remain = ReimbursementEngine.remainingCents(item)
+                                        val completedAmt = ReimbursementEngine.completedCents(item)
+                                        val isForeign = item.currencyId != baseCurrencyId
+                                        val itemCode = currencies[item.currencyId]?.code ?: baseCode
+                                        val displayAmt = when {
+                                            selectedTab == 0 && isForeign -> ReimbursementEngine.remainingCurrencyCents(item)
+                                            selectedTab == 0 -> remain
+                                            isForeign -> ReimbursementEngine.completedCurrencyCents(item)
+                                            else -> completedAmt
+                                        }
                                         val checked = item.id in selectedIds
+                                        val linkedCount = if (selectedTab == 1 || item.bxAmountCents > 0L) {
+                                            ReimbursementEngine.linkedSettlementDetails(item, details).size
+                                        } else {
+                                            0
+                                        }
                                         val sub = buildList {
                                             add(dayFmt.format(Date(item.timeMs)))
                                             accountNames[item.accountId]?.let { add(it) }
@@ -332,21 +415,37 @@ internal fun ReimbursementPage(
                                             if (selectedTab == 0 && item.bxAmountCents > 0L) {
                                                 add(tr("reimburse.already_paid", Money.format(item.bxAmountCents, baseCode)))
                                             }
+                                            if (selectedTab == 1 && linkedCount > 0) {
+                                                add(tr("reimburse.linked_count", linkedCount))
+                                            }
                                         }.joinToString(" · ")
+                                        val catIcon = CategoryIcons.resolve(null, item.smallTypeName, item.bigTypeName, item.detailType)
                                         BasicComponent(
                                             title = item.smallTypeName ?: item.bigTypeName ?: tr("detail.type.expense"),
                                             summary = sub,
                                             startAction = {
                                                 if (selectedTab == 0) {
-                                                    Checkbox(
-                                                        state = ToggleableState(checked),
-                                                        onClick = {
-                                                            selectedIds = if (checked) selectedIds - item.id else selectedIds + item.id
-                                                        },
-                                                    )
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    ) {
+                                                        Checkbox(
+                                                            state = ToggleableState(checked),
+                                                            onClick = {
+                                                                selectedIds = if (checked) selectedIds - item.id else selectedIds + item.id
+                                                            },
+                                                        )
+                                                        ColoredSymbolBadge(
+                                                            icon = catIcon,
+                                                            color = SettingsAccents.Orange,
+                                                            sizeDp = 30,
+                                                            iconSizeDp = 16,
+                                                            cornerDp = 8,
+                                                        )
+                                                    }
                                                 } else {
                                                     ColoredSymbolBadge(
-                                                        icon = iconOk,
+                                                        icon = catIcon,
                                                         color = SettingsAccents.Green,
                                                         sizeDp = 30,
                                                         iconSizeDp = 16,
@@ -355,15 +454,24 @@ internal fun ReimbursementPage(
                                                 }
                                             },
                                             endActions = {
-                                                Text(
-                                                    Money.format(
-                                                        if (selectedTab == 0) remain else (item.bxAmountCents.takeIf { it > 0L } ?: (item.amountCents - item.refundAmountCents)),
-                                                        baseCode,
-                                                        hidden = amountsHidden,
-                                                    ),
-                                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                                    color = if (selectedTab == 0) SettingsAccents.Orange else incomeColor(),
-                                                )
+                                                Column(horizontalAlignment = Alignment.End) {
+                                                    Text(
+                                                        Money.format(
+                                                            displayAmt,
+                                                            if (isForeign) itemCode else baseCode,
+                                                            hidden = amountsHidden,
+                                                        ),
+                                                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                                        color = if (selectedTab == 0) SettingsAccents.Orange else incomeColor(),
+                                                    )
+                                                    if (isForeign && !amountsHidden) {
+                                                        Text(
+                                                            Money.format(if (selectedTab == 0) remain else completedAmt, baseCode),
+                                                            style = MiuixTheme.textStyles.footnote2,
+                                                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                                        )
+                                                    }
+                                                }
                                                 IconButton(onClick = { onEditDetail(item.id) }) {
                                                     Icon(iconEdit, tr("common.edit"), modifier = Modifier.size(18.dp))
                                                 }
@@ -372,7 +480,7 @@ internal fun ReimbursementPage(
                                                 if (selectedTab == 0) {
                                                     selectedIds = if (checked) selectedIds - item.id else selectedIds + item.id
                                                 } else {
-                                                    onEditDetail(item.id)
+                                                    inspectedExpense = item
                                                 }
                                             },
                                         )
@@ -397,7 +505,7 @@ internal fun ReimbursementPage(
         currencies = currencies,
         amountsHidden = amountsHidden,
         onToggleAmountsHidden = onToggleAmountsHidden,
-        onConfirm = { accId, confirmTimeMs, actualCents, complete ->
+        onConfirm = { accId, confirmTimeMs, actualCents, complete, customRemark ->
             showConfirmSheet = false
             val ids = selectedList.map { it.id }
             scope.launch {
@@ -407,6 +515,7 @@ internal fun ReimbursementPage(
                     actualAmountCents = actualCents,
                     confirmTimeMs = confirmTimeMs,
                     complete = complete,
+                    customRemark = customRemark,
                 )
                 if (ok) {
                     selectedIds = emptySet()
@@ -418,6 +527,135 @@ internal fun ReimbursementPage(
         },
         onDismiss = { showConfirmSheet = false },
     )
+
+    BookPickerSheet(
+        show = showBookPicker,
+        books = books,
+        currentBookId = activeBook?.id ?: 0L,
+        onSelect = { target ->
+            selectedBookId = target.id
+            selectedIds = emptySet()
+        },
+        onDismiss = { showBookPicker = false },
+    )
+
+    DetailFilterSheet(
+        show = showFilterSheet,
+        initial = filterCriteria,
+        accounts = accounts,
+        smallCategories = smallCategories,
+        tags = tags,
+        shops = shops,
+        onApply = { filterCriteria = it },
+        onDismiss = { showFilterSheet = false },
+    )
+
+    // Linked reimbursement settlement details sheet
+    AppBottomSheet(
+        show = inspectedExpense != null,
+        title = tr("reimburse.linked_title"),
+        onDismissRequest = { inspectedExpense = null },
+    ) { sheetPadding ->
+        val expense = lastInspectedExpense
+        val linked = remember(expense, details) {
+            if (expense == null) emptyList() else ReimbursementEngine.linkedSettlementDetails(expense, details)
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().sheetMaxHeight(0.65f),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = sheetPadding.calculateTopPadding() + 8.dp,
+                bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+            ),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (expense != null) {
+                item(key = "origin") {
+                    val expCode = currencies[expense.currencyId]?.code ?: baseCode
+                    val expAmt = if (expense.currencyId != baseCurrencyId) {
+                        ReimbursementEngine.completedCurrencyCents(expense)
+                    } else {
+                        ReimbursementEngine.completedCents(expense)
+                    }
+                    SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                        BasicComponent(
+                            title = expense.smallTypeName ?: expense.bigTypeName ?: tr("detail.type.expense"),
+                            summary = listOfNotNull(
+                                fullDateFmt.format(Date(expense.timeMs)),
+                                accountNames[expense.accountId],
+                                expense.remark?.takeIf { it.isNotBlank() },
+                            ).joinToString(" · "),
+                            endActions = {
+                                Text(
+                                    Money.format(expAmt, expCode, hidden = amountsHidden),
+                                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                    color = expenseColor(),
+                                )
+                            },
+                            onClick = {
+                                val id = expense.id
+                                inspectedExpense = null
+                                onEditDetail(id)
+                            },
+                        )
+                    }
+                }
+                if (linked.isEmpty()) {
+                    item(key = "linked_empty") {
+                        SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(16.dp)) {
+                            Text(
+                                text = tr("reimburse.linked_empty"),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                } else {
+                    item(key = "linked_list") {
+                        SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                            linked.forEach { row ->
+                                val rowCode = currencies[row.currencyId]?.code ?: baseCode
+                                val isInc = row.detailType == 1
+                                val sign = if (isInc) "+" else "-"
+                                BasicComponent(
+                                    title = row.smallTypeName ?: row.bigTypeName ?: tr(if (isInc) "detail.type.income" else "detail.type.expense"),
+                                    summary = listOfNotNull(
+                                        fullDateFmt.format(Date(row.timeMs)),
+                                        accountNames[row.accountId],
+                                        row.remark?.takeIf { it.isNotBlank() },
+                                    ).joinToString(" · "),
+                                    endActions = {
+                                        Text(
+                                            if (amountsHidden) Money.MASKED else "$sign${Money.format(abs(row.amountCents), rowCode)}",
+                                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                                            color = if (isInc) incomeColor() else expenseColor(),
+                                        )
+                                    },
+                                    onClick = {
+                                        val id = row.id
+                                        inspectedExpense = null
+                                        onEditDetail(id)
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+                item(key = "edit_origin_btn") {
+                    TextButton(
+                        text = tr("reimburse.edit_origin"),
+                        onClick = {
+                            val id = expense.id
+                            inspectedExpense = null
+                            onEditDetail(id)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -432,10 +670,11 @@ private fun ReimbursementConfirmSheet(
     currencies: Map<Int, CurrencyEntity>,
     amountsHidden: Boolean,
     onToggleAmountsHidden: () -> Unit,
-    onConfirm: (accountId: Long, timeMs: Long, actualCents: Long, complete: Boolean) -> Unit,
+    onConfirm: (accountId: Long, timeMs: Long, actualCents: Long, complete: Boolean, customRemark: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val amountInput = rememberTextFieldState()
+    val remarkInput = rememberTextFieldState()
     var targetAccountId by remember { mutableLongStateOf(0L) }
     var confirmTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var partialMode by remember { mutableStateOf(false) }
@@ -446,6 +685,7 @@ private fun ReimbursementConfirmSheet(
     LaunchedEffect(show, totalRemainingCents) {
         if (show) {
             amountInput.setTextAndPlaceCursorAtEnd(Money.format(totalRemainingCents, showSymbol = false, grouping = false))
+            remarkInput.setTextAndPlaceCursorAtEnd("")
             confirmTimeMs = System.currentTimeMillis()
             partialMode = false
             if (targetAccountId == 0L || accounts.none { it.id == targetAccountId }) {
@@ -474,6 +714,14 @@ private fun ReimbursementConfirmSheet(
             SheetTextField(
                 state = amountInput,
                 label = tr("reimburse.actual_amount"),
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            SheetTextField(
+                state = remarkInput,
+                label = tr("reimburse.remark_optional"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
@@ -525,7 +773,13 @@ private fun ReimbursementConfirmSheet(
             Button(
                 onClick = {
                     if (targetAccountId > 0L) {
-                        onConfirm(targetAccountId, confirmTimeMs, parsedActual.coerceAtLeast(0L), !(canPartial && partialMode))
+                        onConfirm(
+                            targetAccountId,
+                            confirmTimeMs,
+                            parsedActual.coerceAtLeast(0L),
+                            !(canPartial && partialMode),
+                            remarkInput.text.toString().trim().ifEmpty { null },
+                        )
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
