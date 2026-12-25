@@ -15,6 +15,7 @@ import com.kelsuita.starroad.domain.ChartDimension
 import com.kelsuita.starroad.domain.ChartEngine
 import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.NetAssetsCalculator
+import com.kelsuita.starroad.domain.ReimbursementEngine
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -208,6 +209,15 @@ class LchImporterGoldenTest {
         assertTrue(selectable.any { it.id == 0L && it.code == "CNY" })
         assertTrue(selectable.any { it.code == "USD" })
         assertFalse(selectable.any { it.code == "UGX" })
+
+        // Completed reimbursement with prior partial payments uses amount - refundAmount (69.80), not partial bxAmount (50.00)
+        val completedUtility = mapped.details.first { it.id == 2460L }
+        assertEquals(2, completedUtility.bx)
+        assertEquals(5000L, completedUtility.bxAmountCents)
+        assertEquals(6980L, ReimbursementEngine.completedCents(completedUtility))
+        val linkedReceipts = ReimbursementEngine.linkedSettlementDetails(completedUtility, mapped.details)
+        assertTrue(linkedReceipts.size >= 5)
+        assertTrue(linkedReceipts.all { it.id != completedUtility.id })
     }
 
     @Test
