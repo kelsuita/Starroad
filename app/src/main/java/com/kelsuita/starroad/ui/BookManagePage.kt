@@ -28,8 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.data.KEY_COLOR_LABELS
+import com.kelsuita.starroad.data.KEY_COLOR_VALUES
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
@@ -81,6 +84,8 @@ internal fun BookManagePage(
     var showEditor by remember { mutableStateOf(false) }
     val nameState = rememberTextFieldState()
     var currencyIndex by remember { mutableIntStateOf(0) }
+    var templateIndex by remember { mutableIntStateOf(0) }
+    var bookTheme by remember { mutableIntStateOf(0) }
     var isHidden by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCurrencyChangeConfirm by remember { mutableStateOf(false) }
@@ -103,6 +108,8 @@ internal fun BookManagePage(
         nameState.setTextAndPlaceCursorAtEnd(book?.name.orEmpty())
         val pickerList = MasterDataRules.selectableCurrencies(currencies, book?.currencyId)
         currencyIndex = pickerList.indexOfFirst { it.id.toInt() == (book?.currencyId ?: 0) }.coerceAtLeast(0)
+        templateIndex = 0
+        bookTheme = book?.theme ?: 0
         isHidden = (book?.isHidden ?: 0) != 0
         showEditor = true
     }
@@ -114,10 +121,20 @@ internal fun BookManagePage(
         val existing = editingBook
         scope.launch {
             if (existing == null) {
-                masterRepo.createBook(name = name, currencyId = curId)
+                masterRepo.createBook(
+                    name = name,
+                    currencyId = curId,
+                    theme = bookTheme,
+                    templateId = templateIndex,
+                )
             } else {
                 masterRepo.updateBook(
-                    book = existing.copy(name = name, currencyId = curId, isHidden = if (isHidden) 1 else 0),
+                    book = existing.copy(
+                        name = name,
+                        currencyId = curId,
+                        theme = bookTheme,
+                        isHidden = if (isHidden) 1 else 0,
+                    ),
                     convertDetailsIfCurrencyChanged = true,
                 )
             }
@@ -182,9 +199,17 @@ internal fun BookManagePage(
                                     title = book.name,
                                     summary = curCode,
                                     startAction = {
+                                        val badgeTint = if (book.theme > 0) {
+                                            KEY_COLOR_VALUES.getOrNull(book.theme - 1)?.let { Color(it) }
+                                                ?: MiuixTheme.colorScheme.primary
+                                        } else if (isCurrent) {
+                                            MiuixTheme.colorScheme.primary
+                                        } else {
+                                            SettingsAccents.Gray
+                                        }
                                         ColoredSymbolBadge(
                                             icon = iconBook,
-                                            color = if (isCurrent) MiuixTheme.colorScheme.primary else SettingsAccents.Gray,
+                                            color = badgeTint,
                                             sizeDp = 34,
                                             iconSizeDp = 18,
                                             cornerDp = 10,
@@ -240,6 +265,23 @@ internal fun BookManagePage(
                         onSelectedIndexChange = { currencyIndex = it },
                     )
                 }
+                if (editingBook == null) {
+                    AppDropdownPreference(
+                        title = "账本模板",
+                        items = MasterDataRules.bookTemplateLabels,
+                        selectedIndex = templateIndex.coerceIn(0, MasterDataRules.bookTemplateLabels.lastIndex),
+                        onSelectedIndexChange = { templateIndex = it },
+                    )
+                }
+                val themeLabels = remember {
+                    listOf("跟随全局主题") + KEY_COLOR_LABELS.map { tr(it) }
+                }
+                AppDropdownPreference(
+                    title = "账本独立主题色",
+                    items = themeLabels,
+                    selectedIndex = bookTheme.coerceIn(0, themeLabels.lastIndex),
+                    onSelectedIndexChange = { bookTheme = it },
+                )
                 if (editingBook != null) {
                     SwitchPreference(
                         title = tr("book.manage.hidden"),

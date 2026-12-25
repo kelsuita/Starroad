@@ -65,6 +65,76 @@ object MasterDataRules {
     fun balanceAdjustmentDelta(targetCents: Long, currentCents: Long): Long = targetCents - currentCents
 
     fun bookCoverConfigKey(bookId: Long): String = "book_cover_$bookId"
+
+    val bookTemplateLabels: List<String> = listOf(
+        "日常账本（默认分类）",
+        "旅行出游",
+        "房屋装修",
+        "宝宝成长",
+        "个人理财",
+        "人情往来",
+    )
+
+    fun templateCategories(templateId: Int): Pair<List<Pair<String, List<String>>>, List<Pair<String, List<String>>>>? =
+        when (templateId) {
+            1 -> Pair(
+                listOf(
+                    "交通出行" to listOf("机票火车", "打车租车", "市内交通", "油费过路"),
+                    "住宿酒店" to listOf("酒店民宿", "青旅露营"),
+                    "餐饮美食" to listOf("当地美食", "饮品甜点", "零食补给"),
+                    "游玩门票" to listOf("景点门票", "演出体验", "向导跟团"),
+                    "旅行购物" to listOf("伴手礼", "日用装备", "免税购物"),
+                    "行前准备" to listOf("签证保险", "通讯漫游"),
+                ),
+                listOf(
+                    "旅行收入" to listOf("同行AA", "退票退款", "报销补贴"),
+                ),
+            )
+            2 -> Pair(
+                listOf(
+                    "硬装工程" to listOf("水电改造", "泥瓦木工", "油漆腻子", "全屋定制"),
+                    "主材建材" to listOf("瓷砖地板", "门窗卫浴", "灯具开关", "五金辅料"),
+                    "家具软装" to listOf("客厅家具", "卧室家具", "窗帘地毯", "装饰摆件"),
+                    "家电厨卫" to listOf("大家电", "小家电", "厨卫电器"),
+                    "服务杂费" to listOf("设计监理", "物业垃圾清运", "搬家保洁"),
+                ),
+                listOf(
+                    "装修收入" to listOf("退货退款", "补贴返现", "家人赞助"),
+                ),
+            )
+            3 -> Pair(
+                listOf(
+                    "饮食营养" to listOf("奶粉", "辅食零食", "营养保健"),
+                    "日常洗护" to listOf("纸尿裤", "洗护用品", "湿巾棉柔"),
+                    "服饰出行" to listOf("童装鞋帽", "推车安全座椅"),
+                    "教育娱乐" to listOf("早教托育", "绘本玩具", "游乐摄影"),
+                    "医疗健康" to listOf("疫苗体检", "门诊医药", "儿童保险"),
+                ),
+                listOf(
+                    "育儿收入" to listOf("压岁钱", "长辈红包", "生育津贴"),
+                ),
+            )
+            4 -> Pair(
+                listOf(
+                    "投资成本" to listOf("申购手续费", "交易佣金", "印花税", "投资亏损"),
+                    "保险保障" to listOf("重疾医疗", "意外寿险", "年金险"),
+                ),
+                listOf(
+                    "理财收益" to listOf("存款利息", "基金分红", "股票盈利", "债券收益", "货币基金"),
+                    "被动收入" to listOf("房租收入", "版权分红", "返现羊毛"),
+                ),
+            )
+            5 -> Pair(
+                listOf(
+                    "随礼支出" to listOf("结婚礼金", "满月百日", "乔迁之喜", "生日祝寿", "白事奠仪"),
+                    "节日红包" to listOf("春节压岁", "节日送礼", "长辈孝敬", "请客吃饭"),
+                ),
+                listOf(
+                    "收礼收入" to listOf("结婚收礼", "满月收礼", "乔迁收礼", "节日红包", "其他礼金"),
+                ),
+            )
+            else -> null
+        }
 }
 
 object CategoryDefaultsRules {
@@ -126,6 +196,8 @@ class MasterDataRepository(private val database: StarroadDatabase) {
         name: String,
         currencyId: Int = 0,
         icon: String? = null,
+        theme: Int = 0,
+        templateId: Int = 0,
         nowMs: Long = System.currentTimeMillis(),
     ): Long = withContext(Dispatchers.IO) {
         val cleanName = name.trim()
@@ -137,20 +209,69 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                     name = cleanName,
                     icon = icon,
                     currencyId = currencyId,
+                    theme = theme,
                     sortOrder = nextOrder,
                     createdAtMs = nowMs,
                 ),
             )
-            // Seed default categories with non-colliding ID offsets
+            // Seed categories with non-colliding ID offsets (template or default)
             val startBig = database.categoryDao().maxBigId() + 1L
             val startSmall = database.categoryDao().maxSmallId() + 1L
-            val (bigs, smalls) = DatabaseSeeder.defaultCategoriesForBook(
-                bookId = bookId,
-                startBigId = startBig,
-                startSmallId = startSmall,
-            )
-            database.categoryDao().insertBigAll(bigs)
-            database.categoryDao().insertSmallAll(smalls)
+            val tpl = MasterDataRules.templateCategories(templateId)
+            if (tpl == null) {
+                val (bigs, smalls) = DatabaseSeeder.defaultCategoriesForBook(
+                    bookId = bookId,
+                    startBigId = startBig,
+                    startSmallId = startSmall,
+                )
+                database.categoryDao().insertBigAll(bigs)
+                database.categoryDao().insertSmallAll(smalls)
+            } else {
+                val (defaultBigs, defaultSmalls) = DatabaseSeeder.defaultCategoriesForBook(
+                    bookId = bookId,
+                    startBigId = startBig,
+                    startSmallId = startSmall,
+                )
+                // Keep transfer / borrow / system categories from default seed, replace expense & income with template
+                val keptBigs = defaultBigs.filter { it.detailType !in 0..1 }
+                val keptBigIds = keptBigs.mapTo(HashSet()) { it.id }
+                val keptSmalls = defaultSmalls.filter { it.bigTypeId in keptBigIds }
+
+                var nextBigId = (keptBigs.maxOfOrNull { it.id } ?: startBig) + 1L
+                var nextSmallId = (keptSmalls.maxOfOrNull { it.id } ?: startSmall) + 1L
+                val tplBigs = mutableListOf<CategoryBigEntity>()
+                val tplSmalls = mutableListOf<CategorySmallEntity>()
+
+                fun addGroupList(detailType: Int, groups: List<Pair<String, List<String>>>) {
+                    groups.forEachIndexed { bIdx, (bigName, children) ->
+                        val bId = nextBigId++
+                        val tint = (bIdx % 8) + 1
+                        tplBigs += CategoryBigEntity(
+                            id = bId,
+                            bookId = bookId,
+                            name = bigName,
+                            detailType = detailType,
+                            tint = tint,
+                            sortOrder = (bIdx + 1).toLong(),
+                        )
+                        children.forEachIndexed { sIdx, smallName ->
+                            tplSmalls += CategorySmallEntity(
+                                id = nextSmallId++,
+                                bookId = bookId,
+                                bigTypeId = bId,
+                                name = smallName,
+                                detailType = detailType,
+                                tint = tint,
+                                sortOrder = (sIdx + 1).toLong(),
+                            )
+                        }
+                    }
+                }
+                addGroupList(0, tpl.first)
+                addGroupList(1, tpl.second)
+                database.categoryDao().insertBigAll(tplBigs + keptBigs)
+                database.categoryDao().insertSmallAll(tplSmalls + keptSmalls)
+            }
             // Seed default member for this book
             database.memberDao().insertMember(
                 MemberEntity(
