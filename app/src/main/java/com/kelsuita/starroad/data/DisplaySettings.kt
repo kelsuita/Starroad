@@ -36,9 +36,18 @@ object HomeQuickEntryIds {
     const val PRE = "pre"
     const val SEARCH = "search"
     const val CALENDAR = "calendar"
+    const val DETAIL_LIST = "detail_list"
+    const val ACCOUNT_CHART = "account_chart"
+    const val BACKUP = "backup"
+    const val ADD_DETAIL = "add_detail"
+    const val RECYCLE = "recycle"
+    const val SETTINGS = "settings"
 
     val defaultEntries: List<String> = listOf(BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE)
-    val all: List<String> = listOf(BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE, SEARCH, CALENDAR)
+    val all: List<String> = listOf(
+        BUDGET, TEMPLATE, CYCLE, REIMBURSE, PRE, SEARCH, CALENDAR,
+        DETAIL_LIST, ACCOUNT_CHART, BACKUP, ADD_DETAIL, RECYCLE, SETTINGS,
+    )
 }
 
 @Serializable
@@ -81,6 +90,7 @@ data class DataDisplayConfig(
     val hideSystemDetails: Boolean = true,
     val showRecordTime: Boolean = true,
     val shortDate: Boolean = false,
+    val calendarWeekStart: Int = 1, // 1=Mon .. 7=Sun
     val navOrderPreset: Int = 0, // 0: home-accounts-chart, 1: home-chart-accounts, 2: accounts-home-chart
 )
 

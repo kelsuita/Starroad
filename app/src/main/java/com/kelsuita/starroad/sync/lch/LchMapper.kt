@@ -98,6 +98,13 @@ data class ImportedLchSettings(
     val actionOptionsRow2: List<DetailActionOption>? = null,
     val creditRepayReminderEnabled: Boolean? = null,
     val excludeFromRecents: Boolean? = null,
+    val tagDefaultMulti: Boolean? = null,
+    val copyKeepTime: Boolean? = null,
+    val autoDeleteAlbumPhoto: Boolean? = null,
+    val hideTagNone: Boolean? = null,
+    val hideShopNone: Boolean? = null,
+    val borrowDueReminderEnabled: Boolean? = null,
+    val calendarWeekStart: Int? = null,
 ) {
     val syncedSettingCount: Int
         get() = listOfNotNull(
@@ -133,6 +140,13 @@ data class ImportedLchSettings(
             actionOptionsRow2,
             creditRepayReminderEnabled,
             excludeFromRecents,
+            tagDefaultMulti,
+            copyKeepTime,
+            autoDeleteAlbumPhoto,
+            hideTagNone,
+            hideShopNone,
+            borrowDueReminderEnabled,
+            calendarWeekStart,
         ).size
 
     fun mergeIntoDisplay(current: DisplaySettings): DisplaySettings {
@@ -159,6 +173,7 @@ data class ImportedLchSettings(
         val nextDataDisplay: DataDisplayConfig = current.dataDisplay.copy(
             detailStyle = nextStyle,
             shortDate = shortDate ?: current.dataDisplay.shortDate,
+            calendarWeekStart = calendarWeekStart ?: current.dataDisplay.calendarWeekStart,
             navOrderPreset = navOrderPreset ?: current.dataDisplay.navOrderPreset,
         )
         val nextFeatures: FeatureSwitches = current.features.copy(
@@ -166,6 +181,8 @@ data class ImportedLchSettings(
         )
         val nextChart: ChartHomeConfig = current.chart.copy(
             showSummary = chartShowSummary ?: current.chart.showSummary,
+            showTagNone = hideTagNone?.let { !it } ?: current.chart.showTagNone,
+            showShopNone = hideShopNone?.let { !it } ?: current.chart.showShopNone,
             cardOrder = chartCardOrder ?: current.chart.cardOrder,
         )
         return current.copy(
@@ -186,10 +203,14 @@ data class ImportedLchSettings(
         restartResetItems = restartResetItems ?: current.restartResetItems,
         actionOptionsRow1 = actionOptionsRow1 ?: current.actionOptionsRow1,
         actionOptionsRow2 = actionOptionsRow2 ?: current.actionOptionsRow2,
+        copyKeepTime = copyKeepTime ?: current.copyKeepTime,
+        tagDefaultMulti = tagDefaultMulti ?: current.tagDefaultMulti,
+        autoDeleteAlbumPhoto = autoDeleteAlbumPhoto ?: current.autoDeleteAlbumPhoto,
     )
 
     fun mergeIntoReminder(current: ReminderSettings): ReminderSettings = current.copy(
         creditRepayEnabled = creditRepayReminderEnabled ?: current.creditRepayEnabled,
+        borrowDueEnabled = borrowDueReminderEnabled ?: current.borrowDueEnabled,
     )
 
     fun mergeIntoExtension(current: ExtensionSettings): ExtensionSettings = current.copy(
@@ -521,6 +542,8 @@ object LchMapper {
                 books = r.str("books"),
                 expireDateMs = r.long("expireDate"),
                 expireShowOnly = r.boolInt("expireShowOnly"),
+                maxLimitCents = r.cents("maxLimit"),
+                showCreditFeeMark = r.boolInt("showCreditFeeMark"),
             )
         }
 
@@ -690,6 +713,9 @@ object LchMapper {
                     .ifBlank { null }
                 else -> null
             }
+            val resolvedTagIdsCsv = relTagIds.joinToString(",").ifEmpty {
+                if (resolvedTagId > 0L) resolvedTagId.toString() else ""
+            }.ifEmpty { null }
 
             val rawMemberAmount = r.str("memberAmount")
             val relMemberIds = detailMemberRel[id].orEmpty()
@@ -728,6 +754,7 @@ object LchMapper {
                 smallTypeName = r.str("itemTypeName"),
                 tagId = resolvedTagId,
                 tagName = resolvedTagName,
+                tagIds = resolvedTagIdsCsv,
                 shopId = r.long("shopId"),
                 shopName = r.str("shopName"),
                 accountId = r.long("accountId"),
@@ -849,6 +876,7 @@ object LchMapper {
                 account2Id = r.long("account2Id"),
                 tagId = tagId,
                 tagName = tagName,
+                tagIds = relTagIds.joinToString(",").ifEmpty { null },
                 shopId = shopId,
                 shopName = shopById[shopId]?.name,
                 memberId = memberId,
@@ -861,6 +889,9 @@ object LchMapper {
                 isAutoSave = r.boolInt("isAuto"),
                 sortOrder = r.long("order"),
                 createdAtMs = 0L,
+                handlingFeeCents = r.cents("handingFeeAmount"),
+                outIncludeHandlingFee = if (r.containsKey("outIncludeHandlingFee")) r.boolInt("outIncludeHandlingFee") else 1,
+                interestCents = r.cents("interest"),
             )
         }
 
@@ -895,6 +926,26 @@ object LchMapper {
             val bookId = r.long("bookId").takeIf { it > 0L }
                 ?: dataObj?.long("m")?.takeIf { it > 0L }
                 ?: (activeBookIds.minOrNull() ?: 1L)
+            val memberIds = (dataObj?.get("k") as? JsonArray)
+                ?.mapNotNull { (it as? JsonPrimitive)?.longOrNull }
+                .orEmpty()
+            val rawMemberAmount = dataObj?.str("w")?.takeIf { it.isNotBlank() }
+            val defaultMemberId = defaultMemberIdByBook[bookId]
+            val resolvedMemberAmount = when {
+                rawMemberAmount != null -> rawMemberAmount
+                memberIds.size > 1 -> buildEqualMemberAmountJson(memberIds)
+                memberIds.size == 1 && memberIds[0] != defaultMemberId -> buildEqualMemberAmountJson(memberIds)
+                else -> null
+            }
+            val rawFreq = r.int("type", default = 2)
+            val remappedFreq = when (rawFreq) {
+                5 -> 6 // Xiaoxing 5=weekdays -> Starroad 6
+                6 -> 7 // Xiaoxing 6=legal workday -> Starroad 7
+                7 -> 5 // Xiaoxing 7=custom days -> Starroad 5
+                else -> rawFreq
+            }
+            val cycleFeeCents = r.cents("handleFee").takeIf { it != 0L }
+                ?: Money.yuanToCents(dataObj?.double("n") ?: 0.0)
             val planName = remark?.takeIf { it.isNotBlank() }
                 ?: small?.name?.takeIf { it.isNotBlank() }
                 ?: big?.name?.takeIf { it.isNotBlank() }
@@ -919,7 +970,7 @@ object LchMapper {
                 shopId = shopId,
                 shopName = shopById[shopId]?.name,
                 remark = remark,
-                frequencyType = r.int("type", default = 2),
+                frequencyType = remappedFreq,
                 customIntervalDays = r.int("num", default = 1).coerceAtLeast(1),
                 startTimeMs = startTimeMs,
                 nextRunTimeMs = nextRunTimeMs,
@@ -927,7 +978,7 @@ object LchMapper {
                 endTimeMs = r.long("endTime"),
                 totalCount = r.int("executeCount"),
                 executedCount = r.int("addCount"),
-                handlingFeeCents = r.cents("handleFee"),
+                handlingFeeCents = cycleFeeCents,
                 handlingFeeMode = r.int("handleFeeType"),
                 feeInCreditLimit = r.boolInt("handleFeeInLimit"),
                 includeRemainingInAccount = if (r.boolInt("notIncludeSum") != 0) 0 else 1,
@@ -936,6 +987,16 @@ object LchMapper {
                 isDeleted = 0,
                 createdAtMs = 0L,
                 updatedAtMs = 0L,
+                isReimbursement = dataObj?.boolInt("i") ?: 0,
+                bx = dataObj?.int("j") ?: 0,
+                isPre = dataObj?.boolInt("s") ?: 0,
+                interestCents = Money.yuanToCents(dataObj?.double("r") ?: 0.0),
+                preferentialCents = Money.yuanToCents(dataObj?.double("v") ?: 0.0),
+                memberAmount = resolvedMemberAmount,
+                tagIds = tagIds.joinToString(",").ifEmpty { null },
+                overrideAccountAmountCents = Money.yuanToCents(dataObj?.double("x") ?: 0.0),
+                overrideAccount2AmountCents = Money.yuanToCents(dataObj?.double("y") ?: 0.0),
+                outIncludeHandlingFee = if (dataObj?.containsKey("o") == true) dataObj.boolInt("o") else 1,
             )
         }
 
@@ -972,7 +1033,11 @@ object LchMapper {
             val text = r.str("value")?.trim().orEmpty()
             val bookId = r.long("bookId").takeIf { it > 0L } ?: validBookId
             if (periodKey.isNotEmpty() && text.isNotEmpty()) {
-                configMap["chart_summary:$bookId:$periodKey"] = text
+                val normalized = normalizeChartSummaryKey(periodKey)
+                configMap["chart_summary:$bookId:$normalized"] = text
+                if (normalized != periodKey) {
+                    configMap["chart_summary:$bookId:$periodKey"] = text
+                }
                 chartSummaryCount++
             }
         }
@@ -1023,6 +1088,9 @@ object LchMapper {
             restartRow = records["DetailRestartConfig"].orEmpty().firstOrNull(),
             commonRemarkRows = records["CommonRemarkEntity"].orEmpty(),
         )
+        importedSettings.tagDefaultMulti?.let { flag ->
+            configMap[DatabaseSeeder.KEY_TAG_MULTI] = if (flag) "1" else "0"
+        }
 
         // Residuals: non-mapped entities (skipping Xiaoxing AutoAccounting rules per Tally migration) + raw ConfigEntity JSON
         val residuals = mutableListOf<ImportResidualEntity>()
@@ -1255,7 +1323,7 @@ object LchMapper {
             showBigCategory = kvBool("item_show_type"),
             shortDate = kvBool("date_format"),
             navOrderPreset = kvInt("bottom_bar_style")?.takeIf { it in 0..2 },
-            incomeBigCategory = kvBool("income_type"),
+            incomeBigCategory = kvBool("income_type") ?: false,
             accountSortMode = configRow?.get("accountSort")
                 ?.let { (it as? JsonPrimitive)?.intOrNull }
                 ?.takeIf { it in 0..2 },
@@ -1269,6 +1337,20 @@ object LchMapper {
             actionOptionsRow2 = actionPair?.second,
             creditRepayReminderEnabled = kvBool("notify_credit"),
             excludeFromRecents = kvBool("remove_recent"),
+            tagDefaultMulti = kvBool("tag_multi"),
+            copyKeepTime = kvBool("copy_save_time"),
+            autoDeleteAlbumPhoto = kvBool("image_auto_delete"),
+            hideTagNone = kvBool("hide_tag_none"),
+            hideShopNone = kvBool("hide_shop_none"),
+            borrowDueReminderEnabled = kvBool("notify_borrow"),
+            calendarWeekStart = kvInt("calendar_week_start")?.let { raw ->
+                when (raw) {
+                    2 -> 1 // Monday
+                    7 -> 6 // Saturday
+                    1 -> 7 // Sunday
+                    else -> null
+                }
+            },
         )
     }
 
@@ -1305,6 +1387,16 @@ object LchMapper {
         else -> null
     }
 
+    private val YEAR_KEY_REGEX = Regex("""^(\d{4})$""")
+    private val MONTH_KEY_REGEX = Regex("""^(\d{4})-(\d{1,2})$""")
+
+    internal fun normalizeChartSummaryKey(raw: String): String {
+        val t = raw.trim()
+        YEAR_KEY_REGEX.matchEntire(t)?.let { return "${it.groupValues[1]}年" }
+        MONTH_KEY_REGEX.matchEntire(t)?.let { return "${it.groupValues[1]}年${it.groupValues[2].toInt()}月" }
+        return t
+    }
+
     private fun parseHomeModuleOrder(raw: String): List<String>? = runCatching {
         val root = JSON.parseToJsonElement(raw) as? JsonObject ?: return null
         val arr = root["list"] as? JsonArray ?: return null
@@ -1315,11 +1407,11 @@ object LchMapper {
                 val order = obj.int("order", default = 0)
                 val id = when (type) {
                     0 -> HomeModuleIds.DETAIL_LIST
-                    1 -> HomeModuleIds.QUICK_ENTRY
                     2 -> HomeModuleIds.BUDGET
-                    3 -> HomeModuleIds.EXPENSE_CHART
-                    4 -> HomeModuleIds.INCOME_CHART
-                    5 -> HomeModuleIds.COMPARE_CHART
+                    3 -> HomeModuleIds.QUICK_ENTRY
+                    4 -> HomeModuleIds.EXPENSE_CHART
+                    5 -> HomeModuleIds.INCOME_CHART
+                    6 -> HomeModuleIds.COMPARE_CHART
                     7 -> HomeModuleIds.REPORT_SUMMARY
                     8 -> HomeModuleIds.TODAY_CALENDAR
                     else -> null
@@ -1361,14 +1453,12 @@ object LchMapper {
         val arr = root["list"] as? JsonArray ?: return null
         val mapped = arr.mapNotNull { el ->
             when ((el as? JsonPrimitive)?.intOrNull) {
+                0 -> HomeQuickEntryIds.CALENDAR
+                2 -> HomeQuickEntryIds.BUDGET
+                3 -> HomeQuickEntryIds.TEMPLATE
                 4 -> HomeQuickEntryIds.CYCLE
                 5, 6 -> HomeQuickEntryIds.PRE
                 7 -> HomeQuickEntryIds.REIMBURSE
-                3 -> HomeQuickEntryIds.TEMPLATE
-                2 -> HomeQuickEntryIds.BUDGET
-                8 -> HomeQuickEntryIds.SEARCH
-                9 -> HomeQuickEntryIds.CALENDAR
-                313 -> HomeQuickEntryIds.BUDGET
                 else -> null
             }
         }.distinct()
