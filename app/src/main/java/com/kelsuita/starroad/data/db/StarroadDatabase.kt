@@ -33,7 +33,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         TemplateEntity::class,
         CategoryVectorEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 abstract class StarroadDatabase : RoomDatabase() {
@@ -180,6 +180,34 @@ abstract class StarroadDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // Account extras imported from LCH
+                db.execSQL("ALTER TABLE `account` ADD COLUMN `max_limit_cents` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `account` ADD COLUMN `show_credit_fee_mark` INTEGER NOT NULL DEFAULT 0")
+                // Multi-tag support on detail / cycle_plan
+                db.execSQL("ALTER TABLE `detail` ADD COLUMN `tag_ids` TEXT")
+                db.execSQL("ALTER TABLE `detail` ADD COLUMN `out_include_handling_fee` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `tag_ids` TEXT")
+                db.execSQL("ALTER TABLE `template` ADD COLUMN `tag_ids` TEXT")
+                // Cycle plan fields from Xiaoxing CycleDetailModel
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `is_reimbursement` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `bx` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `is_pre` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `interest_cents` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `preferential_cents` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `member_amount` TEXT")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `override_account_amount_cents` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `override_account2_amount_cents` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `out_include_handling_fee` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `cycle_plan` ADD COLUMN `custom_schedule_json` TEXT")
+                // Template fee/interest fields
+                db.execSQL("ALTER TABLE `template` ADD COLUMN `handling_fee_cents` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `template` ADD COLUMN `out_include_handling_fee` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `template` ADD COLUMN `interest_cents` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         @Volatile
         private var instance: StarroadDatabase? = null
 
@@ -190,7 +218,7 @@ abstract class StarroadDatabase : RoomDatabase() {
                     StarroadDatabase::class.java,
                     DATABASE_NAME,
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .addCallback(
                         object : Callback() {
                             override fun onOpen(db: SupportSQLiteDatabase) {

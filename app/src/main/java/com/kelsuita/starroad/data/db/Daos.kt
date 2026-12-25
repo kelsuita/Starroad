@@ -73,6 +73,9 @@ interface BookDao {
     @Query("UPDATE book SET sort_order = :order WHERE id = :id")
     suspend fun updateSortOrder(id: Long, order: Long)
 
+    @Query("UPDATE book SET chart_books = :chartBooks WHERE id = :bookId")
+    suspend fun updateChartBooks(bookId: Long, chartBooks: String?)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<BookEntity>)
 
@@ -341,6 +344,9 @@ interface CategoryDao {
     @Query("UPDATE category_small SET use_count = use_count + 1 WHERE id = :smallId")
     suspend fun incrementUseCount(smallId: Long)
 
+    @Query("UPDATE category_small SET commonly_order = :order WHERE id = :id")
+    suspend fun updateCommonlyOrder(id: Long, order: Long)
+
     @Query("SELECT COUNT(*) FROM category_big WHERE book_id = :bookId")
     suspend fun countBigForBook(bookId: Long): Int
 
@@ -557,6 +563,9 @@ interface DetailDao {
     @Query("SELECT * FROM detail WHERE is_deleted = 0 AND time_ms BETWEEN :startMs AND :endMs ORDER BY time_ms DESC")
     suspend fun findActiveInTimeRange(startMs: Long, endMs: Long): List<DetailEntity>
 
+    @Query("SELECT * FROM detail WHERE book_id = :bookId AND detail_type = :detailType AND currency_rate = :rate AND is_deleted = 0 ORDER BY time_ms DESC, id DESC LIMIT 1")
+    suspend fun findLatestCompanion(bookId: Long, detailType: Int, rate: Double): DetailEntity?
+
     @Query("SELECT * FROM detail WHERE link_id = :linkId AND is_deleted = 0 ORDER BY id ASC")
     suspend fun getActiveByLinkId(linkId: Long): List<DetailEntity>
 
@@ -610,6 +619,12 @@ interface DetailDao {
 
     @Query("UPDATE detail SET is_deleted = 1, last_update_time_ms = :nowMs WHERE detail_type = 4 AND source = 5 AND cycle_id IN (:parentIds) AND is_deleted = 0")
     suspend fun softDeleteRefundChildrenForParents(parentIds: List<Long>, nowMs: Long)
+
+    @Query("DELETE FROM detail WHERE detail_type IN (0, 1) AND source = 5 AND cycle_id = :parentId AND currency_rate = -4.0")
+    suspend fun deleteRefundDiffChildren(parentId: Long)
+
+    @Query("UPDATE detail SET is_deleted = 1, last_update_time_ms = :nowMs WHERE detail_type IN (0, 1) AND source = 5 AND cycle_id IN (:parentIds) AND currency_rate = -4.0 AND is_deleted = 0")
+    suspend fun softDeleteRefundDiffChildrenForParents(parentIds: List<Long>, nowMs: Long)
 
     @Query("UPDATE detail SET book_id = :targetBookId, last_update_time_ms = :nowMs WHERE id IN (:ids)")
     suspend fun moveBookForIds(ids: List<Long>, targetBookId: Long, nowMs: Long)

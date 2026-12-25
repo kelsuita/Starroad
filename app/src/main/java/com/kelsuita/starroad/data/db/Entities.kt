@@ -160,6 +160,10 @@ data class AccountEntity(
     val expireDateMs: Long = 0,
     @ColumnInfo(name = "expire_show_only")
     val expireShowOnly: Int = 0,
+    @ColumnInfo(name = "max_limit_cents")
+    val maxLimitCents: Long = 0,
+    @ColumnInfo(name = "show_credit_fee_mark")
+    val showCreditFeeMark: Int = 0,
 )
 
 @Serializable
@@ -419,6 +423,8 @@ data class DetailEntity(
     val tagId: Long = 0,
     @ColumnInfo(name = "tag_name")
     val tagName: String? = null,
+    @ColumnInfo(name = "tag_ids")
+    val tagIds: String? = null,
     @ColumnInfo(name = "shop_id")
     val shopId: Long = 0,
     @ColumnInfo(name = "shop_name")
@@ -445,6 +451,8 @@ data class DetailEntity(
     val isNotInclude: Int = 0,
     @ColumnInfo(name = "preferential_amount_cents")
     val preferentialAmountCents: Long = 0,
+    @ColumnInfo(name = "out_include_handling_fee")
+    val outIncludeHandlingFee: Int = 1,
     @ColumnInfo(name = "bx_amount_cents")
     val bxAmountCents: Long = 0,
     @ColumnInfo(name = "bx_currency_amount_cents")
@@ -629,6 +637,8 @@ data class CyclePlanEntity(
     val tagId: Long = 0,
     @ColumnInfo(name = "tag_name")
     val tagName: String? = null,
+    @ColumnInfo(name = "tag_ids")
+    val tagIds: String? = null,
     @ColumnInfo(name = "shop_id")
     val shopId: Long = 0,
     @ColumnInfo(name = "shop_name")
@@ -669,6 +679,26 @@ data class CyclePlanEntity(
     val createdAtMs: Long = 0,
     @ColumnInfo(name = "updated_at_ms")
     val updatedAtMs: Long = 0,
+    @ColumnInfo(name = "is_reimbursement")
+    val isReimbursement: Int = 0,
+    @ColumnInfo(name = "bx")
+    val bx: Int = 0,
+    @ColumnInfo(name = "is_pre")
+    val isPre: Int = 0,
+    @ColumnInfo(name = "interest_cents")
+    val interestCents: Long = 0,
+    @ColumnInfo(name = "preferential_cents")
+    val preferentialCents: Long = 0,
+    @ColumnInfo(name = "member_amount")
+    val memberAmount: String? = null,
+    @ColumnInfo(name = "override_account_amount_cents")
+    val overrideAccountAmountCents: Long = 0,
+    @ColumnInfo(name = "override_account2_amount_cents")
+    val overrideAccount2AmountCents: Long = 0,
+    @ColumnInfo(name = "out_include_handling_fee")
+    val outIncludeHandlingFee: Int = 1,
+    @ColumnInfo(name = "custom_schedule_json")
+    val customScheduleJson: String? = null,
 )
 
 @Serializable
@@ -706,6 +736,8 @@ data class TemplateEntity(
     val tagId: Long = 0,
     @ColumnInfo(name = "tag_name")
     val tagName: String? = null,
+    @ColumnInfo(name = "tag_ids")
+    val tagIds: String? = null,
     @ColumnInfo(name = "shop_id")
     val shopId: Long = 0,
     @ColumnInfo(name = "shop_name")
@@ -730,4 +762,10 @@ data class TemplateEntity(
     val sortOrder: Long = 0,
     @ColumnInfo(name = "created_at_ms")
     val createdAtMs: Long = 0,
+    @ColumnInfo(name = "handling_fee_cents")
+    val handlingFeeCents: Long = 0,
+    @ColumnInfo(name = "out_include_handling_fee")
+    val outIncludeHandlingFee: Int = 1,
+    @ColumnInfo(name = "interest_cents")
+    val interestCents: Long = 0,
 )
