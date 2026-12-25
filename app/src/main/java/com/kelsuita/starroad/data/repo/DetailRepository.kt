@@ -7,6 +7,7 @@ import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.DatabaseSeeder
 import com.kelsuita.starroad.data.db.DetailEntity
 import com.kelsuita.starroad.data.db.DetailLinkEntity
+import com.kelsuita.starroad.data.db.LocationEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.domain.DetailForm
 import com.kelsuita.starroad.domain.DetailValidationError
@@ -246,7 +247,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                 refundAmountCents = refundBookTotal,
                 refundCurrencyAmountCents = refundCurrencyTotal,
                 refundAccountId = existing?.refundAccountId ?: 0L,
-                img = existing?.img,
+                img = form.img ?: existing?.img,
                 isPre = if (form.isPre) 1 else 0,
                 isNotInclude = if (form.isNotInclude) 1 else 0,
                 preferentialAmountCents = form.preferentialCents,
@@ -254,9 +255,13 @@ class DetailRepository(private val database: StarroadDatabase) {
                 bxCurrencyAmountCents = existing?.bxCurrencyAmountCents ?: 0L,
                 borrowDateMs = form.borrowDateMs,
                 lastUpdateTimeMs = nowMs,
-                memberAmount = encodeMemberAmount(form.memberId, bookAmount, existing?.memberAmount),
+                memberAmount = if (form.memberSplits.size >= 2) {
+                    encodeMultiMemberSplits(form.memberSplits)
+                } else {
+                    encodeMemberAmount(form.memberId, bookAmount, existing?.memberAmount)
+                },
                 linkId = if (existingSiblings.isNotEmpty()) 0L else existing?.linkId ?: 0L,
-                locationId = existing?.locationId ?: 0L,
+                locationId = if (form.locationId > 0L) form.locationId else (existing?.locationId ?: 0L),
                 createdAtMs = existing?.createdAtMs ?: nowMs,
             )
 
@@ -608,4 +613,113 @@ class DetailRepository(private val database: StarroadDatabase) {
         database.appConfigDao().put(AppConfigEntity(key, next.sorted().joinToString(",")))
         selected.size
     }
+
+    suspend fun saveLocation(
+        latitude: Double,
+        longitude: Double,
+        address: String,
+    ): Long = withContext(Dispatchers.IO) {
+        database.detailDao().insertLocation(
+            LocationEntity(
+                latitude = latitude,
+                longitude = longitude,
+                address = address,
+                addressDetail = address,
+            ),
+        )
+    }
+
+    suspend fun loadLocation(locationId: Long): LocationEntity? = withContext(Dispatchers.IO) {
+        if (locationId <= 0L) null else database.detailDao().getLocationById(locationId)
+    }
+
+    suspend fun loadLinkedGroup(linkId: Long): List<DetailEntity> = withContext(Dispatchers.IO) {
+        if (linkId <= 0L) emptyList() else database.detailDao().getActiveByLinkId(linkId)
+    }
+
+    suspend fun duplicateLinkedGroup(
+        linkId: Long,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Int = withContext(Dispatchers.IO) {
+        if (linkId <= 0L) return@withContext 0
+        database.withTransaction {
+            val group = database.detailDao().getActiveByLinkId(linkId)
+            if (group.isEmpty()) return@withTransaction 0
+            val newLinkId = database.detailDao().insertLink(DetailLinkEntity(name = "关联复制"))
+            group.forEach { d ->
+                database.detailDao().insertDetail(
+                    d.copy(
+                        id = 0L,
+                        timeMs = nowMs,
+                        linkId = newLinkId,
+                        lastUpdateTimeMs = nowMs,
+                        createdAtMs = nowMs,
+                    ),
+                )
+            }
+            group.size
+        }
+    }
+
+    /**
+     * Splits an existing detail into 2+ parts (updating the original to part[0] and inserting
+     * the remaining parts linked together in a shared [DetailLinkEntity] group).
+     */
+    suspend fun splitDetail(
+        detailId: Long,
+        parts: List<Pair<Long, String>>, // (amountCents, remark)
+        nowMs: Long = System.currentTimeMillis(),
+    ): Boolean = withContext(Dispatchers.IO) {
+        val valid = parts.filter { it.first > 0L }
+        if (valid.size < 2) return@withContext false
+        database.withTransaction {
+            val orig = database.detailDao().getById(detailId) ?: return@withTransaction false
+            val linkId = if (orig.linkId > 0L) {
+                orig.linkId
+            } else {
+                database.detailDao().insertLink(DetailLinkEntity(name = "拆分明细"))
+            }
+            val origTotal = orig.amountCents.coerceAtLeast(1L)
+            fun scaled(base: Long, partAmt: Long): Long =
+                if (orig.amountCents <= 0L) partAmt else Math.round(base.toDouble() * partAmt / origTotal)
+
+            val first = valid.first()
+            database.detailDao().updateDetail(
+                orig.copy(
+                    amountCents = first.first,
+                    currencyAmountCents = scaled(orig.currencyAmountCents, first.first),
+                    accountAmountCents = scaled(orig.accountAmountCents, first.first),
+                    accountAmount2Cents = scaled(orig.accountAmount2Cents, first.first),
+                    baseCurrencyAmountCents = first.first,
+                    remark = first.second.trim().ifBlank { orig.remark },
+                    linkId = linkId,
+                    lastUpdateTimeMs = nowMs,
+                ),
+            )
+            valid.drop(1).forEach { (amt, rmk) ->
+                database.detailDao().insertDetail(
+                    orig.copy(
+                        id = 0L,
+                        amountCents = amt,
+                        currencyAmountCents = scaled(orig.currencyAmountCents, amt),
+                        accountAmountCents = scaled(orig.accountAmountCents, amt),
+                        accountAmount2Cents = scaled(orig.accountAmount2Cents, amt),
+                        baseCurrencyAmountCents = amt,
+                        remark = rmk.trim().ifBlank { orig.remark },
+                        linkId = linkId,
+                        refundAmountCents = 0L,
+                        refundCurrencyAmountCents = 0L,
+                        lastUpdateTimeMs = nowMs,
+                        createdAtMs = nowMs,
+                    ),
+                )
+            }
+            true
+        }
+    }
+
+    private fun encodeMultiMemberSplits(splits: List<Pair<Long, Long>>): String =
+        splits.joinToString(prefix = "[", postfix = "]") { (mId, amt) ->
+            """{"memberId":$mId,"amount":${amt / 100.0}}"""
+        }
 }

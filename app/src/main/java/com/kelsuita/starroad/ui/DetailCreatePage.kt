@@ -57,8 +57,17 @@ import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
 import com.kelsuita.starroad.auto.vector.VectorConfig
 import com.kelsuita.starroad.data.AccountingSettings
 import com.kelsuita.starroad.data.DetailActionIds
+import android.Manifest
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import com.kelsuita.starroad.data.DetailActionOption
+import com.kelsuita.starroad.data.DetailMediaAndFilterStore
 import com.kelsuita.starroad.data.RestartResetKeys
+import java.io.File
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.BookEntity
@@ -180,7 +189,59 @@ internal fun DetailCreatePage(
     var selectedTagId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedShopId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedMemberId by rememberSaveable { mutableLongStateOf(0L) }
+    var memberSplits by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
+    var attachedImagePath by remember { mutableStateOf<String?>(null) }
+    var locationId by remember { mutableLongStateOf(0L) }
+    var locationAddress by remember { mutableStateOf<String?>(null) }
+    var loadedLinkId by remember { mutableLongStateOf(0L) }
+    var linkedGroupItems by remember { mutableStateOf<List<DetailEntity>>(emptyList()) }
+    var showLinkedGroupSheet by remember { mutableStateOf(false) }
+    var showSplitDialog by remember { mutableStateOf(false) }
+    val splitAmt1State = rememberTextFieldState()
+    val splitRmk1State = rememberTextFieldState()
+    val splitAmt2State = rememberTextFieldState()
+    val splitRmk2State = rememberTextFieldState()
+    var showMemberSplitSheet by remember { mutableStateOf(false) }
     var preferentialCents by rememberSaveable { mutableLongStateOf(0L) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val saved = DetailMediaAndFilterStore.copyAndCompressBillImage(
+                context = appContext,
+                uri = uri,
+                qualityMode = accountingSettings.billImageQuality,
+            )
+            if (saved != null) {
+                attachedImagePath = saved
+                onShowNotice("已添加账单图片")
+            } else {
+                onShowNotice("图片读取失败")
+            }
+        }
+    }
+
+    fun fetchAndSaveLocation() {
+        scope.launch {
+            val loc = DetailMediaAndFilterStore.resolveCurrentLocation(appContext)
+            if (loc == null) {
+                onShowNotice("无法获取当前位置，请检查定位开关")
+                return@launch
+            }
+            val savedLocId = detailRepository.saveLocation(loc.latitude, loc.longitude, loc.address)
+            locationId = savedLocId
+            locationAddress = loc.address
+            onShowNotice("已记录位置：${loc.address}")
+        }
+    }
+
+    val locationPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) fetchAndSaveLocation() else onShowNotice("未授予定位权限")
+    }
     var isPre by rememberSaveable { mutableStateOf(if (editDetailId == null) initialIsPre else false) }
     var bx by rememberSaveable {
         mutableIntStateOf(
@@ -271,6 +332,15 @@ internal fun DetailCreatePage(
                     borrowDateMs = if (d.borrowDateMs > 0L) d.borrowDateMs else System.currentTimeMillis()
                     selectedTagId = d.tagId
                     selectedShopId = d.shopId
+                    attachedImagePath = d.img
+                    locationId = d.locationId
+                    if (d.locationId > 0L) {
+                        locationAddress = detailRepository.loadLocation(d.locationId)?.address
+                    }
+                    loadedLinkId = d.linkId
+                    if (d.linkId > 0L) {
+                        linkedGroupItems = detailRepository.loadLinkedGroup(d.linkId)
+                    }
                     preferentialCents = d.preferentialAmountCents
                     isPre = d.isPre != 0
                     bx = d.bx
@@ -406,6 +476,9 @@ internal fun DetailCreatePage(
             tagId = selectedTagId,
             shopId = selectedShopId,
             memberId = selectedMemberId,
+            memberSplits = memberSplits,
+            img = attachedImagePath,
+            locationId = locationId,
             remark = remarkState.text.toString(),
             preferentialCents = preferentialCents,
             isPre = isPre,
@@ -963,6 +1036,88 @@ internal fun DetailCreatePage(
                     ActionOptionChipsRow(row1Options)
                     ActionOptionChipsRow(row2Options)
 
+                    // Extra actions: photo attachment, location, multi-member split, edit-mode split & linked group
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ActionCapsule(
+                            label = if (attachedImagePath != null) "已附图片(点此更换)" else "添加图片",
+                            selected = attachedImagePath != null,
+                            onClick = { imagePicker.launch("image/*") },
+                        )
+                        ActionCapsule(
+                            label = locationAddress?.take(14) ?: "记录位置",
+                            selected = locationId > 0L,
+                            onClick = {
+                                if (DetailMediaAndFilterStore.hasLocationPermission(appContext)) {
+                                    fetchAndSaveLocation()
+                                } else {
+                                    locationPermLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                }
+                            },
+                        )
+                        if (members.size >= 2 && detailType in 0..1) {
+                            ActionCapsule(
+                                label = if (memberSplits.size >= 2) "成员分摊(${memberSplits.size}人)" else "多成员分摊",
+                                selected = memberSplits.size >= 2,
+                                onClick = { showMemberSplitSheet = true },
+                            )
+                        }
+                        if (editDetailId != null && detailType in 0..1) {
+                            ActionCapsule(
+                                label = "拆分明细",
+                                onClick = {
+                                    val total = calcState.amountCentsOrNull() ?: 0L
+                                    val half = total / 2L
+                                    splitAmt1State.setTextAndPlaceCursorAtEnd(Money.format(half, showSymbol = false, grouping = false))
+                                    splitAmt2State.setTextAndPlaceCursorAtEnd(Money.format(total - half, showSymbol = false, grouping = false))
+                                    splitRmk1State.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
+                                    splitRmk2State.setTextAndPlaceCursorAtEnd(remarkState.text.toString())
+                                    showSplitDialog = true
+                                },
+                            )
+                        }
+                        if (loadedLinkId > 0L && linkedGroupItems.size >= 2) {
+                            ActionCapsule(
+                                label = "关联明细(${linkedGroupItems.size}笔)",
+                                selected = true,
+                                onClick = { showLinkedGroupSheet = true },
+                            )
+                        }
+                    }
+
+                    // Attached bill photo preview
+                    val imgRel = attachedImagePath
+                    if (!imgRel.isNullOrBlank()) {
+                        val bmp = remember(imgRel) {
+                            val f = File(appContext.filesDir, imgRel)
+                            if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() }.getOrNull() else null
+                        }
+                        if (bmp != null) {
+                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(10.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Image(
+                                        bitmap = bmp,
+                                        contentDescription = "账单图片",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)),
+                                    )
+                                    TextButton(
+                                        text = "移除图片",
+                                        onClick = { attachedImagePath = null },
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     // Active refunds list (when present)
                     if (refunds.isNotEmpty() && detailType in 0..1) {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
@@ -1182,6 +1337,157 @@ internal fun DetailCreatePage(
         },
         onDismiss = { showRefundDialog = false },
     )
+
+    AppDialog(
+        show = showSplitDialog,
+        title = "拆分明细（一笔拆两笔）",
+        summary = "拆分后两笔明细将自动关联在同一组内",
+        onDismissRequest = { showSplitDialog = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            SheetTextField(state = splitAmt1State, label = "第 1 笔金额（元）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(state = splitRmk1State, label = "第 1 笔备注（可选）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(state = splitAmt2State, label = "第 2 笔金额（元）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(state = splitRmk2State, label = "第 2 笔备注（可选）", useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            DialogActionRow(
+                onDismiss = { showSplitDialog = false },
+                onConfirm = {
+                    val id = editDetailId ?: return@DialogActionRow
+                    val a1 = Money.yuanStringToCents(splitAmt1State.text.toString()) ?: 0L
+                    val a2 = Money.yuanStringToCents(splitAmt2State.text.toString()) ?: 0L
+                    if (a1 <= 0L || a2 <= 0L) {
+                        onShowNotice(tr("detail.error.invalid_amount"))
+                        return@DialogActionRow
+                    }
+                    scope.launch {
+                        val ok = detailRepository.splitDetail(
+                            detailId = id,
+                            parts = listOf(a1 to splitRmk1State.text.toString(), a2 to splitRmk2State.text.toString()),
+                        )
+                        showSplitDialog = false
+                        if (ok) {
+                            onShowNotice("已拆分为 2 笔关联明细")
+                            onBack()
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    AppBottomSheet(
+        show = showLinkedGroupSheet,
+        title = "关联明细（共 ${linkedGroupItems.size} 笔）",
+        onDismissRequest = { showLinkedGroupSheet = false },
+    ) { p ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.68f)
+                .padding(start = 12.dp, end = 12.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                linkedGroupItems.forEach { item ->
+                    BasicComponent(
+                        title = item.smallTypeName.orEmpty().ifBlank { tr("common.uncategorized") },
+                        summary = listOfNotNull(
+                            dayFmt.format(Date(item.timeMs)),
+                            item.remark?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · "),
+                        endActions = {
+                            Text(
+                                text = Money.format(item.amountCents, baseCurrency?.code ?: "CNY", hidden = amountsHidden),
+                                style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                            )
+                        },
+                    )
+                }
+            }
+            Button(
+                onClick = {
+                    val lid = loadedLinkId
+                    if (lid > 0L) {
+                        scope.launch {
+                            val n = detailRepository.duplicateLinkedGroup(lid)
+                            showLinkedGroupSheet = false
+                            if (n > 0) onShowNotice("已整体复制 $n 笔关联明细至今日")
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColorsPrimary(),
+            ) {
+                Text("整体复制此关联组", color = MiuixTheme.colorScheme.onPrimary)
+            }
+        }
+    }
+
+    AppBottomSheet(
+        show = showMemberSplitSheet,
+        title = "多成员金额均摊",
+        onDismissRequest = { showMemberSplitSheet = false },
+    ) { p ->
+        val total = calcState.amountCentsOrNull() ?: 0L
+        var pickedIds by remember(showMemberSplitSheet, memberSplits) {
+            mutableStateOf(memberSplits.map { it.first }.toSet())
+        }
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.64f)
+                .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = "勾选参与分摊的成员（自动按当前总额均摊）",
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                members.filter { it.isDeleted == 0 }.forEach { m ->
+                    val checked = m.id in pickedIds
+                    BasicComponent(
+                        title = m.name,
+                        endActions = {
+                            if (checked) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                        },
+                        onClick = {
+                            pickedIds = if (checked) pickedIds - m.id else pickedIds + m.id
+                        },
+                    )
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextButton(
+                    text = "清除分摊",
+                    onClick = {
+                        memberSplits = emptyList()
+                        showMemberSplitSheet = false
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+                Button(
+                    onClick = {
+                        val list = pickedIds.toList()
+                        if (list.size >= 2 && total > 0L) {
+                            val each = total / list.size
+                            val rem = total - each * list.size
+                            memberSplits = list.mapIndexed { idx, mId -> mId to (each + if (idx == 0) rem else 0L) }
+                            selectedMemberId = list.first()
+                        } else {
+                            memberSplits = emptyList()
+                        }
+                        showMemberSplitSheet = false
+                    },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                ) {
+                    Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
+                }
+            }
+        }
+    }
 
     AppConfirmDialog(
         show = showDeleteConfirm,

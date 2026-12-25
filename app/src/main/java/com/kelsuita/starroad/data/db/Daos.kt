@@ -587,6 +587,12 @@ interface DetailDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLocations(items: List<LocationEntity>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertLocation(item: LocationEntity): Long
+
+    @Query("SELECT * FROM location WHERE id = :id LIMIT 1")
+    suspend fun getLocationById(id: Long): LocationEntity?
+
     @Query("SELECT * FROM detail WHERE detail_type = 4 AND source = 5 AND cycle_id = :parentId AND is_deleted = 0 ORDER BY time_ms ASC, id ASC")
     suspend fun getActiveRefundChildren(parentId: Long): List<DetailEntity>
 
