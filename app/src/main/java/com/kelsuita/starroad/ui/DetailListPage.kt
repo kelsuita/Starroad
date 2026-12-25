@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.InterceptBack
@@ -611,8 +612,9 @@ internal fun DetailListRow(
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
     val isExpense = detail.detailType == 0
     val isIncome = detail.detailType == 1
+    // Mirrors Xiaoxing DetailEntity.q(): isNotInclude or completed reimbursement (bx==2) renders neutral gray
     val amountColor = when {
-        detail.bx != 0 -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+        detail.isNotInclude != 0 || detail.bx == 2 -> MiuixTheme.colorScheme.onSurfaceVariantSummary
         isExpense -> expenseColor()
         isIncome -> incomeColor()
         else -> MiuixTheme.colorScheme.onSurface
@@ -650,14 +652,33 @@ internal fun DetailListRow(
         isIncome -> "+"
         else -> ""
     }
+    val hasRefund = detail.detailType in 0..1 && detail.refundAmountCents > 0L
+    val hasPreferential = isExpense && detail.preferentialAmountCents > 0L
+    val netCents = if (hasRefund) {
+        (abs(detail.amountCents) - detail.refundAmountCents).coerceAtLeast(0L)
+    } else {
+        abs(detail.amountCents)
+    }
+    val rawCents = abs(detail.amountCents) + if (hasPreferential) detail.preferentialAmountCents else 0L
+    val showRawStrikethrough = !amountsHidden && (hasPreferential || hasRefund) && rawCents > netCents
     val amtText = if (amountsHidden) {
         Money.MASKED
     } else {
         sign + Money.format(
-            abs(detail.amountCents),
+            netCents,
             currencyCode = currencyCode,
             grouping = style.useThousandSeparator,
         )
+    }
+    val rawAmtText = if (showRawStrikethrough) {
+        Money.format(
+            rawCents,
+            currencyCode = currencyCode,
+            showSymbol = false,
+            grouping = style.useThousandSeparator,
+        )
+    } else {
+        null
     }
 
     Box(
@@ -692,14 +713,57 @@ internal fun DetailListRow(
                     horizontalAlignment = Alignment.End,
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(
-                        text = amtText,
-                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                        color = amountColor,
-                        maxLines = 1,
-                    )
-                    if (detail.bx == 1 || detail.bx == 2) {
-                        ReimbursementStatusBadge(bx = detail.bx)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (rawAmtText != null) {
+                            Text(
+                                text = rawAmtText,
+                                style = MiuixTheme.textStyles.footnote1.copy(
+                                    textDecoration = TextDecoration.LineThrough,
+                                ),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                            )
+                        }
+                        Text(
+                            text = amtText,
+                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                            color = amountColor,
+                            maxLines = 1,
+                        )
+                    }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (hasPreferential) {
+                            DetailMetaPill(
+                                text = "优惠${Money.format(detail.preferentialAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden)}",
+                                color = incomeColor(),
+                            )
+                        }
+                        if (hasRefund) {
+                            DetailMetaPill(
+                                text = "已退${Money.format(detail.refundAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden)}",
+                                color = incomeColor(),
+                            )
+                        }
+                        if (detail.bx == 1 || detail.bx == 2) {
+                            ReimbursementStatusBadge(bx = detail.bx)
+                        }
+                        if (detail.isNotInclude != 0) {
+                            DetailMetaPill(
+                                text = "不计入",
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        } else if (detail.isReimbursement != 0) {
+                            DetailMetaPill(
+                                text = "不计预算",
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
                     }
                 }
             },
@@ -715,6 +779,26 @@ internal fun DetailListRow(
                     )
                 }
             },
+        )
+    }
+}
+
+@Composable
+private fun DetailMetaPill(
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+) {
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(color.copy(alpha = 0.14f))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote2.copy(fontWeight = FontWeight.Medium),
+            color = color,
+            maxLines = 1,
         )
     }
 }
