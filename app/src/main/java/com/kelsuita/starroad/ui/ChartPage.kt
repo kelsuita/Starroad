@@ -30,11 +30,13 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,6 +102,8 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
+
+private val LocalChartAnimatedKeys = staticCompositionLocalOf<MutableMap<String, Any>> { mutableMapOf() }
 
 internal data class ChartDrillRequest(
     val title: String,
@@ -187,6 +191,7 @@ internal fun ChartPage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
+    val animatedChartKeys = remember { mutableMapOf<String, Any>() }
 
     var allBooksScope by remember { mutableStateOf(false) }
     var customBookIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -392,6 +397,7 @@ internal fun ChartPage(
         )
     }
 
+    CompositionLocalProvider(LocalChartAnimatedKeys provides animatedChartKeys) {
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = pageBackground,
@@ -620,6 +626,7 @@ internal fun ChartPage(
                 }
             }
         }
+    }
     }
 
     // Book / all-books / custom multi-book scope chooser
@@ -1464,6 +1471,8 @@ private fun XiaoxingDonutChart(
     val total = remember(values) { values.sumOf { it.toDouble().coerceAtLeast(0.0) }.toFloat() }
     val trackColorArgb = MiuixTheme.colorScheme.surfaceContainerHigh.toArgb()
     val sliceColorsArgb = remember(colors) { colors.map { it.toArgb() } }
+    val animatedKeys = LocalChartAnimatedKeys.current
+    val slotKey = remember(sliceColorsArgb) { "donut_${sliceColorsArgb.hashCode()}" }
     val dataKey = remember(values, sliceColorsArgb) { values.hashCode() to sliceColorsArgb.hashCode() }
 
     AndroidView(
@@ -1512,8 +1521,8 @@ private fun XiaoxingDonutChart(
                 }
             }
             chart.data = PieData(dataSet)
-            if (chart.tag != dataKey) {
-                chart.tag = dataKey
+            if (animatedKeys[slotKey] != dataKey) {
+                animatedKeys[slotKey] = dataKey
                 chart.animateY(600, Easing.EaseInOutQuad)
             } else {
                 chart.invalidate()
@@ -1566,8 +1575,10 @@ private fun XiaoxingBezierAreaChart(
     val fillBottomArgb = lineColor.copy(alpha = 0.0f).toArgb()
     val avgLineArgb = lineColor.copy(alpha = 0.48f).toArgb()
     val highlightArgb = lineColor.copy(alpha = 0.45f).toArgb()
-    val dataKey = remember(rawValues, labels, lineColorArgb, amountsHidden) {
-        listOf(rawValues.hashCode(), labels.hashCode(), lineColorArgb, amountsHidden)
+    val animatedKeys = LocalChartAnimatedKeys.current
+    val slotKey = remember(lineColorArgb, allowNegative) { "line_${lineColorArgb}_$allowNegative" }
+    val dataKey = remember(rawValues, labels, lineColorArgb) {
+        listOf(rawValues.hashCode(), labels.hashCode(), lineColorArgb)
     }
 
     AndroidView(
@@ -1683,8 +1694,8 @@ private fun XiaoxingBezierAreaChart(
             }
 
             chart.data = LineData(dataSet)
-            if (chart.tag != dataKey) {
-                chart.tag = dataKey
+            if (animatedKeys[slotKey] != dataKey) {
+                animatedKeys[slotKey] = dataKey
                 chart.animateY(520, Easing.EaseInOutCubic)
             } else {
                 chart.invalidate()
