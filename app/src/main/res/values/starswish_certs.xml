@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Trusted Starswish signing certificate SHA-256 digests (Release + Debug) for knownSigner ContentProvider access -->
+    <string-array name="starswish_known_certs">
+        <item>F318144965BEF289B7A257438263EC7A4B9DCEC9A837D2BEA304FFA57A6F7A63</item>
+        <item>10890B74CCF2860334878C3C9AB2BD03BC2DC5FF431CAD024DE4D8D00D867FFA</item>
+    </string-array>
+</resources>
