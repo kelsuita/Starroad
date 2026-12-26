@@ -420,16 +420,18 @@ internal fun buildSettingsSearchIndex(
             flashKey = "custom_home.cover",
         ),
     )
-    add(
-        SettingsSearchEntry(
-            key = "custom_home.budget_card",
-            title = tr("custom_home.show_budget_card"),
-            subtitle = customHomeTitle,
-            keywords = listOf("预算", "预算卡片", "首页预算", "budget"),
-            route = StarroadRoute.CustomHome,
-            flashKey = "custom_home.budget_card",
-        ),
-    )
+    if (features.budget) {
+        add(
+            SettingsSearchEntry(
+                key = "custom_home.budget_card",
+                title = tr("custom_home.show_budget_card"),
+                subtitle = customHomeTitle,
+                keywords = listOf("预算", "预算卡片", "首页预算", "budget"),
+                route = StarroadRoute.CustomHome,
+                flashKey = "custom_home.budget_card",
+            ),
+        )
+    }
     add(
         SettingsSearchEntry(
             key = "theme.nav_order",
