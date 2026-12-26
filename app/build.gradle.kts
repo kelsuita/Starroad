@@ -201,6 +201,7 @@ tasks.matching { it.name.startsWith("assemble") && it.name.endsWith("Release") }
 dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
     implementation("net.lingala.zip4j:zip4j:2.12.0")
+    implementation("org.bouncycastle:bcprov-jdk18on:1.86")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.core:core-splashscreen:1.2.0")

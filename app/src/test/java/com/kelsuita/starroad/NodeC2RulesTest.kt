@@ -126,14 +126,17 @@ class NodeC2RulesTest {
     }
 
     @Test
-    fun appLockPasswordPepperLockoutAndTimeouts() {
+    fun appLockPasswordArgon2idLockoutAndTimeouts() {
         assertNull(AppLock.normalizePassword("123"))
         assertEquals("a b! 9", AppLock.normalizePassword("a b! 9"))
-        val pepper = ByteArray(32) { it.toByte() }
-        val hash = AppLock.hashPin("starroad!2026", pepper = pepper)
-        assertTrue(AppLock.verifyPin("starroad!2026", hash, pepper = pepper))
-        assertFalse(AppLock.verifyPin("wrong-pass", hash, pepper = pepper))
-        assertFalse(AppLock.verifyPin("starroad!2026", hash, pepper = null))
+        val hash1 = AppLock.hashPin("starroad!2026")
+        val hash2 = AppLock.hashPin("starroad!2026")
+        assertTrue(hash1.startsWith("argon2id\$v=19\$"))
+        assertTrue(hash1 != hash2)
+        assertTrue(AppLock.verifyPin("starroad!2026", hash1))
+        assertTrue(AppLock.verifyPin("starroad!2026", hash2))
+        assertFalse(AppLock.verifyPin("wrong-pass", hash1))
+        assertFalse(AppLock.verifyPin("starroad!2026", "v2\$120000\$abc\$def"))
 
         assertEquals(0L, AppLock.pinLockoutMillis(4))
         assertEquals(30_000L, AppLock.pinLockoutMillis(5))

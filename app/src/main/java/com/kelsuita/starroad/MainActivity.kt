@@ -57,7 +57,6 @@ import com.kelsuita.starroad.sync.ReminderNotifications
 import com.kelsuita.starroad.sync.ReminderScheduler
 import com.kelsuita.starroad.sync.WebDavBackup
 import com.kelsuita.starroad.sync.WebDavBackupScheduler
-import com.kelsuita.starroad.sync.WebDavSettings
 import com.kelsuita.starroad.ui.AppLockGate
 import com.kelsuita.starroad.ui.LocalBaseTextStyles
 import com.kelsuita.starroad.ui.LocalBlurActive
@@ -100,7 +99,6 @@ class MainActivity : ComponentActivity() {
     private var lockSettings by mutableStateOf(AppLockSettings())
     private var pausedAt = 0L
     private var quickSyncConflict by mutableStateOf<WebDavBackup?>(null)
-    private var pinPepper: ByteArray? = null
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -134,7 +132,6 @@ class MainActivity : ComponentActivity() {
 
         val app = application as StarroadApplication
         val prefs = app.preferences
-        pinPepper = WebDavSettings.pinPepper(this)
         ContextCompat.registerReceiver(
             this,
             screenOffReceiver,
@@ -340,7 +337,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onSaveLockPassword = { pw, enable ->
                                     val hash = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                        AppLock.hashPin(pw, pepper = pinPepper)
+                                        AppLock.hashPin(pw)
                                     }
                                     prefs.savePinHash(hash, pw.length, enable)
                                     if (enable) {
@@ -464,7 +461,7 @@ class MainActivity : ComponentActivity() {
     private fun verifyStoredPassword(prefs: com.kelsuita.starroad.data.PreferencesStore, candidate: String): Boolean {
         val stored = prefs.pinHash()
         if (stored.isBlank()) return false
-        return AppLock.verifyPin(candidate, stored, pepper = pinPepper)
+        return AppLock.verifyPin(candidate, stored)
     }
 
     private fun deviceBootCount(): Int = runCatching {

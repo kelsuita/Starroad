@@ -3,10 +3,8 @@ package com.kelsuita.starroad.data
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
-import javax.crypto.Mac
-import javax.crypto.SecretKeyFactory
-import javax.crypto.spec.PBEKeySpec
-import javax.crypto.spec.SecretKeySpec
+import org.bouncycastle.crypto.generators.Argon2BytesGenerator
+import org.bouncycastle.crypto.params.Argon2Parameters
 
 /** Device-local app lock options. Never written into backup archives and never restored from one. */
 data class AppLockSettings(
@@ -48,12 +46,13 @@ object AppLock {
     const val PIN_FREE_ATTEMPTS = 5
     const val PIN_WARN_ATTEMPTS = 3
 
-    private const val VERSION_LEGACY = "v1"
-    private const val VERSION_PEPPERED = "v2"
-    private const val ITERATIONS = 120_000
+    private const val ALGORITHM = "argon2id"
+    private const val ARGON2_VERSION = Argon2Parameters.ARGON2_VERSION_13
+    private const val MEMORY_KIB = 19_456 // 19 MiB (OWASP recommended mobile baseline)
+    private const val ITERATIONS = 3
+    private const val PARALLELISM = 1
     private const val SALT_BYTES = 16
-    private const val KEY_BITS = 256
-    private const val HMAC = "HmacSHA256"
+    private const val HASH_BYTES = 32
 
     fun remainingFreeAttempts(failedAttempts: Int): Int =
         (PIN_FREE_ATTEMPTS - failedAttempts).coerceAtLeast(0)
@@ -109,44 +108,47 @@ object AppLock {
     fun normalizePassword(password: String): String? =
         password.takeIf { it.length in MIN_PASSWORD_LENGTH..MAX_PASSWORD_LENGTH }
 
+    /**
+     * Hashes [pin] with Argon2id (RFC 9106) and a random 16-byte salt into a self-describing PHC
+     * string (`argon2id$v=19$m=...,t=...,p=...$<salt>$<hash>`). Independent of Android Keystore so
+     * restoring app data on another device still verifies the original password.
+     */
     fun hashPin(
         pin: String,
         random: SecureRandom = SecureRandom(),
-        pepper: ByteArray? = null,
     ): String {
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
-        val digest = derive(pin, salt, ITERATIONS)
-        val stored = if (pepper == null) digest else applyPepper(digest, pepper)
+        val digest = deriveArgon2id(pin, salt, MEMORY_KIB, ITERATIONS, PARALLELISM)
         val encoder = Base64.getEncoder()
-        val version = if (pepper == null) VERSION_LEGACY else VERSION_PEPPERED
-        return listOf(version, ITERATIONS.toString(), encoder.encodeToString(salt), encoder.encodeToString(stored))
-            .joinToString("$")
+        return listOf(
+            ALGORITHM,
+            "v=$ARGON2_VERSION",
+            "m=$MEMORY_KIB,t=$ITERATIONS,p=$PARALLELISM",
+            encoder.encodeToString(salt),
+            encoder.encodeToString(digest),
+        ).joinToString("$")
     }
 
-    fun needsPepper(stored: String): Boolean = stored.startsWith("$VERSION_LEGACY$")
-
-    fun verifyPin(pin: String, stored: String, pepper: ByteArray? = null): Boolean {
+    fun verifyPin(pin: String, stored: String): Boolean {
         val parts = stored.split("$")
-        if (parts.size != 4) return false
-        val peppered = when (parts[0]) {
-            VERSION_LEGACY -> false
-            VERSION_PEPPERED -> true
-            else -> return false
+        if (parts.size != 5 || parts[0] != ALGORITHM) return false
+        val version = parts[1].removePrefix("v=").toIntOrNull()
+        if (version != ARGON2_VERSION) return false
+        val params = parts[2].split(",").associate { entry ->
+            val kv = entry.split("=")
+            if (kv.size != 2) return false
+            kv[0] to kv[1].toIntOrNull()
         }
-        if (peppered && pepper == null) return false
-        val iterations = parts[1].toIntOrNull()?.takeIf { it in 1..1_000_000 } ?: return false
-        val salt = runCatching { Base64.getDecoder().decode(parts[2]) }.getOrNull() ?: return false
-        val expected = runCatching { Base64.getDecoder().decode(parts[3]) }.getOrNull() ?: return false
-        val base = derive(pin, salt, iterations)
-        val actual = if (peppered) applyPepper(base, pepper!!) else base
+        val memoryKiB = params["m"]?.takeIf { it in 1024..262_144 } ?: return false
+        val iterations = params["t"]?.takeIf { it in 1..20 } ?: return false
+        val parallelism = params["p"]?.takeIf { it in 1..8 } ?: return false
+        val salt = runCatching { Base64.getDecoder().decode(parts[3]) }.getOrNull()
+            ?.takeIf { it.size in 8..64 } ?: return false
+        val expected = runCatching { Base64.getDecoder().decode(parts[4]) }.getOrNull()
+            ?.takeIf { it.size == HASH_BYTES } ?: return false
+        val actual = deriveArgon2id(pin, salt, memoryKiB, iterations, parallelism)
         return MessageDigest.isEqual(expected, actual)
     }
-
-    private fun applyPepper(digest: ByteArray, pepper: ByteArray): ByteArray =
-        Mac.getInstance(HMAC).run {
-            init(SecretKeySpec(pepper, HMAC))
-            doFinal(digest)
-        }
 
     fun shouldLock(enabled: Boolean, autoLockSeconds: Int, backgroundedForMillis: Long): Boolean {
         if (!enabled) return false
@@ -155,12 +157,30 @@ object AppLock {
         return backgroundedForMillis >= autoLockSeconds.coerceAtLeast(0) * 1_000L
     }
 
-    private fun derive(pin: String, salt: ByteArray, iterations: Int): ByteArray {
-        val spec = PBEKeySpec(pin.toCharArray(), salt, iterations, KEY_BITS)
+    private fun deriveArgon2id(
+        pin: String,
+        salt: ByteArray,
+        memoryKiB: Int,
+        iterations: Int,
+        parallelism: Int,
+    ): ByteArray {
+        val passwordBytes = pin.toByteArray(Charsets.UTF_8)
         return try {
-            SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded
+            val params = Argon2Parameters.Builder(Argon2Parameters.ARGON2_id)
+                .withVersion(ARGON2_VERSION)
+                .withMemoryAsKB(memoryKiB)
+                .withIterations(iterations)
+                .withParallelism(parallelism)
+                .withSalt(salt)
+                .build()
+            val out = ByteArray(HASH_BYTES)
+            Argon2BytesGenerator().apply {
+                init(params)
+                generateBytes(passwordBytes, out, 0, out.size)
+            }
+            out
         } finally {
-            spec.clearPassword()
+            passwordBytes.fill(0)
         }
     }
 }
