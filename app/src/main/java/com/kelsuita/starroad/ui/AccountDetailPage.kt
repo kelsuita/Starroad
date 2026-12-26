@@ -1,5 +1,7 @@
 package com.kelsuita.starroad.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -107,7 +109,9 @@ internal fun AccountDetailPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
 
     val context = LocalContext.current
     var showAdjustDialog by remember { mutableStateOf(false) }
@@ -152,13 +156,17 @@ internal fun AccountDetailPage(
     }
     val yearMonthGroups = remember(relatedDetails) { DetailFilterEngine.groupByMonth(relatedDetails) }
     val unreconciledCount = remember(relatedDetails, reconciledIds) { relatedDetails.count { it.id !in reconciledIds } }
-    val trendPoints = remember(account.id, balanceCents, allDetails) {
-        AccountExtrasStore.computeAccountMonthlyTrend(account.id, balanceCents, allDetails, months = 12)
+    val trendPoints = remember(showTrendSheet, account.id, balanceCents, allDetails) {
+        if (showTrendSheet) {
+            AccountExtrasStore.computeAccountMonthlyTrend(account.id, balanceCents, allDetails, months = 12)
+        } else {
+            emptyList()
+        }
     }
     var alertConfig by remember(account.id) { mutableStateOf(AccountExtrasStore.loadBalanceAlert(context, account.id)) }
     var feeConfig by remember(account.id) { mutableStateOf(AccountExtrasStore.loadCreditFee(context, account.id)) }
-    val (yearSwipeCount, yearSwipeCents) = remember(account.id, allDetails) {
-        AccountExtrasStore.currentYearCreditUsage(account.id, allDetails)
+    val (yearSwipeCount, yearSwipeCents) = remember(account.id, account.type, allDetails) {
+        if (account.type == 2) AccountExtrasStore.currentYearCreditUsage(account.id, allDetails) else (0 to 0L)
     }
     val minAlertState = rememberTextFieldState()
     val maxAlertState = rememberTextFieldState()
@@ -583,6 +591,8 @@ internal fun AccountDetailPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
+                .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -635,6 +645,8 @@ internal fun AccountDetailPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
+                .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -687,7 +699,11 @@ internal fun BalanceTrendLineChart(
     modifier: Modifier = Modifier,
 ) {
     val textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary.toArgb()
+    val gridColor = MiuixTheme.colorScheme.dividerLine.toArgb()
     val lineArgb = lineColor.toArgb()
+    val renderKey = remember(points, textColor, gridColor, lineArgb) {
+        listOf(points, textColor, gridColor, lineArgb)
+    }
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -704,8 +720,12 @@ internal fun BalanceTrendLineChart(
             }
         },
         update = { chart ->
+            if (chart.tag == renderKey) return@AndroidView
+            chart.tag = renderKey
+            chart.setNoDataTextColor(textColor)
             chart.xAxis.textColor = textColor
             chart.axisLeft.textColor = textColor
+            chart.axisLeft.gridColor = gridColor
             chart.xAxis.valueFormatter = IndexAxisValueFormatter(points.map { it.first })
             val entries = points.mapIndexed { i, (_, cents) -> Entry(i.toFloat(), cents / 100f) }
             val ds = LineDataSet(entries, "").apply {

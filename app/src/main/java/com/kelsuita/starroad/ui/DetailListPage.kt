@@ -115,7 +115,9 @@ internal fun DetailListPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
 
     var viewMode by remember { mutableIntStateOf(0) } // 0 = month, 1 = year
     var anchorDate by remember { mutableStateOf(LocalDate.now(zone)) }
@@ -310,6 +312,7 @@ internal fun DetailListPage(
             CenteredContentBox {
                 LazyColumn(
                     state = listState,
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()

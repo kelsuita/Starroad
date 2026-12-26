@@ -87,21 +87,6 @@ internal fun DetailSearchPage(
     val scrollController = rememberLazyScrollController()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var isResumed by remember(lifecycleOwner) {
-        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-    }
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            when (event) {
-                Lifecycle.Event.ON_RESUME -> isResumed = true
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> isResumed = false
-                else -> {}
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
@@ -124,7 +109,9 @@ internal fun DetailSearchPage(
     val dayGroups = remember(results) {
         if (results.isEmpty()) emptyList() else DetailFilterEngine.groupByDay(results)
     }
-    val dayFmt = remember { DateTimeFormatter.ofPattern("yyyy-MM-dd EEEE", Locale.CHINA) }
+    val dayFmt = remember(com.kelsuita.starroad.data.Languages.current) {
+        DateTimeFormatter.ofPattern("yyyy-MM-dd EEEE", Locale.getDefault())
+    }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
 
@@ -242,13 +229,13 @@ internal fun DetailSearchPage(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 ActionCapsule(
-                                    label = "仅看退款",
+                                    label = tr("detail.search.only_refund"),
                                     selected = onlyRefunds,
                                     onClick = { onlyRefunds = !onlyRefunds },
                                 )
                                 if (criteria.activeFilterCount > 0 || onlyRefunds) {
                                     ActionCapsule(
-                                        label = "+ 保存筛选方案",
+                                        label = tr("detail.search.save_preset"),
                                         onClick = {
                                             presetNameState.setTextAndPlaceCursorAtEnd("")
                                             showSavePresetDialog = true
@@ -328,13 +315,13 @@ internal fun DetailSearchPage(
 
     AppDialog(
         show = showSavePresetDialog,
-        title = "保存为常用筛选方案",
+        title = tr("detail.search.save_preset_title"),
         onDismissRequest = { showSavePresetDialog = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTextField(
                 state = presetNameState,
-                label = "方案名称（如：本月餐饮、支付宝退款）",
+                label = tr("detail.search.save_preset_hint"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),

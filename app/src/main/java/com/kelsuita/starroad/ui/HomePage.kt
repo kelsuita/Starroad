@@ -154,7 +154,9 @@ internal fun HomePage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
     val baseCurrencyCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
     val nowMs = remember(details.size) { System.currentTimeMillis() }
     var showTemplatePicker by remember { mutableStateOf(false) }
@@ -215,8 +217,8 @@ internal fun HomePage(
         }
         Triple(hasAny, inc, exp)
     }
-    val todayLabel = remember(nowMs) {
-        SimpleDateFormat("M月d日 E", Locale.CHINA).format(Date(nowMs))
+    val todayLabel = remember(nowMs, com.kelsuita.starroad.data.Languages.current) {
+        SimpleDateFormat("M月d日 E", Locale.getDefault()).format(Date(nowMs))
     }
 
     val defaultBudget = remember(budgets) {

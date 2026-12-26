@@ -133,7 +133,9 @@ internal fun AccountsPage(
     val contentBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
 
     // Ephemeral fallback map for synthetic groups (like Hidden) not backed by account_group table.
     val ephemeralExpanded = remember { mutableStateMapOf<Long, Boolean>() }
@@ -170,17 +172,19 @@ internal fun AccountsPage(
         }
     }
 
-    val moreEntries = listOf(
-        DropdownEntry(
-            listOf(
-                DropdownItem(text = tr("account.title_new"), onClick = onOpenAddAccount),
-                DropdownItem(text = "资产走势报表", onClick = { showAssetTrendSheet = true }),
-                DropdownItem(text = tr("account.sort.title"), onClick = onOpenSortAccounts),
-                DropdownItem(text = tr("accounts.menu.hidden"), onClick = { showHiddenSheet = true }),
-                DropdownItem(text = tr("accounts.menu.expand_toggle"), onClick = ::toggleAllGroups),
+    val moreEntries = remember(com.kelsuita.starroad.data.Languages.current, displayGroups) {
+        listOf(
+            DropdownEntry(
+                listOf(
+                    DropdownItem(text = tr("account.title_new"), onClick = onOpenAddAccount),
+                    DropdownItem(text = tr("accounts.menu.asset_trend"), onClick = { showAssetTrendSheet = true }),
+                    DropdownItem(text = tr("account.sort.title"), onClick = onOpenSortAccounts),
+                    DropdownItem(text = tr("accounts.menu.hidden"), onClick = { showHiddenSheet = true }),
+                    DropdownItem(text = tr("accounts.menu.expand_toggle"), onClick = ::toggleAllGroups),
+                ),
             ),
-        ),
-    )
+        )
+    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Scaffold(
@@ -258,6 +262,7 @@ internal fun AccountsPage(
                 }
                 LazyColumn(
                     state = listState,
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()

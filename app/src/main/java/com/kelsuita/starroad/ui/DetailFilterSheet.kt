@@ -140,11 +140,12 @@ internal fun DetailFilterSheet(
                 item {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SmallTitle(tr("detail.filter.accounts"), insideMargin = PaddingValues(bottom = 6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        androidx.compose.foundation.lazy.LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            accounts.take(20).forEach { acc ->
+                            items(accounts.size, key = { accounts[it].id }) { idx ->
+                                val acc = accounts[idx]
                                 val sel = acc.id in accountIds
                                 ActionCapsule(
                                     label = acc.name,
@@ -160,11 +161,12 @@ internal fun DetailFilterSheet(
                 item {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SmallTitle(tr("detail.filter.categories"), insideMargin = PaddingValues(bottom = 6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        androidx.compose.foundation.lazy.LazyRow(
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            smallCategories.take(30).forEach { cat ->
+                            items(smallCategories.size, key = { smallCategories[it].id }) { idx ->
+                                val cat = smallCategories[idx]
                                 val sel = cat.id in smallIds
                                 ActionCapsule(
                                     label = cat.name,

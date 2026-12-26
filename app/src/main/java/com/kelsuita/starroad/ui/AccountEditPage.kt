@@ -91,39 +91,61 @@ internal fun AccountEditPage(
     val maxLimitState = rememberTextFieldState(
         existing?.maxLimitCents?.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
     )
-    var showCreditFeeMark by remember { mutableStateOf((existing?.showCreditFeeMark ?: 0) != 0) }
+    var showCreditFeeMark by remember(existing?.id) { mutableStateOf((existing?.showCreditFeeMark ?: 0) != 0) }
     val billingState = rememberTextFieldState(existing?.billingDate?.takeIf { it > 0 }?.toString().orEmpty())
     val repayState = rememberTextFieldState(existing?.repayDate?.takeIf { it > 0 }?.toString().orEmpty())
     val cardNumState = rememberTextFieldState(existing?.cardNum.orEmpty())
     val remarkState = rememberTextFieldState(existing?.remark.orEmpty())
 
-    val activeCustomTypes = remember(accounts, existing?.type) {
+    androidx.compose.runtime.LaunchedEffect(existing?.id) {
+        if (existing != null) {
+            nameState.setTextAndPlaceCursorAtEnd(existing.name)
+            creditLimitState.setTextAndPlaceCursorAtEnd(
+                existing.creditLimitCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+            )
+            maxLimitState.setTextAndPlaceCursorAtEnd(
+                existing.maxLimitCents.takeIf { it > 0L }?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
+            )
+            billingState.setTextAndPlaceCursorAtEnd(existing.billingDate.takeIf { it > 0 }?.toString().orEmpty())
+            repayState.setTextAndPlaceCursorAtEnd(existing.repayDate.takeIf { it > 0 }?.toString().orEmpty())
+            cardNumState.setTextAndPlaceCursorAtEnd(existing.cardNum.orEmpty())
+            remarkState.setTextAndPlaceCursorAtEnd(existing.remark.orEmpty())
+        }
+    }
+
+    var selectedType by remember(existing?.id, existing?.type) { mutableIntStateOf(existing?.type ?: 0) }
+    val activeCustomTypes = remember(accounts, existing?.type, selectedType) {
         buildSet {
             accounts.filter { it.isDeleted == 0 && it.type >= 100 }.forEach { add(it.type) }
             existing?.type?.takeIf { it >= 100 }?.let { add(it) }
+            selectedType.takeIf { it >= 100 }?.let { add(it) }
         }
     }
-    val customTypes = groups
-        .filter { it.id >= 100L && it.isDeleted == 0 && it.id.toInt() in activeCustomTypes }
-        .sortedBy { it.sortOrder }
-        .map { it.id.toInt() }
-    val typeOptions = buildList {
-        addAll((0..7).toList())
-        addAll(customTypes)
-        existing?.type?.takeIf { it > 0 && it !in this }?.let { add(it) }
-    }.distinct()
-    val typeLabels = typeOptions.map { type -> accountTypeLabel(type, groups) }
-    var selectedType by remember(existing?.type) { mutableIntStateOf(existing?.type ?: 0) }
+    val typeOptions = remember(groups, activeCustomTypes, existing?.type, selectedType) {
+        val customTypes = groups
+            .filter { it.id >= 100L && it.isDeleted == 0 && it.id.toInt() in activeCustomTypes }
+            .sortedBy { it.sortOrder }
+            .map { it.id.toInt() }
+        buildList {
+            addAll((0..7).toList())
+            addAll(customTypes)
+            existing?.type?.takeIf { it > 0 && it !in this }?.let { add(it) }
+            selectedType.takeIf { it >= 100 && it !in this }?.let { add(it) }
+        }.distinct()
+    }
+    val typeLabels = remember(typeOptions, groups, com.kelsuita.starroad.data.Languages.current) {
+        typeOptions.map { type -> accountTypeLabel(type, groups) }
+    }
     val selectedTypeIndex = typeOptions.indexOf(selectedType).coerceAtLeast(0)
     val curList = remember(currencies, existing?.currencyId) {
         MasterDataRules.selectableCurrencies(currencies, existing?.currencyId)
     }
-    var currencyIndex by remember(curList) {
+    var currencyIndex by remember(curList, existing?.id) {
         mutableIntStateOf(curList.indexOfFirst { it.id.toInt() == (existing?.currencyId ?: 0) }.coerceAtLeast(0))
     }
-    var recordNetAssets by remember { mutableStateOf((existing?.isRecordNetAssets ?: 1) != 0) }
-    var isHidden by remember { mutableStateOf((existing?.isHidden ?: 0) != 0) }
-    var isNotRanking by remember { mutableStateOf((existing?.isNotRanking ?: 0) != 0) }
+    var recordNetAssets by remember(existing?.id) { mutableStateOf((existing?.isRecordNetAssets ?: 1) != 0) }
+    var isHidden by remember(existing?.id) { mutableStateOf((existing?.isHidden ?: 0) != 0) }
+    var isNotRanking by remember(existing?.id) { mutableStateOf((existing?.isNotRanking ?: 0) != 0) }
     var repayDayType by remember(existing?.id, existing?.repayDayType) { mutableIntStateOf(existing?.repayDayType ?: 0) }
     var notifyType by remember(existing?.id, existing?.notifyType) { mutableIntStateOf(existing?.notifyType ?: 2) }
     var expireDateMs by remember(existing?.id, existing?.expireDateMs) { mutableLongStateOf(existing?.expireDateMs ?: 0L) }

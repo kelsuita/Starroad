@@ -62,6 +62,7 @@ import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
 internal fun CalendarPage(
@@ -117,7 +118,9 @@ internal fun CalendarPage(
         }.coerceAtLeast(1L)
     }
 
-    val selectedDayList = monthDetailsByDay[selectedDate].orEmpty().sortedByDescending { it.timeMs }
+    val selectedDayList = remember(monthDetailsByDay, selectedDate) {
+        monthDetailsByDay[selectedDate].orEmpty().sortedByDescending { it.timeMs }
+    }
 
     val weekLabels = remember(weekStart) {
         val base = listOf(
@@ -182,12 +185,12 @@ internal fun CalendarPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = "账户视图",
+                        text = tr("detail.calendar.account_view"),
                         style = MiuixTheme.textStyles.footnote1,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                     ActionCapsule(
-                        label = if (filterAccountId == 0L) "全部账户" else (accountNames[filterAccountId] ?: "全部账户"),
+                        label = if (filterAccountId == 0L) tr("detail.calendar.all_accounts") else (accountNames[filterAccountId] ?: tr("detail.calendar.all_accounts")),
                         selected = filterAccountId != 0L,
                         onClick = { showAccountDialog = true },
                     )
@@ -352,11 +355,17 @@ internal fun CalendarPage(
                         modifier = Modifier.fillMaxSize().padding(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        Box(Modifier.weight(1f)) { gridCard() }
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .verticalScroll(rememberScrollState()),
+                        ) { gridCard() }
                         LazyColumn(
                             state = scrollController.listState,
+                            overscrollEffect = null,
                             modifier = Modifier
                                 .weight(1f)
+                                .scrollEndHaptic()
                                 .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                                 .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                             contentPadding = PaddingValues(bottom = 88.dp + navBottom),
@@ -367,8 +376,10 @@ internal fun CalendarPage(
                 } else {
                     LazyColumn(
                         state = scrollController.listState,
+                        overscrollEffect = null,
                         modifier = Modifier
                             .fillMaxSize()
+                            .scrollEndHaptic()
                             .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
                             .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection),
                         contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 96.dp + navBottom),
@@ -384,7 +395,7 @@ internal fun CalendarPage(
 
     AppDialog(
         show = showAccountDialog,
-        title = "选择日历视图账户",
+        title = tr("detail.calendar.select_account"),
         onDismissRequest = { showAccountDialog = false },
     ) {
         Column(
@@ -396,7 +407,7 @@ internal fun CalendarPage(
         ) {
             SheetCard(modifier = Modifier.fillMaxWidth()) {
                 BasicComponent(
-                    title = "全部账户",
+                    title = tr("detail.calendar.all_accounts"),
                     endActions = {
                         if (filterAccountId == 0L) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
                     },
