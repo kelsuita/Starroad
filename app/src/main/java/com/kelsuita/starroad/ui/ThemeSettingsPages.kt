@@ -89,6 +89,7 @@ internal fun ThemeSettingsPage(
     onUpdateAppearance: (Appearance) -> Unit,
     onUpdateDisplay: (DisplaySettings) -> Unit,
     onBack: () -> Unit,
+    onOpenCustomFont: () -> Unit,
     onOpenNavBar: () -> Unit,
     onOpenCustomHome: () -> Unit,
     onOpenDetailStyle: () -> Unit,
@@ -230,6 +231,12 @@ internal fun ThemeSettingsPage(
                                 enabled = blurCapable,
                                 checked = blurCapable && appearance.blurEnabled,
                                 onCheckedChange = { onUpdateAppearance(appearance.copy(blurEnabled = it)) },
+                            )
+                            ArrowPreference(
+                                title = tr("theme.font"),
+                                modifier = Modifier.preferenceFlashTarget("theme.font"),
+                                summary = customFontDisplayLabel(appearance),
+                                onClick = onOpenCustomFont,
                             )
                             AppDropdownPreference(
                                 title = tr("theme.expense_income_color"),

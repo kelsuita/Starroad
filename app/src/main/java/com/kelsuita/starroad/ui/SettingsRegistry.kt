@@ -332,6 +332,16 @@ internal fun buildSettingsSearchIndex(
     )
     add(
         SettingsSearchEntry(
+            key = "theme.font",
+            title = tr("theme.font"),
+            subtitle = themeTitle,
+            keywords = listOf("字体", "自定义字体", "梦源宋体", "字重", "ttf", "otf", "font"),
+            route = StarroadRoute.CustomFont,
+            flashKey = "theme.font_select",
+        ),
+    )
+    add(
+        SettingsSearchEntry(
             key = "theme.expense_income_color",
             title = tr("theme.expense_income_color"),
             subtitle = themeTitle,
@@ -1113,6 +1123,7 @@ internal fun SettingsDetailContent(
             onUpdateAppearance = deps.onUpdateAppearance,
             onUpdateDisplay = deps.onUpdateDisplaySettings,
             onBack = onBack,
+            onOpenCustomFont = { onNavigate(StarroadRoute.CustomFont) },
             onOpenNavBar = { onNavigate(StarroadRoute.NavBarSettings) },
             onOpenCustomHome = { onNavigate(StarroadRoute.CustomHome) },
             onOpenDetailStyle = { onNavigate(StarroadRoute.DetailListStyle) },

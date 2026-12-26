@@ -313,6 +313,11 @@ internal fun StarroadApp(
             target == "detail_create" -> pushRoute(StarroadRoute.DetailCreate())
             target == "template_list" -> pushRoute(StarroadRoute.TemplateList)
             target == "detail_search" -> pushRoute(StarroadRoute.DetailSearch)
+            target == "custom_font" -> {
+                pushRoute(StarroadRoute.SettingsRoot)
+                pushRoute(StarroadRoute.ThemeSettings)
+                pushRoute(StarroadRoute.CustomFont)
+            }
             target.startsWith("account_detail:") -> target.removePrefix("account_detail:").toLongOrNull()?.let {
                 pushRoute(StarroadRoute.AccountDetail(it))
             }

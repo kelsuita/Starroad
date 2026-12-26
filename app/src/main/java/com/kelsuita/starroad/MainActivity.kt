@@ -40,6 +40,8 @@ import com.kelsuita.starroad.data.AppLock
 import com.kelsuita.starroad.data.AppLockSettings
 import com.kelsuita.starroad.data.AppUpdates
 import com.kelsuita.starroad.data.Biometrics
+import com.kelsuita.starroad.data.CustomFontManager
+import com.kelsuita.starroad.data.FontDownloads
 import com.kelsuita.starroad.data.ImageStorageCleaner
 import com.kelsuita.starroad.data.KEY_COLOR_VALUES
 import com.kelsuita.starroad.data.UpdateNotifications
@@ -57,6 +59,7 @@ import com.kelsuita.starroad.sync.WebDavBackup
 import com.kelsuita.starroad.sync.WebDavBackupScheduler
 import com.kelsuita.starroad.sync.WebDavSettings
 import com.kelsuita.starroad.ui.AppLockGate
+import com.kelsuita.starroad.ui.LocalBaseTextStyles
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalExpenseRedIncomeGreen
 import com.kelsuita.starroad.ui.LocalStockPalette
@@ -241,14 +244,30 @@ class MainActivity : ComponentActivity() {
             }
 
             val biometricAvailable = remember(resumeTick) { Biometrics.isAvailable(this@MainActivity) }
+            val customFontFamily = remember(appearance.fontMode, appearance.fontWeight, appearance.fontRevision) {
+                if (appearance.fontMode == CustomFontManager.FOLLOW_SYSTEM) {
+                    null
+                } else {
+                    CustomFontManager.load(this@MainActivity, appearance.fontMode, appearance.fontWeight)
+                }
+            }
+            val baseTextStyles = MiuixTheme.textStyles
+            val textStyles = remember(baseTextStyles, customFontFamily) {
+                if (customFontFamily != null) {
+                    CustomFontManager.applyFontFamily(baseTextStyles, customFontFamily)
+                } else {
+                    baseTextStyles
+                }
+            }
 
             CompositionLocalProvider(
                 LocalDensity provides scaledDensity,
                 LocalBlurActive provides blurActive,
                 LocalStockPalette provides stockPalette,
                 LocalExpenseRedIncomeGreen provides appearance.expenseRedIncomeGreen,
+                LocalBaseTextStyles provides baseTextStyles,
             ) {
-                MiuixTheme(controller = controller) {
+                MiuixTheme(controller = controller, textStyles = textStyles) {
                     Box(Modifier.fillMaxSize()) {
                             StarroadApp(
                                 activity = this@MainActivity,
@@ -497,6 +516,11 @@ class MainActivity : ComponentActivity() {
                     ImageStorageCleaner.cleanupOrphans(this@MainActivity, app.database)
                 } catch (_: Exception) {
                 }
+                try {
+                    CustomFontManager.clearPartials(this@MainActivity)
+                    CustomFontManager.repairSerif(this@MainActivity)
+                } catch (_: Exception) {
+                }
             }
             try {
                 app.cycleRepository.runDueCycles()
@@ -538,6 +562,10 @@ class MainActivity : ComponentActivity() {
         } else if (intent.getBooleanExtra(AppUpdates.EXTRA_OPEN_UPDATE, false)) {
             intent.removeExtra(AppUpdates.EXTRA_OPEN_UPDATE)
             AppUpdates.reopenDialog()
+        }
+        if (intent.getBooleanExtra(FontDownloads.EXTRA_OPEN_FONT_SETTINGS, false)) {
+            intent.removeExtra(FontDownloads.EXTRA_OPEN_FONT_SETTINGS)
+            pendingDeepRoute = "custom_font"
         }
         intent.getStringExtra(ReminderNotifications.EXTRA_OPEN_ROUTE)?.let { route ->
             pendingDeepRoute = route

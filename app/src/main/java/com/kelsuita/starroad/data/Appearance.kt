@@ -76,7 +76,7 @@ data class Appearance(
     val uiScale: Float = UI_SCALE_DEFAULT,
     val liquidBarBlurRadius: Int = 25,
     val amountsHidden: Boolean = false,
-    val fontMode: Int = 0, // 0 follow system, 1 custom imported font
+    val fontMode: Int = 0, // 0 follow system, 1 downloaded Dream Han Serif VF, 2 custom imported font
     val fontWeight: Int = 400,
     val customFontName: String = "",
     val fontRevision: Int = 0,

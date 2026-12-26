@@ -21,7 +21,7 @@ class PreferencesStore(context: Context) {
                         pagerInterceptionMode = it.pagerInterceptionMode.coerceIn(0, 1),
                         uiScale = normalizeUiScale(it.uiScale),
                         liquidBarBlurRadius = it.liquidBarBlurRadius.coerceIn(0, LIQUID_BAR_BLUR_MAX_PX),
-                        fontMode = it.fontMode.coerceIn(0, 1),
+                        fontMode = it.fontMode.coerceIn(0, 2),
                         fontWeight = it.fontWeight.coerceIn(100, 900),
                     )
                 }
@@ -56,7 +56,7 @@ class PreferencesStore(context: Context) {
             pagerInterceptionMode = value.pagerInterceptionMode.coerceIn(0, 1),
             uiScale = normalizeUiScale(value.uiScale),
             liquidBarBlurRadius = value.liquidBarBlurRadius.coerceIn(0, LIQUID_BAR_BLUR_MAX_PX),
-            fontMode = value.fontMode.coerceIn(0, 1),
+            fontMode = value.fontMode.coerceIn(0, 2),
             fontWeight = value.fontWeight.coerceIn(100, 900),
         )
         prefs.edit {
@@ -68,6 +68,13 @@ class PreferencesStore(context: Context) {
 
     fun setAmountsHidden(hidden: Boolean) {
         setAppearance(appearance().copy(amountsHidden = hidden))
+    }
+
+    fun cancelPendingSerifDownload(context: Context) {
+        val current = appearance()
+        if (current.fontMode == CustomFontManager.DOWNLOADED_SERIF && !CustomFontManager.serifDownloaded(context)) {
+            setAppearance(current.copy(fontMode = CustomFontManager.FOLLOW_SYSTEM))
+        }
     }
 
     fun accountingSettings(): AccountingSettings {
