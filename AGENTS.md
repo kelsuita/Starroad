@@ -8,6 +8,7 @@
 
 - **应用名称**：星程（Starroad），本地优先的 Android 个人记账应用（独立重写，参考小星记账业务体验、星愿 UI 工程风格与 Tally 自动记账能力）
 - **包名**：`com.kelsuita.starroad`
+- **许可证**：Apache License 2.0（SPDX：`Apache-2.0`，全文见根目录 `LICENSE`）
 - **构建环境**：Windows / PowerShell 5.1，Gradle `9.9.4`，`compileSdk = 37`（minor 2），`minSdk = 26`，`targetSdk = 37`，Java 21，`abiFilters = ["arm64-v8a"]`
 - **核心依赖**：
   - **UI 主框架**：Miuix `0.9.5-rc06`（`miuix-ui` / `miuix-preference` / `miuix-nav` / `miuix-blur` / `miuix-glass` / `miuix-icons-symbol`）+ `backdrop:2.0.2` + `shapes:1.2.1` + Compose `1.13.1` / `activity-compose:1.13.1`
@@ -101,7 +102,9 @@ app/src/main/java/com/kelsuita/starroad/
    - 默认汇率接口为万事达汇率（GitHub / 简中优先 Gitee `starwish-rates`），默认开启自动联网更新；中国法定工作日支持联网更新节假日数据。
    - `LchMapper` 导入小星 `.lch` 备份时跳过旧版自动记账规则表，保留通用设置项。
 
-10. **合规与文案红线**
+10. **合规、许可与文案红线**
+    - 项目采用 Apache-2.0（SPDX：`Apache-2.0`）；分发或修改时须保留版权与许可证声明、提供协议全文并标注修改过的文件。
+    - 移植自 Tally、AndroidLiquidGlass 等 Apache-2.0 项目的代码须保留原版权/许可证声明（文件头注明来源与修改），不得移除原有 SPDX 标识；新增依赖或打包资产须确认许可证兼容。
     - **禁止**在 App 的任何用户可见文案（`assets/i18n/*.json`、关于页、鸣谢页、更新日志、应用描述等）中出现“抄袭小星记账”“照搬小星”“复刻小星”或任何暗示抄袭/侵权的表述，规避版权与法律风险。
 
 ---
