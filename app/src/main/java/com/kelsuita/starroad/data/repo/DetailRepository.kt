@@ -691,6 +691,50 @@ class DetailRepository(private val database: StarroadDatabase) {
         }
     }
 
+    suspend fun batchUpdateDetails(
+        ids: Collection<Long>,
+        accountId: Long? = null,
+        tagId: Long? = null,
+        clearTag: Boolean = false,
+        shopId: Long? = null,
+        clearShop: Boolean = false,
+        remark: String? = null,
+        isNotInclude: Int? = null,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Int = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext 0
+        database.withTransaction {
+            val rows = database.detailDao().getByIds(ids.toList()).filter { it.isDeleted == 0 }
+            if (rows.isEmpty()) return@withTransaction 0
+            val resolvedTagName = tagId?.takeIf { it > 0L }?.let { database.tagDao().getById(it)?.name }
+            val resolvedShopName = shopId?.takeIf { it > 0L }?.let { database.shopDao().getById(it)?.name }
+            rows.forEach { row ->
+                var next = row.copy(lastUpdateTimeMs = nowMs)
+                if (accountId != null && accountId > 0L) {
+                    next = next.copy(accountId = accountId)
+                }
+                if (clearTag) {
+                    next = next.copy(tagId = 0L, tagName = null, tagIds = null)
+                } else if (tagId != null && tagId > 0L) {
+                    next = next.copy(tagId = tagId, tagName = resolvedTagName, tagIds = tagId.toString())
+                }
+                if (clearShop) {
+                    next = next.copy(shopId = 0L, shopName = null)
+                } else if (shopId != null && shopId > 0L) {
+                    next = next.copy(shopId = shopId, shopName = resolvedShopName)
+                }
+                if (remark != null) {
+                    next = next.copy(remark = remark.trim().ifEmpty { null })
+                }
+                if (isNotInclude != null) {
+                    next = next.copy(isNotInclude = isNotInclude)
+                }
+                database.detailDao().updateDetail(next)
+            }
+            rows.size
+        }
+    }
+
     suspend fun mergeDetails(
         ids: Collection<Long>,
         nowMs: Long = System.currentTimeMillis(),
@@ -733,16 +777,76 @@ class DetailRepository(private val database: StarroadDatabase) {
         ids: Collection<Long>,
         name: String,
         nowMs: Long = System.currentTimeMillis(),
-    ): Boolean = withContext(Dispatchers.IO) {
-        if (ids.size < 2) return@withContext false
+    ): Long? = withContext(Dispatchers.IO) {
+        if (ids.size < 2) return@withContext null
+        val cleanName = name.trim().ifBlank { "关联明细" }
         database.withTransaction {
             val rows = database.detailDao().getByIds(ids.toList()).filter { it.isDeleted == 0 }
-            if (rows.size < 2) return@withTransaction false
-            val linkId = database.detailDao().insertLink(DetailLinkEntity(name = name))
+            if (rows.size < 2) return@withTransaction null
+            val affectedOldLinks = rows.map { it.linkId }.filter { it > 0L }.distinct()
+            val linkId = database.detailDao().insertLink(DetailLinkEntity(name = cleanName))
             rows.forEach { row ->
                 database.detailDao().updateDetail(row.copy(linkId = linkId, lastUpdateTimeMs = nowMs))
             }
-            true
+            // Clean up any previous link groups left with fewer than 2 active records
+            affectedOldLinks.forEach { oldId ->
+                val remaining = database.detailDao().getActiveByLinkId(oldId)
+                if (remaining.size < 2) {
+                    if (remaining.isNotEmpty()) {
+                        database.detailDao().clearLinkIdForIds(remaining.map { it.id }, nowMs)
+                    }
+                    database.detailDao().deleteLinkById(oldId)
+                }
+            }
+            linkId
+        }
+    }
+
+    suspend fun renameLink(
+        linkId: Long,
+        newName: String,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val trimmed = newName.trim()
+        if (linkId <= 0L || trimmed.isBlank()) return@withContext false
+        val existing = database.detailDao().getLinkById(linkId) ?: return@withContext false
+        if (existing.name == "退款关联") return@withContext false
+        database.detailDao().updateLinkName(linkId, trimmed)
+        true
+    }
+
+    suspend fun unlinkAll(
+        linkId: Long,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Int = withContext(Dispatchers.IO) {
+        if (linkId <= 0L) return@withContext 0
+        database.withTransaction {
+            val active = database.detailDao().getActiveByLinkId(linkId)
+            database.detailDao().clearLinkIdByLink(linkId, nowMs)
+            database.detailDao().deleteLinkById(linkId)
+            active.size
+        }
+    }
+
+    suspend fun unlinkDetails(
+        ids: Collection<Long>,
+        nowMs: Long = System.currentTimeMillis(),
+    ): Int = withContext(Dispatchers.IO) {
+        if (ids.isEmpty()) return@withContext 0
+        database.withTransaction {
+            val rows = database.detailDao().getByIds(ids.toList()).filter { it.isDeleted == 0 && it.linkId > 0L }
+            if (rows.isEmpty()) return@withTransaction 0
+            val affectedLinks = rows.map { it.linkId }.distinct()
+            database.detailDao().clearLinkIdForIds(rows.map { it.id }, nowMs)
+            affectedLinks.forEach { linkId ->
+                val remaining = database.detailDao().getActiveByLinkId(linkId)
+                if (remaining.size < 2) {
+                    if (remaining.isNotEmpty()) {
+                        database.detailDao().clearLinkIdForIds(remaining.map { it.id }, nowMs)
+                    }
+                    database.detailDao().deleteLinkById(linkId)
+                }
+            }
+            rows.size
         }
     }
 
@@ -825,7 +929,8 @@ class DetailRepository(private val database: StarroadDatabase) {
         database.withTransaction {
             val group = database.detailDao().getActiveByLinkId(linkId)
             if (group.isEmpty()) return@withTransaction 0
-            val newLinkId = database.detailDao().insertLink(DetailLinkEntity(name = "关联复制"))
+            val origName = database.detailDao().getLinkById(linkId)?.name?.takeIf { it.isNotBlank() } ?: "关联明细"
+            val newLinkId = database.detailDao().insertLink(DetailLinkEntity(name = origName))
             group.forEach { d ->
                 database.detailDao().insertDetail(
                     d.copy(

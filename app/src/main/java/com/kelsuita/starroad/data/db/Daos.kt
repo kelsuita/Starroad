@@ -569,11 +569,35 @@ interface DetailDao {
     @Query("SELECT * FROM detail WHERE link_id = :linkId AND is_deleted = 0 ORDER BY id ASC")
     suspend fun getActiveByLinkId(linkId: Long): List<DetailEntity>
 
+    @Query("SELECT * FROM detail WHERE link_id = :linkId AND is_deleted = 0 ORDER BY time_ms DESC, id DESC")
+    fun observeActiveByLinkId(linkId: Long): Flow<List<DetailEntity>>
+
+    @Query("SELECT link_id FROM detail WHERE link_id > 0 AND is_deleted = 0 GROUP BY link_id HAVING COUNT(*) >= 2")
+    fun observeValidLinkIds(): Flow<List<Long>>
+
     @Query("SELECT * FROM detail ORDER BY id ASC")
     suspend fun getAllDetails(): List<DetailEntity>
 
     @Query("SELECT * FROM detail_link ORDER BY id ASC")
     suspend fun getAllLinks(): List<DetailLinkEntity>
+
+    @Query("SELECT * FROM detail_link WHERE id = :id LIMIT 1")
+    suspend fun getLinkById(id: Long): DetailLinkEntity?
+
+    @Query("SELECT * FROM detail_link WHERE id = :id LIMIT 1")
+    fun observeLinkById(id: Long): Flow<DetailLinkEntity?>
+
+    @Query("UPDATE detail_link SET name = :name WHERE id = :id")
+    suspend fun updateLinkName(id: Long, name: String)
+
+    @Query("DELETE FROM detail_link WHERE id = :id")
+    suspend fun deleteLinkById(id: Long)
+
+    @Query("UPDATE detail SET link_id = 0, last_update_time_ms = :nowMs WHERE id IN (:ids)")
+    suspend fun clearLinkIdForIds(ids: List<Long>, nowMs: Long)
+
+    @Query("UPDATE detail SET link_id = 0, last_update_time_ms = :nowMs WHERE link_id = :linkId AND is_deleted = 0")
+    suspend fun clearLinkIdByLink(linkId: Long, nowMs: Long)
 
     @Query("SELECT * FROM location ORDER BY id ASC")
     suspend fun getAllLocations(): List<LocationEntity>

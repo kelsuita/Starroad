@@ -899,9 +899,29 @@ internal fun LinkSettingsPage(
                         top = innerPadding.calculateTopPadding() + 8.dp,
                         bottom = 28.dp + navBarBottomPadding(),
                     ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                        ) {
+                            Text(
+                                text = tr("acct_link.tip"),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                    item {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            SwitchPreference(
+                                title = tr("acct_link.priority_view"),
+                                summary = tr("acct_link.priority_view_summary"),
+                                checked = settings.linkPriorityView,
+                                onCheckedChange = { onUpdate(settings.copy(linkPriorityView = it)) },
+                            )
                             SwitchPreference(
                                 title = tr("acct_link.auto_group"),
                                 summary = tr("acct_link.auto_group_summary"),

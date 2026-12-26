@@ -165,6 +165,7 @@ internal fun DetailCreatePage(
     detailRepository: DetailRepository,
     masterRepo: MasterDataRepository? = null,
     onOpenCategoryManage: ((Int) -> Unit)? = null,
+    onOpenLink: ((Long, Long?) -> Unit)? = null,
     onBack: () -> Unit,
     onShowNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -1825,11 +1826,15 @@ internal fun DetailCreatePage(
                     title = tr("detail.create.linked_group_entry", linkedGroupItems.size),
                     summary = tr("detail.create.linked_group_summary"),
                     startAction = {
-                        ColoredSymbolBadge(iconListView, SettingsAccents.Teal, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                        ColoredSymbolBadge(iconLink, SettingsAccents.Teal, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
                     },
                     onClick = {
                         showEditMoreSheet = false
-                        showLinkedGroupSheet = true
+                        if (onOpenLink != null) {
+                            onOpenLink(loadedLinkId, editDetailId)
+                        } else {
+                            showLinkedGroupSheet = true
+                        }
                     },
                 )
             }

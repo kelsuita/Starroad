@@ -71,6 +71,7 @@ data class AccountingSettings(
     val reimburseShowOnAccount: Boolean = true,
     val reimburseIncludeInNetAssets: Boolean = true,
     val linkAutoGroup: Boolean = true,
+    val linkPriorityView: Boolean = false,
     val initialDetailType: Int = 0, // 0 expense, 1 income, 2 transfer, 3 borrow
     val commonCategoryCount: Int = 12, // 8, 12, 16 (default 3 rows x 4 cols)
     val restartResetItems: Set<String> = RestartResetKeys.defaultSelected,
