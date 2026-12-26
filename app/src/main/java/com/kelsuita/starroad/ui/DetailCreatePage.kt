@@ -1,4 +1,4 @@
-package com.kelsuita.starroad.ui
+﻿package com.kelsuita.starroad.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -173,7 +173,6 @@ internal fun DetailCreatePage(
     val appContext = LocalContext.current.applicationContext
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
-    val modalBackdrop = LocalModalBackdrop.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
 
@@ -185,7 +184,12 @@ internal fun DetailCreatePage(
             if (editDetailId == null) (initialDetailType ?: accountingSettings.initialDetailType).coerceIn(0, 3) else 0,
         )
     } // 0..3
-    var calcState by remember { mutableStateOf(CalculatorState("0")) }
+    var calcState by rememberSaveable(
+        stateSaver = androidx.compose.runtime.saveable.Saver(
+            save = { it.expression },
+            restore = { CalculatorState(it) },
+        ),
+    ) { mutableStateOf(CalculatorState("0")) }
     var showOperators by rememberSaveable { mutableStateOf(accountingSettings.keypadShowOperatorsByDefault) }
 
     var selectedBigId by rememberSaveable { mutableLongStateOf(0L) }
@@ -199,13 +203,13 @@ internal fun DetailCreatePage(
     var overrideAccount2AmountCents by remember { mutableStateOf<Long?>(null) }
     var timeMs by rememberSaveable { mutableLongStateOf(initialDateMs ?: System.currentTimeMillis()) }
     var borrowDateMs by rememberSaveable { mutableLongStateOf(0L) }
-    var selectedTagIds by remember { mutableStateOf<List<Long>>(emptyList()) }
+    var selectedTagIds by rememberSaveable { mutableStateOf<List<Long>>(emptyList()) }
     var selectedShopId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedMemberId by rememberSaveable { mutableLongStateOf(0L) }
     var memberSplits by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
-    var attachedImagePath by remember { mutableStateOf<String?>(null) }
-    var locationId by remember { mutableLongStateOf(0L) }
-    var locationAddress by remember { mutableStateOf<String?>(null) }
+    var attachedImagePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var locationId by rememberSaveable { mutableLongStateOf(0L) }
+    var locationAddress by rememberSaveable { mutableStateOf<String?>(null) }
     var loadedLinkId by remember { mutableLongStateOf(0L) }
     var isInstallmentDetail by remember { mutableStateOf(false) }
     var linkedGroupItems by remember { mutableStateOf<List<DetailEntity>>(emptyList()) }
@@ -302,7 +306,6 @@ internal fun DetailCreatePage(
     var showDiscountDialog by remember { mutableStateOf(false) }
     var showIncludeDialog by remember { mutableStateOf(false) }
     var showCancelBxConfirm by remember { mutableStateOf(false) }
-    val discountInput = rememberTextFieldState()
     val handlingFeeInput = rememberTextFieldState()
     val interestInput = rememberTextFieldState()
     var handlingFeeDiscount by remember { mutableStateOf(false) }
@@ -410,6 +413,17 @@ internal fun DetailCreatePage(
                         names.mapNotNull { n -> tags.firstOrNull { it.name == n }?.id }
                     }
                     selectedShopId = d.shopId
+                    val parsedMembers = parseMemberAmountSplits(d.memberAmount)
+                    if (parsedMembers.size >= 2) {
+                        selectedMemberId = 0L
+                        memberSplits = parsedMembers
+                    } else if (parsedMembers.size == 1) {
+                        selectedMemberId = parsedMembers.first().first
+                        memberSplits = emptyList()
+                    } else {
+                        selectedMemberId = 0L
+                        memberSplits = emptyList()
+                    }
                     attachedImagePath = d.img
                     locationId = d.locationId
                     if (d.locationId > 0L) {
@@ -586,21 +600,24 @@ internal fun DetailCreatePage(
                         val shopName = shops.firstOrNull { it.id == selectedShopId }?.name.orEmpty()
                         val learnText = listOf(shopName, form.remark).filter { it.isNotBlank() }.joinToString(" ")
                         if (learnText.isNotBlank() && bigName.isNotBlank()) {
-                            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-                                CategoryVectorEngine.learnSample(
-                                    context = appContext,
-                                    database = StarroadDatabase.getInstance(appContext),
-                                    rawText = learnText,
-                                    detailType = detailType,
-                                    bigName = bigName,
-                                    smallName = smallName,
-                                    source = if (editDetailId != null) {
-                                        CategoryVectorEntity.SOURCE_MANUAL_FIX
-                                    } else {
-                                        CategoryVectorEntity.SOURCE_LOCAL_TX
-                                    },
-                                    detailId = res.primaryId,
-                                )
+                            val learnScope = (appContext as? com.kelsuita.starroad.StarroadApplication)?.appScope
+                            learnScope?.launch(kotlinx.coroutines.Dispatchers.IO) {
+                                runCatching {
+                                    CategoryVectorEngine.learnSample(
+                                        context = appContext,
+                                        database = StarroadDatabase.getInstance(appContext),
+                                        rawText = learnText,
+                                        detailType = detailType,
+                                        bigName = bigName,
+                                        smallName = smallName,
+                                        source = if (editDetailId != null) {
+                                            CategoryVectorEntity.SOURCE_MANUAL_FIX
+                                        } else {
+                                            CategoryVectorEntity.SOURCE_LOCAL_TX
+                                        },
+                                        detailId = res.primaryId,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1108,12 +1125,7 @@ internal fun DetailCreatePage(
                                         0 -> ActionCapsule(
                                             label = if (preferentialCents > 0L) "${tr("detail.create.chip_discount")} ${Money.format(preferentialCents, selectedCurrency?.code ?: "CNY")}" else tr("detail.create.chip_discount"),
                                             selected = preferentialCents > 0L,
-                                            onClick = {
-                                                discountInput.setTextAndPlaceCursorAtEnd(
-                                                    if (preferentialCents > 0L) Money.format(preferentialCents, showSymbol = false, grouping = false) else "",
-                                                )
-                                                showDiscountDialog = true
-                                            },
+                                            onClick = { showDiscountDialog = true },
                                         )
                                         2 -> {
                                             val curCode = selectedCurrency?.code ?: "CNY"
@@ -1141,24 +1153,22 @@ internal fun DetailCreatePage(
                                             )
                                         }
                                         3 -> {
-                                            if (selectedSmall?.name == "还款" || selectedSmall?.name == "收款") {
-                                                val curCode = selectedCurrency?.code ?: "CNY"
-                                                ActionCapsule(
-                                                    label = if (interestCents > 0L) tr("detail.create.interest_label", Money.format(interestCents, curCode)) else tr("detail.create.interest_title"),
-                                                    selected = interestCents > 0L,
-                                                    onClick = {
-                                                        val mainAmt = calcState.amountCentsOrNull() ?: 0L
-                                                        if (mainAmt <= 0L) {
-                                                            onShowNotice(tr("detail.create.need_amount"))
-                                                        } else {
-                                                            interestInput.setTextAndPlaceCursorAtEnd(
-                                                                if (interestCents > 0L) Money.format(interestCents, showSymbol = false, grouping = false) else "",
-                                                            )
-                                                            showInterestDialog = true
-                                                        }
-                                                    },
-                                                )
-                                            }
+                                            val curCode = selectedCurrency?.code ?: "CNY"
+                                            ActionCapsule(
+                                                label = if (interestCents > 0L) tr("detail.create.interest_label", Money.format(interestCents, curCode)) else tr("detail.create.interest_title"),
+                                                selected = interestCents > 0L,
+                                                onClick = {
+                                                    val mainAmt = calcState.amountCentsOrNull() ?: 0L
+                                                    if (mainAmt <= 0L) {
+                                                        onShowNotice(tr("detail.create.need_amount"))
+                                                    } else {
+                                                        interestInput.setTextAndPlaceCursorAtEnd(
+                                                            if (interestCents > 0L) Money.format(interestCents, showSymbol = false, grouping = false) else "",
+                                                        )
+                                                        showInterestDialog = true
+                                                    }
+                                                },
+                                            )
                                         }
                                         else -> Unit
                                     }
@@ -1274,14 +1284,26 @@ internal fun DetailCreatePage(
                         )
                     }
 
-                    // Attached bill photo preview
+                    // Attached bill photo preview (async downsampled off UI thread)
                     val imgRel = attachedImagePath
                     if (!imgRel.isNullOrBlank()) {
-                        val bmp = remember(imgRel) {
-                            val f = File(appContext.filesDir, imgRel)
-                            if (f.exists()) runCatching { BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() }.getOrNull() else null
+                        val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, imgRel) {
+                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                val f = File(appContext.filesDir, imgRel)
+                                if (!f.exists()) return@withContext null
+                                runCatching {
+                                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                                    BitmapFactory.decodeFile(f.absolutePath, bounds)
+                                    val maxDim = maxOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+                                    var sample = 1
+                                    while (maxDim / (sample * 2) >= 192) sample *= 2
+                                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                                    BitmapFactory.decodeFile(f.absolutePath, opts)?.asImageBitmap()
+                                }.getOrNull()
+                            }
                         }
-                        if (bmp != null) {
+                        val loadedBmp = bmp
+                        if (loadedBmp != null) {
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(10.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1289,7 +1311,7 @@ internal fun DetailCreatePage(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                 ) {
                                     Image(
-                                        bitmap = bmp,
+                                        bitmap = loadedBmp,
                                         contentDescription = tr("detail.create.bill_image"),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)),
@@ -1571,13 +1593,21 @@ internal fun DetailCreatePage(
         show = showRefundEditorSheet,
         detailType = detailType,
         mainAmountCents = calcState.amountCentsOrNull() ?: 0L,
-        existingOtherRefundsCents = refunds.filterIndexed { i, _ -> i != editingRefundIndex }.sumOf { it.amountCents },
+        existingOtherRefundsCents = remember(refunds, editingRefundIndex) {
+            refunds.filterIndexed { i, _ -> i != editingRefundIndex }.sumOf { it.amountCents }
+        },
         initialDraft = refunds.getOrNull(editingRefundIndex),
         defaultAccountId = (if (editingRefundIndex < 0) rememberedRefundAccountId.takeIf { it > 0L } else null) ?: selectedAccountId,
         currencyId = currencyId,
         currencyCode = selectedCurrency?.code ?: "CNY",
         currencies = currencies,
         accounts = accounts,
+        accountGroups = accountGroups,
+        balances = balances,
+        amountsHidden = amountsHidden,
+        onToggleAmountsHidden = onToggleAmountsHidden,
+        masterRepo = masterRepo,
+        bookId = currentBook?.id ?: 1L,
         isEditMode = editingRefundIndex in refunds.indices,
         onSave = { draft, rememberAccount ->
             val isNewRefund = editingRefundIndex !in refunds.indices
@@ -2159,6 +2189,8 @@ internal fun DetailCreatePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
+                .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -2193,14 +2225,14 @@ internal fun DetailCreatePage(
                     )
                 }
             }
-            TextField(
+            SheetTextField(
                 state = instCountState,
                 label = tr("cycle.field.total_count"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextField(
+            SheetTextField(
                 state = instFeeState,
                 label = tr("cycle.field.handling_fee"),
                 useLabelAsPlaceholder = true,
@@ -2275,882 +2307,3 @@ internal fun DetailCreatePage(
     }
 }
 
-@Composable
-private fun DetailCurrencySheet(
-    show: Boolean,
-    detailType: Int,
-    currentCurrencyId: Int,
-    currentAmountCents: Long,
-    bookCurrencyId: Int,
-    account1CurrencyId: Int,
-    account2CurrencyId: Int,
-    currencies: Map<Int, CurrencyEntity>,
-    initialBookAmountCents: Long?,
-    initialAccount1AmountCents: Long?,
-    initialAccount2AmountCents: Long?,
-    onSave: (Int, Long, Long?, Long?, Long?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val curList = remember(currencies, currentCurrencyId) {
-        MasterDataRules.selectableCurrencies(currencies.values, currentCurrencyId)
-    }
-    var draftCurId by remember(show, currentCurrencyId) { mutableIntStateOf(currentCurrencyId) }
-    val curAmtState = rememberTextFieldState()
-    val bookAmtState = rememberTextFieldState()
-    val acc1AmtState = rememberTextFieldState()
-    val acc2AmtState = rememberTextFieldState()
-
-    fun recalcConverted(fromCurId: Int, amtCents: Long) {
-        val fromRate = currencies[fromCurId]?.rate?.takeIf { it > 0.0 } ?: 1.0
-        val bookRate = currencies[bookCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
-        val acc1Rate = currencies[account1CurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
-        val acc2Rate = currencies[account2CurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
-        bookAmtState.setTextAndPlaceCursorAtEnd(
-            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, bookRate), showSymbol = false, grouping = false) else "",
-        )
-        acc1AmtState.setTextAndPlaceCursorAtEnd(
-            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, acc1Rate), showSymbol = false, grouping = false) else "",
-        )
-        acc2AmtState.setTextAndPlaceCursorAtEnd(
-            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, acc2Rate), showSymbol = false, grouping = false) else "",
-        )
-    }
-
-    LaunchedEffect(show) {
-        if (show) {
-            draftCurId = currentCurrencyId
-            curAmtState.setTextAndPlaceCursorAtEnd(
-                if (currentAmountCents > 0L) Money.format(currentAmountCents, showSymbol = false, grouping = false) else "",
-            )
-            recalcConverted(currentCurrencyId, currentAmountCents)
-            initialBookAmountCents?.takeIf { it > 0L }?.let {
-                bookAmtState.setTextAndPlaceCursorAtEnd(Money.format(it, showSymbol = false, grouping = false))
-            }
-            initialAccount1AmountCents?.takeIf { it > 0L }?.let {
-                acc1AmtState.setTextAndPlaceCursorAtEnd(Money.format(it, showSymbol = false, grouping = false))
-            }
-            initialAccount2AmountCents?.takeIf { it > 0L }?.let {
-                acc2AmtState.setTextAndPlaceCursorAtEnd(Money.format(it, showSymbol = false, grouping = false))
-            }
-        }
-    }
-
-    val draftCurCode = currencies[draftCurId]?.code ?: "CNY"
-    val bookCurCode = currencies[bookCurrencyId]?.code ?: "CNY"
-    val acc1CurCode = currencies[account1CurrencyId]?.code ?: "CNY"
-    val acc2CurCode = currencies[account2CurrencyId]?.code ?: "CNY"
-    val showBookRow = draftCurId != bookCurrencyId
-    val showAcc1Row = draftCurId != account1CurrencyId && account1CurrencyId != bookCurrencyId
-    val showAcc2Row = detailType in 2..3 && draftCurId != account2CurrencyId && account2CurrencyId != bookCurrencyId
-
-    AppBottomSheet(
-        show = show,
-        title = tr("detail.create.currency_sheet_title"),
-        onDismissRequest = onDismiss,
-    ) { p ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sheetMaxHeight(0.76f)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = p.calculateTopPadding() + 8.dp,
-                    bottom = p.calculateBottomPadding() + 20.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
-                if (curList.isNotEmpty()) {
-                    val curIdx = curList.indexOfFirst { it.id.toInt() == draftCurId }.coerceAtLeast(0)
-                    AppDropdownPreference(
-                        title = tr("detail.create.currency_label"),
-                        items = curList.map { "${it.name} (${it.code})" },
-                        selectedIndex = curIdx,
-                        onSelectedIndexChange = { idx ->
-                            val picked = curList.getOrNull(idx)?.id?.toInt() ?: return@AppDropdownPreference
-                            draftCurId = picked
-                            val curCents = Money.yuanStringToCents(curAmtState.text.toString()) ?: currentAmountCents
-                            recalcConverted(picked, curCents)
-                        },
-                    )
-                }
-            }
-            SheetTextField(
-                state = curAmtState,
-                label = tr("detail.create.amount_label", draftCurCode),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (showBookRow) {
-                SheetTextField(
-                    state = bookAmtState,
-                    label = tr("detail.create.book_amount_label", bookCurCode),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (showAcc1Row) {
-                SheetTextField(
-                    state = acc1AmtState,
-                    label = tr("detail.create.acc1_amount_label", acc1CurCode),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (showAcc2Row) {
-                SheetTextField(
-                    state = acc2AmtState,
-                    label = tr("detail.create.acc2_amount_label", acc2CurCode),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (showBookRow || showAcc1Row || showAcc2Row) {
-                Text(
-                    text = tr("detail.create.currency_hint"),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
-            }
-            Button(
-                onClick = {
-                    val nextCurAmt = Money.yuanStringToCents(curAmtState.text.toString()) ?: currentAmountCents
-                    val nextBook = if (showBookRow) Money.yuanStringToCents(bookAmtState.text.toString()) else null
-                    val nextAcc1 = if (showAcc1Row) Money.yuanStringToCents(acc1AmtState.text.toString()) else null
-                    val nextAcc2 = if (showAcc2Row) Money.yuanStringToCents(acc2AmtState.text.toString()) else null
-                    onSave(draftCurId, nextCurAmt, nextBook, nextAcc1, nextAcc2)
-                },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColorsPrimary(),
-            ) {
-                Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
-            }
-        }
-    }
-}
-
-@Composable
-private fun XiaoxingPreferentialDialog(
-    show: Boolean,
-    actualAmountCents: Long,
-    initialPreferentialCents: Long,
-    currencyCode: String,
-    onConfirm: (Long) -> Unit,
-    onInvalidRaw: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var inputMode by remember(show) { mutableIntStateOf(0) } // 0 = 优惠金额, 1 = 原价
-    val inputState = rememberTextFieldState()
-
-    LaunchedEffect(show, inputMode) {
-        if (show) {
-            val initVal = if (inputMode == 0) {
-                initialPreferentialCents.takeIf { it > 0L }
-            } else {
-                (actualAmountCents + initialPreferentialCents).takeIf { it > 0L }
-            }
-            inputState.setTextAndPlaceCursorAtEnd(
-                initVal?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
-            )
-        }
-    }
-
-    val typedCents = Money.yuanStringToCents(inputState.text.toString()) ?: 0L
-    val computedPref = if (inputMode == 0) {
-        typedCents.coerceAtLeast(0L)
-    } else {
-        (typedCents - actualAmountCents).coerceAtLeast(0L)
-    }
-    val computedRaw = actualAmountCents + computedPref
-
-    AppDialog(
-        show = show,
-        title = tr("detail.create.preferential_title"),
-        summary = tr("detail.create.preferential_summary"),
-        onDismissRequest = onDismiss,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SegmentedTypeRow(
-                tabs = listOf(tr("detail.create.preferential_tab_discount"), tr("detail.create.preferential_tab_raw")),
-                selectedIndex = inputMode,
-                onSelect = { inputMode = it },
-                insideCard = true,
-            )
-            SheetCard {
-                SheetTextField(
-                    state = inputState,
-                    label = if (inputMode == 0) tr("detail.create.preferential_input_discount", currencyCode) else tr("detail.create.preferential_input_raw"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (computedPref > 0L || actualAmountCents > 0L) {
-                Text(
-                    text = tr(
-                        "detail.create.preferential_formula",
-                        Money.format(computedPref, currencyCode),
-                        Money.format(computedRaw, currencyCode),
-                        Money.format(actualAmountCents, currencyCode),
-                    ),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.primary,
-                )
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(
-                    text = tr("detail.create.no_discount"),
-                    onClick = { onConfirm(0L) },
-                    modifier = Modifier.weight(1f),
-                )
-                DialogTextButton(
-                    text = tr("common.confirm"),
-                    onClick = {
-                        if (inputMode == 1 && typedCents > 0L && typedCents < actualAmountCents) {
-                            onInvalidRaw()
-                        } else {
-                            onConfirm(computedPref)
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AmountInputDialog(
-    show: Boolean,
-    title: String,
-    label: String,
-    state: androidx.compose.foundation.text.input.TextFieldState,
-    onConfirm: (Long?) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AppDialog(
-        show = show,
-        title = title,
-        onDismissRequest = onDismiss,
-    ) {
-        SheetCard {
-            SheetTextField(
-                state = state,
-                label = label,
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        DialogActionRow(
-            onDismiss = onDismiss,
-            onConfirm = { onConfirm(Money.yuanStringToCents(state.text.toString())) },
-        )
-    }
-}
-
-@Composable
-private fun DetailRefundListSheet(
-    show: Boolean,
-    detailType: Int,
-    mainAmountCents: Long,
-    currencyCode: String,
-    currencies: Map<Int, CurrencyEntity>,
-    refunds: List<RefundDraft>,
-    accounts: List<AccountEntity>,
-    onAddNew: () -> Unit,
-    onEdit: (Int) -> Unit,
-    onDelete: (Int) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val accountMap = remember(accounts) { accounts.associateBy { it.id } }
-    val dtFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
-    val sumCents = refunds.sumOf { it.amountCents }
-    val remainCents = (mainAmountCents - sumCents).coerceAtLeast(0L)
-    val isIncomeRefund = detailType == 1
-    val subtitle = when {
-        sumCents <= 0L -> tr("detail.create.refund_empty")
-        remainCents == 0L -> tr("detail.create.refund_full", Money.format(sumCents, currencyCode))
-        else -> tr(
-            "detail.create.refund_partial",
-            Money.format(sumCents, currencyCode),
-            Money.format(remainCents, currencyCode),
-        )
-    }
-
-    AppBottomSheet(
-        show = show,
-        title = tr("detail.create.refund_list_title"),
-        onDismissRequest = onDismiss,
-    ) { p ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sheetMaxHeight(0.75f)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = p.calculateTopPadding() + 8.dp,
-                    bottom = p.calculateBottomPadding() + 16.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = subtitle,
-                style = MiuixTheme.textStyles.footnote1,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            if (refunds.isNotEmpty()) {
-                SheetCard(insideMargin = PaddingValues(0.dp)) {
-                    refunds.forEachIndexed { idx, r ->
-                        val accObj = accountMap[r.accountId]
-                        val accName = accObj?.name ?: tr("detail.create.account")
-                        val timeText = dtFmt.format(Date(r.timeMs))
-                        val summaryLine = buildString {
-                            append(accName)
-                            append(" · ")
-                            append(timeText)
-                            if (r.remark.isNotBlank()) {
-                                append("  ")
-                                append(r.remark)
-                            }
-                            val accAmt = r.accountAmountCents ?: 0L
-                            if (accAmt > 0L) {
-                                val accCurCode = currencies[accObj?.currencyId ?: 0]?.code ?: currencyCode
-                                append(tr("detail.create.refund_account_amount", Money.format(accAmt, accCurCode)))
-                            }
-                        }
-                        val sign = if (isIncomeRefund) "-" else "+"
-                        val amtColor = if (isIncomeRefund) expenseColor() else incomeColor()
-                        BasicComponent(
-                            title = "$sign${Money.format(r.amountCents, currencyCode)}",
-                            summary = summaryLine,
-                            endActions = {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = tr("detail.create.edit"),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = amtColor,
-                                    )
-                                    Spacer(Modifier.width(4.dp))
-                                    IconButton(onClick = { onDelete(idx) }) {
-                                        Icon(iconClose, tr("common.delete"), modifier = Modifier.size(16.dp))
-                                    }
-                                }
-                            },
-                            onClick = { onEdit(idx) },
-                        )
-                    }
-                }
-            }
-            if (remainCents > 0L) {
-                Button(
-                    onClick = onAddNew,
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(tr("detail.create.add_refund"), color = MiuixTheme.colorScheme.onPrimary)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DetailRefundEditorSheet(
-    show: Boolean,
-    detailType: Int,
-    mainAmountCents: Long,
-    existingOtherRefundsCents: Long,
-    initialDraft: RefundDraft?,
-    defaultAccountId: Long,
-    currencyId: Int,
-    currencyCode: String,
-    currencies: Map<Int, CurrencyEntity>,
-    accounts: List<AccountEntity>,
-    isEditMode: Boolean,
-    onSave: (RefundDraft, Boolean) -> Unit,
-    onDelete: () -> Unit,
-    onError: (String) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val activeAccounts = remember(accounts) { accounts.filter { it.isDeleted == 0 && it.isHidden == 0 } }
-    val maxAllowedCents = (mainAmountCents - existingOtherRefundsCents).coerceAtLeast(0L)
-    val amountState = rememberTextFieldState()
-    val remarkState = rememberTextFieldState()
-    val accountAmountState = rememberTextFieldState()
-    var accountId by remember { mutableLongStateOf(defaultAccountId) }
-    var refundTimeMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var rememberAccount by remember { mutableStateOf(false) }
-    var showAccountChooser by remember { mutableStateOf(false) }
-    var showRefundDatePicker by remember { mutableStateOf(false) }
-    val dtFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
-
-    LaunchedEffect(show, initialDraft, defaultAccountId, maxAllowedCents) {
-        if (show) {
-            val initAmt = initialDraft?.amountCents ?: maxAllowedCents
-            amountState.setTextAndPlaceCursorAtEnd(
-                if (initAmt > 0L) Money.format(initAmt, showSymbol = false, grouping = false) else "",
-            )
-            remarkState.setTextAndPlaceCursorAtEnd(initialDraft?.remark.orEmpty())
-            accountId = initialDraft?.accountId?.takeIf { it > 0L }
-                ?: defaultAccountId.takeIf { it > 0L }
-                ?: activeAccounts.firstOrNull()?.id
-                ?: 0L
-            refundTimeMs = initialDraft?.timeMs ?: System.currentTimeMillis()
-            rememberAccount = false
-            showAccountChooser = false
-            showRefundDatePicker = false
-        }
-    }
-
-    val selectedAcc = accounts.firstOrNull { it.id == accountId }
-    val selectedAccountName = selectedAcc?.name ?: tr("detail.refund.select_account")
-    val isIncomeRefund = detailType == 1
-    val accountCurCode = currencies[selectedAcc?.currencyId ?: 0]?.code ?: currencyCode
-    val crossCurrency = (selectedAcc?.currencyId ?: 0) != currencyId
-
-    LaunchedEffect(show, accountId, crossCurrency) {
-        if (show && crossCurrency) {
-            val stored = initialDraft?.accountAmountCents?.takeIf { it > 0L }
-            if (stored != null) {
-                accountAmountState.setTextAndPlaceCursorAtEnd(
-                    Money.format(stored, showSymbol = false, grouping = false),
-                )
-            } else if (accountAmountState.text.isEmpty()) {
-                val amt = Money.yuanStringToCents(amountState.text.toString()) ?: 0L
-                if (amt > 0L) {
-                    val fromRate = currencies[currencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
-                    val toRate = currencies[selectedAcc?.currencyId ?: 0]?.rate?.takeIf { it > 0.0 } ?: 1.0
-                    val conv = Money.convert(amt, fromRate, toRate)
-                    accountAmountState.setTextAndPlaceCursorAtEnd(
-                        Money.format(conv, showSymbol = false, grouping = false),
-                    )
-                }
-            }
-        }
-    }
-
-    AppBottomSheet(
-        show = show,
-        title = if (isEditMode) tr("detail.refund.edit_title") else tr("detail.refund.new_title"),
-        onDismissRequest = onDismiss,
-    ) { p ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sheetMaxHeight(0.8f)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = p.calculateTopPadding() + 8.dp,
-                    bottom = p.calculateBottomPadding() + 16.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            SheetCard {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SheetTextField(
-                        state = amountState,
-                        label = tr("detail.refund.amount_label", currencyCode, Money.format(maxAllowedCents, currencyCode)),
-                        useLabelAsPlaceholder = true,
-                        lineLimits = TextFieldLineLimits.SingleLine,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (crossCurrency) {
-                        SheetTextField(
-                            state = accountAmountState,
-                            label = tr("detail.refund.account_amount_label", accountCurCode),
-                            useLabelAsPlaceholder = true,
-                            lineLimits = TextFieldLineLimits.SingleLine,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
-            }
-            SheetCard(insideMargin = PaddingValues(0.dp)) {
-                BasicComponent(
-                    title = if (isIncomeRefund) tr("detail.refund.pay_account") else tr("detail.refund.refund_account"),
-                    endActions = {
-                        Text(selectedAccountName, color = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                    },
-                    onClick = { showAccountChooser = !showAccountChooser },
-                )
-                if (showAccountChooser) {
-                    activeAccounts.forEach { acc ->
-                        BasicComponent(
-                            title = acc.name,
-                            endActions = {
-                                if (acc.id == accountId) {
-                                    Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
-                                }
-                            },
-                            onClick = {
-                                accountId = acc.id
-                                accountAmountState.setTextAndPlaceCursorAtEnd("")
-                                showAccountChooser = false
-                            },
-                        )
-                    }
-                }
-                BasicComponent(
-                    title = tr("detail.refund.time"),
-                    endActions = {
-                        Text(dtFmt.format(Date(refundTimeMs)), color = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                    },
-                    onClick = { showRefundDatePicker = true },
-                )
-            }
-            SheetCard {
-                SheetTextField(
-                    state = remarkState,
-                    label = tr("detail.refund.remark"),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (!isEditMode) {
-                SheetCard(insideMargin = PaddingValues(0.dp)) {
-                    BasicComponent(
-                        title = if (isIncomeRefund) tr("detail.refund.remember_pay") else tr("detail.refund.remember_refund"),
-                        summary = tr("detail.refund.remember_summary"),
-                        endActions = {
-                            Switch(
-                                checked = rememberAccount,
-                                onCheckedChange = { rememberAccount = it },
-                            )
-                        },
-                        onClick = { rememberAccount = !rememberAccount },
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (isEditMode) {
-                    TextButton(
-                        text = tr("common.delete"),
-                        onClick = onDelete,
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    TextButton(
-                        text = tr("common.cancel"),
-                        onClick = onDismiss,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Button(
-                    onClick = {
-                        val cents = Money.yuanStringToCents(amountState.text.toString())
-                        val accAmtCents = if (crossCurrency) {
-                            Money.yuanStringToCents(accountAmountState.text.toString())
-                        } else {
-                            null
-                        }
-                        when {
-                            cents == null || cents <= 0L -> onError(tr("detail.error.invalid_refund"))
-                            cents > maxAllowedCents -> onError(tr("detail.error.refund_exceeds"))
-                            accountId <= 0L -> onError(tr("detail.refund.error_account"))
-                            crossCurrency && (accAmtCents == null || accAmtCents <= 0L) -> onError(tr("detail.refund.error_account_amount"))
-                            else -> onSave(
-                                RefundDraft(
-                                    amountCents = cents,
-                                    accountId = accountId,
-                                    timeMs = refundTimeMs,
-                                    remark = remarkState.text.toString().trim(),
-                                    currencyId = currencyId,
-                                    accountAmountCents = accAmtCents,
-                                ),
-                                rememberAccount,
-                            )
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    modifier = Modifier.weight(1f),
-                ) {
-                    Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
-                }
-            }
-        }
-    }
-
-    DateTimePickerSheet(
-        show = showRefundDatePicker,
-        initialTimeMs = refundTimeMs,
-        initialTab = 0,
-        onConfirm = { picked ->
-            refundTimeMs = picked
-            showRefundDatePicker = false
-        },
-        onDismiss = { showRefundDatePicker = false },
-    )
-}
-
-@Composable
-private fun DetailTagPickerSheet(
-    show: Boolean,
-    tags: List<TagEntity>,
-    selectedIds: List<Long>,
-    multiSelect: Boolean,
-    masterRepo: MasterDataRepository? = null,
-    bookId: Long = 1L,
-    onShowNotice: (String) -> Unit = {},
-    onConfirm: (List<Long>) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    var draftIds by remember(show, selectedIds) { mutableStateOf(selectedIds) }
-    var showAddDialog by remember { mutableStateOf(false) }
-    val newNameState = rememberTextFieldState()
-    AppBottomSheet(
-        show = show,
-        title = if (multiSelect) tr("picker.tag.title_multi") else tr("picker.tag.title"),
-        onDismissRequest = onDismiss,
-        endAction = if (multiSelect && draftIds.isNotEmpty()) {
-            {
-                SheetTextAction(
-                    text = tr("detail.tag.clear"),
-                    icon = iconClose,
-                    onClick = { draftIds = emptyList() },
-                )
-            }
-        } else {
-            null
-        },
-    ) { p ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sheetMaxHeight(0.68f)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = p.calculateTopPadding() + 8.dp,
-                    bottom = p.calculateBottomPadding() + 16.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            SheetCard(insideMargin = PaddingValues(0.dp)) {
-                BasicComponent(
-                    title = tr("detail.tag.none"),
-                    endActions = {
-                        val none = if (multiSelect) draftIds.isEmpty() else selectedIds.isEmpty()
-                        if (none) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
-                    },
-                    onClick = {
-                        if (multiSelect) {
-                            draftIds = emptyList()
-                        } else {
-                            onConfirm(emptyList())
-                            onDismiss()
-                        }
-                    },
-                )
-                tags.forEach { tag ->
-                    val checked = if (multiSelect) tag.id in draftIds else tag.id in selectedIds
-                    BasicComponent(
-                        title = tag.name,
-                        endActions = {
-                            if (checked) {
-                                if (multiSelect) {
-                                    Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
-                                } else {
-                                    Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
-                                }
-                            }
-                        },
-                        onClick = {
-                            if (multiSelect) {
-                                draftIds = if (tag.id in draftIds) draftIds - tag.id else draftIds + tag.id
-                            } else {
-                                onConfirm(if (tag.id in selectedIds) emptyList() else listOf(tag.id))
-                                onDismiss()
-                            }
-                        },
-                    )
-                }
-                if (masterRepo != null) {
-                    BasicComponent(
-                        title = tr("detail.picker.add_tag"),
-                        startAction = {
-                            Icon(iconAdd, null, tint = MiuixTheme.colorScheme.primary)
-                        },
-                        onClick = {
-                            newNameState.setTextAndPlaceCursorAtEnd("")
-                            showAddDialog = true
-                        },
-                    )
-                }
-            }
-            if (multiSelect) {
-                Button(
-                    onClick = {
-                        onConfirm(draftIds)
-                        onDismiss()
-                    },
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
-                }
-            }
-        }
-    }
-    AppDialog(
-        show = showAddDialog,
-        title = tr("detail.picker.add_tag"),
-        onDismissRequest = { showAddDialog = false },
-    ) {
-        SheetCard {
-            SheetTextField(
-                state = newNameState,
-                label = tr("detail.picker.tag_name"),
-                useLabelAsPlaceholder = true,
-                lineLimits = TextFieldLineLimits.SingleLine,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-        DialogActionRow(
-            onDismiss = { showAddDialog = false },
-            onConfirm = {
-                val name = newNameState.text.toString().trim()
-                val repo = masterRepo ?: return@DialogActionRow
-                if (name.isEmpty()) return@DialogActionRow
-                scope.launch {
-                    val newId = repo.saveTag(TagEntity(bookId = bookId, name = name))
-                    showAddDialog = false
-                    if (newId > 0L) {
-                        onShowNotice(tr("common.saved"))
-                        if (multiSelect) {
-                            draftIds = (draftIds + newId).distinct()
-                            onConfirm(draftIds)
-                        } else {
-                            onConfirm(listOf(newId))
-                            onDismiss()
-                        }
-                    }
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun DetailMemberPickerSheet(
-    show: Boolean,
-    members: List<MemberEntity>,
-    selectedMemberId: Long,
-    memberSplits: List<Pair<Long, Long>>,
-    onSelectSingle: (Long) -> Unit,
-    onOpenMultiSplit: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    AppBottomSheet(
-        show = show,
-        title = tr("picker.member.title"),
-        onDismissRequest = onDismiss,
-    ) { p ->
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .sheetMaxHeight(0.68f)
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = p.calculateTopPadding() + 8.dp,
-                    bottom = p.calculateBottomPadding() + 16.dp,
-                ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            if (members.size >= 2) {
-                SheetCard(insideMargin = PaddingValues(0.dp)) {
-                    BasicComponent(
-                        title = if (memberSplits.size >= 2) tr("detail.member.multi_split_selected", memberSplits.size) else tr("detail.member.multi_split"),
-                        summary = tr("detail.member.multi_split_summary"),
-                        startAction = {
-                            ColoredSymbolBadge(iconMembers, SettingsAccents.Teal, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
-                        },
-                        endActions = {
-                            Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                        },
-                        onClick = {
-                            onDismiss()
-                            onOpenMultiSplit()
-                        },
-                    )
-                }
-            }
-            SheetCard(insideMargin = PaddingValues(0.dp)) {
-                BasicComponent(
-                    title = tr("detail.member.none"),
-                    endActions = {
-                        if (memberSplits.isEmpty() && selectedMemberId == 0L) {
-                            Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
-                        }
-                    },
-                    onClick = {
-                        onSelectSingle(0L)
-                        onDismiss()
-                    },
-                )
-                members.forEach { m ->
-                    BasicComponent(
-                        title = m.name,
-                        endActions = {
-                            if (memberSplits.isEmpty() && m.id == selectedMemberId) {
-                                Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
-                            }
-                        },
-                        onClick = {
-                            onSelectSingle(m.id)
-                            onDismiss()
-                        },
-                    )
-                }
-            }
-        }
-    }
-}
-
-private data class CategoryDefaultEntry(
-    val accountId: Long = 0L,
-    val memberId: Long = 0L,
-    val shopId: Long = 0L,
-)
-
-private val CategoryDefaultsJson = Json { ignoreUnknownKeys = true }
-
-private fun parseCategoryDefaultsMap(raw: String?): Map<Long, CategoryDefaultEntry> {
-    if (raw.isNullOrBlank()) return emptyMap()
-    return runCatching {
-        val root = CategoryDefaultsJson.parseToJsonElement(raw) as? JsonObject ?: return emptyMap()
-        val out = LinkedHashMap<Long, CategoryDefaultEntry>(root.size)
-        for ((k, v) in root) {
-            val catId = k.toLongOrNull() ?: continue
-            val obj = v as? JsonObject ?: continue
-            val accId = (obj["accountId"] as? JsonPrimitive)?.longOrNull ?: 0L
-            val shopId = (obj["shopId"] as? JsonPrimitive)?.longOrNull ?: 0L
-            val memberId = (obj["memberIds"] as? JsonArray)
-                ?.firstOrNull()
-                ?.let { (it as? JsonPrimitive)?.longOrNull }
-                ?: 0L
-            out[catId] = CategoryDefaultEntry(accountId = accId, memberId = memberId, shopId = shopId)
-        }
-        out
-    }.getOrDefault(emptyMap())
-}
