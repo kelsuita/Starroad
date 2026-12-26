@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -777,13 +778,10 @@ private fun AccountsCoverCard(
             }
         }
     }
+    val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val fg = if (coverTextDark) Color(0xFF1B2340) else Color.White
     val fgSub = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.85f)
-    val scrim = if (coverTextDark) {
-        Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.35f), Color.White.copy(alpha = 0.68f)))
-    } else {
-        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.44f)))
-    }
+    val coverMaskColor = if (isDarkTheme) Color(0x55000000) else Color(0x26000000)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -809,7 +807,7 @@ private fun AccountsCoverCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(scrim)
+                    .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
                     .clickable(onClick = onCoverClick)
                     .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {
