@@ -38,6 +38,29 @@ object SchemeRouter {
         zoneId: ZoneId = ZoneId.systemDefault(),
     ): SchemeCreateRequest? {
         if (path != "/create") return null
+        return parseCommon(params, requireAmount = true, nowMs = nowMs, zoneId = zoneId)
+    }
+
+    /**
+     * Parses `starroad://api/dialog?...` (and compatible `xxjz://api/dialog?...`) to open the
+     * floating/translucent confirmation sheet with optional pre-filled fields.
+     */
+    fun parseDialogRequest(
+        path: String?,
+        params: Map<String, String?>,
+        nowMs: Long = System.currentTimeMillis(),
+        zoneId: ZoneId = ZoneId.systemDefault(),
+    ): SchemeCreateRequest? {
+        if (path != "/dialog") return null
+        return parseCommon(params, requireAmount = false, nowMs = nowMs, zoneId = zoneId)
+    }
+
+    private fun parseCommon(
+        params: Map<String, String?>,
+        requireAmount: Boolean,
+        nowMs: Long,
+        zoneId: ZoneId,
+    ): SchemeCreateRequest? {
         val typeRaw = params["type"]?.trim().orEmpty()
         val detailType = when (typeRaw) {
             "", "0", "支出" -> 0
@@ -46,8 +69,12 @@ object SchemeRouter {
             "3", "借贷" -> 3
             else -> return null
         }
-        val amountRaw = params["amount"]?.trim() ?: return null
-        val amountCents = Money.yuanStringToCents(amountRaw)?.takeIf { it > 0L } ?: return null
+        val amountRaw = params["amount"]?.trim()
+        val amountCents = if (amountRaw.isNullOrEmpty()) {
+            if (requireAmount) return null else 0L
+        } else {
+            Money.yuanStringToCents(amountRaw)?.takeIf { it > 0L } ?: return null
+        }
         val timeMs = parseTimeMs(params["time"], nowMs, zoneId) ?: nowMs
         return SchemeCreateRequest(
             detailType = detailType,

@@ -1,9 +1,11 @@
 package com.kelsuita.starroad
 
+import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.lifecycleScope
+import com.kelsuita.starroad.auto.AutoConfirmActivity
 import com.kelsuita.starroad.data.Languages
 import com.kelsuita.starroad.data.SchemeRouter
 import com.kelsuita.starroad.data.db.DatabaseSeeder
@@ -56,13 +58,75 @@ class SchemeActivity : ComponentActivity() {
                 put(name, uri.getQueryParameter(name))
             }
         }
-        val req = SchemeRouter.parseCreateRequest(uri.path, params)
+        val isDialog = uri.path == "/dialog"
+        val req = if (isDialog) {
+            SchemeRouter.parseDialogRequest(uri.path, params)
+        } else {
+            SchemeRouter.parseCreateRequest(uri.path, params)
+        }
         if (req == null) {
             Toast.makeText(this, tr("scheme.error_param"), Toast.LENGTH_SHORT).show()
             finish()
             return
         }
         lifecycleScope.launch {
+            if (isDialog) {
+                val intent = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val db = app.database
+                        val books = db.bookDao().getActive()
+                        val currentBookId = db.appConfigDao().get(DatabaseSeeder.KEY_CURRENT_BOOK_ID)?.toLongOrNull() ?: 1L
+                        val book = req.bookName?.let { n ->
+                            books.firstOrNull { it.name.equals(n, ignoreCase = true) }
+                        } ?: books.firstOrNull { it.id == currentBookId } ?: books.firstOrNull()
+                        val bookId = book?.id ?: 1L
+                        val accounts = db.accountDao().getActiveAccounts()
+                        val acc1 = req.accountName?.let { n ->
+                            accounts.firstOrNull { it.name.equals(n, ignoreCase = true) }
+                        } ?: accounts.firstOrNull()
+                        val acc2 = req.account2Name?.let { n ->
+                            accounts.firstOrNull { it.name.equals(n, ignoreCase = true) }
+                        }
+                        val bigs = db.categoryDao().observeBig(bookId).first()
+                        val smalls = db.categoryDao().observeSmall(bookId).first()
+                        val matchedSmall = if (req.detailType in 0..1) {
+                            val typed = smalls.filter { it.detailType == req.detailType && it.isDeleted == 0 }
+                            req.childName?.let { c -> typed.firstOrNull { it.name.equals(c, ignoreCase = true) } }
+                                ?: req.parentName?.let { p ->
+                                    val big = bigs.firstOrNull { it.detailType == req.detailType && it.name.equals(p, ignoreCase = true) }
+                                    big?.let { b -> typed.firstOrNull { it.bigTypeId == b.id } }
+                                }
+                                ?: typed.firstOrNull()
+                        } else null
+                        val tags = db.tagDao().observeActive(bookId).first()
+                        val shops = db.shopDao().observeActive(bookId).first()
+                        val members = db.memberDao().observeActive(bookId).first()
+
+                        Intent(this@SchemeActivity, AutoConfirmActivity::class.java).apply {
+                            putExtra(AutoConfirmActivity.EXTRA_BOOK_ID, bookId)
+                            putExtra(AutoConfirmActivity.EXTRA_DETAIL_TYPE, req.detailType)
+                            putExtra(AutoConfirmActivity.EXTRA_AMOUNT_CENTS, req.amountCents)
+                            putExtra(AutoConfirmActivity.EXTRA_TIME_MS, req.timeMs)
+                            putExtra(AutoConfirmActivity.EXTRA_BIG_ID, matchedSmall?.bigTypeId ?: 0L)
+                            putExtra(AutoConfirmActivity.EXTRA_SMALL_ID, matchedSmall?.id ?: 0L)
+                            putExtra(AutoConfirmActivity.EXTRA_ACCOUNT_ID, acc1?.id ?: 0L)
+                            putExtra(AutoConfirmActivity.EXTRA_ACCOUNT2_ID, acc2?.id ?: 0L)
+                            putExtra(AutoConfirmActivity.EXTRA_TAG_ID, req.tagName?.let { n -> tags.firstOrNull { it.name.equals(n, ignoreCase = true) }?.id } ?: 0L)
+                            putExtra(AutoConfirmActivity.EXTRA_SHOP_ID, req.shopName?.let { n -> shops.firstOrNull { it.name.equals(n, ignoreCase = true) }?.id } ?: 0L)
+                            putExtra(AutoConfirmActivity.EXTRA_MEMBER_ID, req.memberName?.let { n -> members.firstOrNull { it.name.equals(n, ignoreCase = true) }?.id } ?: 0L)
+                            putExtra(AutoConfirmActivity.EXTRA_REMARK, req.remark.orEmpty())
+                            putExtra(AutoConfirmActivity.EXTRA_RULE_NAME, "URL Scheme")
+                        }
+                    }.getOrNull()
+                }
+                if (intent != null) {
+                    startActivity(intent)
+                } else {
+                    Toast.makeText(this@SchemeActivity, tr("scheme.error_param"), Toast.LENGTH_SHORT).show()
+                }
+                finish()
+                return@launch
+            }
             val message = withContext(Dispatchers.IO) {
                 runCatching {
                     val db = app.database
