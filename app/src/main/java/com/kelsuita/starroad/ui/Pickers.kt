@@ -83,11 +83,7 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.NumberPicker
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.glass.GlassDialog
-import top.yukonga.miuix.kmp.glass.GlassDialogButton
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTabRow
 import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
@@ -720,38 +716,17 @@ internal fun AccountPickerSheet(
         onDismissRequest = onDismiss,
         endAction = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (blurActive) {
-                    GlassIconButton(onClick = { layoutStyle = if (layoutStyle == 0) 1 else 0 }) {
-                        Icon(
-                            imageVector = if (layoutStyle == 0) iconGridView else iconListView,
-                            contentDescription = tr(if (layoutStyle == 0) "picker.account.layout_split" else "picker.account.layout_single"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    GlassIconButton(onClick = onToggleAmountsHidden) {
-                        Icon(
-                            imageVector = if (amountsHidden) iconHide else iconShow,
-                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                } else {
-                    IconButton(onClick = { layoutStyle = if (layoutStyle == 0) 1 else 0 }) {
-                        Icon(
-                            imageVector = if (layoutStyle == 0) iconGridView else iconListView,
-                            contentDescription = tr(if (layoutStyle == 0) "picker.account.layout_split" else "picker.account.layout_single"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                    IconButton(onClick = onToggleAmountsHidden) {
-                        Icon(
-                            imageVector = if (amountsHidden) iconHide else iconShow,
-                            contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
-                            tint = MiuixTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
+                SheetIconAction(
+                    icon = if (layoutStyle == 0) iconGridView else iconListView,
+                    contentDescription = tr(if (layoutStyle == 0) "picker.account.layout_split" else "picker.account.layout_single"),
+                    onClick = { layoutStyle = if (layoutStyle == 0) 1 else 0 },
+                )
+                Spacer(Modifier.width(4.dp))
+                SheetIconAction(
+                    icon = if (amountsHidden) iconHide else iconShow,
+                    contentDescription = tr(if (amountsHidden) "common.show_amount" else "common.hide_amount"),
+                    onClick = onToggleAmountsHidden,
+                )
             }
         },
     ) { innerPadding ->
@@ -815,9 +790,8 @@ internal fun AccountPickerSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             if (masterRepo != null) {
-                Card(
+                SheetCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = AppCardRadius,
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     BasicComponent(
@@ -852,9 +826,8 @@ internal fun AccountPickerSheet(
                         } else {
                             tr("accounts.group.collapsed_count", group.title, group.accounts.size)
                         }
-                        Card(
+                        SheetCard(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(0.dp),
                         ) {
                             BasicComponent(
@@ -897,12 +870,13 @@ internal fun AccountPickerSheet(
                 // STYLE_GROUP: 108dp left group rail + flat right account list
                 val currentGroup = grouped.firstOrNull { it.key == activeGroupKey } ?: grouped.first()
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(340.dp),
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     LazyColumn(
                         modifier = Modifier
                             .width(108.dp)
+                            .squircleClip(14.dp)
                             .squircleSurface(MiuixTheme.colorScheme.surfaceContainerHigh, 14.dp),
                     ) {
                         items(grouped, key = { it.key }) { g ->
@@ -977,13 +951,18 @@ internal fun AccountPickerSheet(
 
     // Allocation amount dialog for multi-account mode
     val targetAcc = allocationTarget
+    var lastTargetAcc by remember { mutableStateOf<AccountEntity?>(null) }
+    LaunchedEffect(targetAcc) {
+        if (targetAcc != null) lastTargetAcc = targetAcc
+    }
+    val displayTargetAcc = targetAcc ?: lastTargetAcc
     AppDialog(
         show = targetAcc != null,
         title = tr("picker.account.multi_amount_title"),
-        summary = if (targetAcc != null) {
-            val remaining = (totalAmountCents - multiSelected.filter { it.accountId != targetAcc.id }.sumOf { it.amountCents })
+        summary = if (displayTargetAcc != null) {
+            val remaining = (totalAmountCents - multiSelected.filter { it.accountId != displayTargetAcc.id }.sumOf { it.amountCents })
                 .coerceAtLeast(0L)
-            tr("picker.account.multi_amount_hint", targetAcc.name, Money.format(remaining))
+            tr("picker.account.multi_amount_hint", displayTargetAcc.name, Money.format(remaining))
         } else {
             null
         },
@@ -995,6 +974,7 @@ internal fun AccountPickerSheet(
                 label = "0.00",
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -1041,6 +1021,7 @@ internal fun AccountPickerSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        Spacer(Modifier.height(10.dp))
         SheetCard(insideMargin = PaddingValues(0.dp)) {
             AppDropdownPreference(
                 title = tr("picker.account.add_type"),
@@ -1299,6 +1280,8 @@ internal fun DateTimePickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.85f)
+                .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -1339,7 +1322,7 @@ internal fun DateTimePickerSheet(
                         todayColor = miuixColors.primary,
                         pressedColor = miuixColors.primary.copy(alpha = 0.12f),
                     )
-                    val weekdayLabels = remember {
+                    val weekdayLabels = remember(com.kelsuita.starroad.data.Languages.current) {
                         listOf(
                             tr("picker.weekday.sun"),
                             tr("picker.weekday.mon"),
@@ -1448,6 +1431,8 @@ internal fun DateWheelPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.75f)
+                .verticalScroll(rememberScrollState())
                 .padding(
                     start = 16.dp,
                     end = 16.dp,

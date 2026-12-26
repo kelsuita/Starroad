@@ -256,6 +256,7 @@ internal fun StarroadApp(
     developerMode: Boolean,
     monetAvailable: Boolean,
     dark: Boolean,
+    resumeTick: Int = 0,
     pendingDeepRoute: String?,
     quickSyncConflict: WebDavBackup?,
     onClearDeepRoute: () -> Unit,
@@ -424,7 +425,6 @@ internal fun StarroadApp(
     val effectiveBookId = currentBook?.id ?: 1L
     val monthStart = (configMap[DatabaseSeeder.KEY_MONTH_START]?.toIntOrNull() ?: 1).coerceIn(1, 28)
     val weekStart = (configMap[DatabaseSeeder.KEY_WEEK_START]?.toIntOrNull() ?: 1).coerceIn(1, 7)
-    val recentCount = (configMap[DatabaseSeeder.KEY_HOME_DETAIL_COUNT]?.toIntOrNull() ?: 4).coerceIn(4, 6)
     val defaultAccountId = configMap[DatabaseSeeder.KEY_DEFAULT_ACCOUNT_ID]?.toLongOrNull() ?: 0L
 
     val bigCategories by remember(database, effectiveBookId) {
@@ -446,7 +446,9 @@ internal fun StarroadApp(
         database.templateDao().observeByBook(effectiveBookId)
     }.collectAsState(emptyList())
 
-    val budgetNowMs = remember(allDetails.size, allBudgetItems.size, monthStart, weekStart) { System.currentTimeMillis() }
+    val budgetNowMs = remember(allDetails.size, allBudgetItems.size, monthStart, weekStart, resumeTick) {
+        System.currentTimeMillis()
+    }
     val bookBudgetProgresses = remember(allBudgetItems, allBudgetFilters, allDetails, effectiveBookId, monthStart, weekStart, budgetNowMs) {
         val filterMap = allBudgetFilters.groupBy { it.budgetItemId }
         allBudgetItems
@@ -492,13 +494,13 @@ internal fun StarroadApp(
     val tabOrder = remember(displaySettings.dataDisplay.navOrderPreset) {
         navTabOrderForPreset(displaySettings.dataDisplay.navOrderPreset)
     }
-    val navMeta = listOf(
-        tr("nav.home") to iconHome,
-        tr("nav.accounts") to iconAccounts,
-        tr("nav.chart") to iconChart,
-        tr("nav.more") to iconMore,
-    )
-    val navItems = remember(tabOrder, navMeta) {
+    val navItems = remember(tabOrder, com.kelsuita.starroad.data.Languages.current) {
+        val navMeta = listOf(
+            tr("nav.home") to iconHome,
+            tr("nav.accounts") to iconAccounts,
+            tr("nav.chart") to iconChart,
+            tr("nav.more") to iconMore,
+        )
         tabOrder.map { navMeta[it] }
     }
 
@@ -643,7 +645,16 @@ internal fun StarroadApp(
             modifier = Modifier.fillMaxSize(),
             containerColor = pageBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = { SnackbarHost(snackbarHostState) },
+            snackbarHost = {
+                SnackbarHost(
+                    state = snackbarHostState,
+                    modifier = Modifier
+                        .padding(
+                            bottom = com.kelsuita.starroad.ui.navBarBottomPadding() +
+                                if (topRoute == StarroadRoute.Root && !wideLayout) 72.dp else 8.dp,
+                        ),
+                )
+            },
         ) { _ ->
             Box(
                 modifier = Modifier
@@ -751,8 +762,7 @@ internal fun StarroadApp(
                                         onOpenRecycle = { pushRoute(StarroadRoute.RecycleBin) },
                                         onOpenSettings = { pushRoute(StarroadRoute.SettingsRoot) },
                                         onOpenChart = {
-                                            val chartIdx = tabOrder.indexOf(2).coerceAtLeast(0)
-                                            scope.launch { pagerState.animateScrollToPage(chartIdx) }
+                                            selectTab(tabOrder.indexOf(2).coerceAtLeast(0))
                                         },
                                         onUseTemplate = { tpl ->
                                             if (tpl.isAutoSave != 0) {
@@ -1162,34 +1172,36 @@ internal fun StarroadApp(
                         } else {
                             null
                         }
-                        val initialCriteria = if (route.drillTitle != null) {
-                            DetailFilterCriteria(
-                                detailTypes = route.detailType?.let { setOf(it) } ?: emptySet(),
-                                smallTypeIds = buildSet {
-                                    if (route.smallTypeId > 0L) add(route.smallTypeId)
-                                    addAll(route.smallTypeIds)
-                                },
-                                bigTypeIds = if (route.bigTypeId > 0L) setOf(route.bigTypeId) else emptySet(),
-                                tagIds = buildSet {
-                                    if (route.tagId > 0L) add(route.tagId)
-                                    addAll(route.tagIds.filter { it > 0L })
-                                },
-                                shopIds = buildSet {
-                                    if (route.shopId > 0L) add(route.shopId)
-                                    addAll(route.shopIds)
-                                },
-                                accountIds = buildSet {
-                                    if (route.accountId > 0L) add(route.accountId)
-                                    addAll(route.accountIds)
-                                },
-                                onlyNoTag = route.onlyNoTag,
-                                onlyNoShop = route.onlyNoShop,
-                                excludeNotInclude = route.excludeNotInclude,
-                                excludeBx = route.excludeBx,
-                                excludeReimbursement = route.excludeReimbursement,
-                            )
-                        } else {
-                            null
+                        val initialCriteria = remember(route) {
+                            if (route.drillTitle != null) {
+                                DetailFilterCriteria(
+                                    detailTypes = route.detailType?.let { setOf(it) } ?: emptySet(),
+                                    smallTypeIds = buildSet {
+                                        if (route.smallTypeId > 0L) add(route.smallTypeId)
+                                        addAll(route.smallTypeIds)
+                                    },
+                                    bigTypeIds = if (route.bigTypeId > 0L) setOf(route.bigTypeId) else emptySet(),
+                                    tagIds = buildSet {
+                                        if (route.tagId > 0L) add(route.tagId)
+                                        addAll(route.tagIds.filter { it > 0L })
+                                    },
+                                    shopIds = buildSet {
+                                        if (route.shopId > 0L) add(route.shopId)
+                                        addAll(route.shopIds)
+                                    },
+                                    accountIds = buildSet {
+                                        if (route.accountId > 0L) add(route.accountId)
+                                        addAll(route.accountIds)
+                                    },
+                                    onlyNoTag = route.onlyNoTag,
+                                    onlyNoShop = route.onlyNoShop,
+                                    excludeNotInclude = route.excludeNotInclude,
+                                    excludeBx = route.excludeBx,
+                                    excludeReimbursement = route.excludeReimbursement,
+                                )
+                            } else {
+                                null
+                            }
                         }
                         DetailListPage(
                             currentBook = currentBook,
@@ -1263,16 +1275,19 @@ internal fun StarroadApp(
 
                     entry<StarroadRoute.AccountDetail>(swipeDismiss = swipeDismissDir) { route ->
                         val acc = accounts.firstOrNull { it.id == route.accountId }
+                        val reconciledIds = remember(configMap["detail_reconciled_ids"]) {
+                            configMap["detail_reconciled_ids"]
+                                ?.split(",")
+                                ?.mapNotNull { it.toLongOrNull() }
+                                ?.toSet()
+                                .orEmpty()
+                        }
                         AccountDetailPage(
                             account = acc,
                             accountGroups = accountGroups,
                             allAccounts = accounts,
                             balances = balances,
-                            reconciledIds = configMap["detail_reconciled_ids"]
-                                ?.split(",")
-                                ?.mapNotNull { it.toLongOrNull() }
-                                ?.toSet()
-                                .orEmpty(),
+                            reconciledIds = reconciledIds,
                             allDetails = allDetails,
                             currencies = currencies,
                             balanceCents = balances[route.accountId] ?: 0L,
@@ -1397,8 +1412,10 @@ internal fun StarroadApp(
             )
 
             var lastConflictName by remember { mutableStateOf("") }
-            if (quickSyncConflict != null) {
-                lastConflictName = quickSyncConflict.name
+            LaunchedEffect(quickSyncConflict) {
+                if (quickSyncConflict != null) {
+                    lastConflictName = quickSyncConflict.name
+                }
             }
             QuickSyncConflictDialog(
                 show = quickSyncConflict != null,
@@ -1442,13 +1459,20 @@ internal fun StarroadApp(
             )
         }
 
+        val backDialogsOpen = showHomeBookPicker || updateDialogRelease != null || quickSyncConflict != null
+        if (android.os.Build.VERSION.SDK_INT >= 34 && appearance.predictiveBackEnabled && appearance.predictiveBackFix && activity != null) {
+            com.kelsuita.starroad.ui.StarroadBackPreview(
+                activity = activity,
+                enabled = backStack.size > 1 || selectedTab != 0 || backDialogsOpen || backInterceptor.isActive,
+            )
+        }
         // Composed AFTER Scaffold/NavDisplay so InterceptBack (selectionMode / GlassMenuPreference)
         // registers with higher LIFO priority than NavDisplay's internal back handler.
         RootBackCoordinator(
             activity = activity,
             appearance = appearance,
             backStackSize = backStack.size,
-            backDialogsOpen = showHomeBookPicker || updateDialogRelease != null || quickSyncConflict != null,
+            backDialogsOpen = backDialogsOpen,
             visibleTab = selectedTab,
             pagerState = pagerState,
             onReturnHome = { selectTab(0) },

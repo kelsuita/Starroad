@@ -19,15 +19,20 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -136,8 +141,10 @@ internal fun Modifier.sheetMaxHeight(
 ): Modifier {
     val density = LocalDensity.current
     val containerHeightDp = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val statusTopDp = with(density) { WindowInsets.statusBars.getTop(density).toDp() }
     val imeBottomDp = with(density) { WindowInsets.ime.getBottom(density).toDp() }
-    val available = (containerHeightDp - imeBottomDp).coerceAtLeast(minHeight)
+    val navBottomDp = with(density) { WindowInsets.navigationBars.getBottom(density).toDp() }
+    val available = (containerHeightDp - statusTopDp - maxOf(imeBottomDp, navBottomDp)).coerceAtLeast(minHeight)
     val maxCap = (available * fraction).coerceAtLeast(minHeight)
     return this.heightIn(max = maxCap)
 }
@@ -168,16 +175,32 @@ internal fun AppBottomSheet(
 ) {
     val blurActive = LocalBlurActive.current
     val modalBackdrop = LocalModalBackdrop.current
-    val navBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val desiredGlass = blurActive && modalBackdrop != null
+    var sessionGlass by remember { mutableStateOf(desiredGlass) }
+    var sessionActive by remember { mutableStateOf(false) }
+    if (!sessionActive) {
+        if (show) {
+            sessionActive = true
+            sessionGlass = desiredGlass
+        } else if (sessionGlass != desiredGlass) {
+            sessionGlass = desiredGlass
+        }
+    }
+    val useGlass = sessionGlass && modalBackdrop != null
+    val handleDismissFinished = {
+        sessionActive = false
+        onDismissFinished()
+    }
     val sheetAnimModifier = Modifier
         .fillMaxWidth()
+        .imePadding()
         .animateContentSize(
             animationSpec = spring(
                 dampingRatio = 0.88f,
                 stiffness = Spring.StiffnessMediumLow,
             ),
         )
-    if (blurActive && modalBackdrop != null) {
+    if (useGlass) {
         CompositionLocalProvider(LocalSheetGlass provides true) {
             GlassBottomSheet(
                 show = show,
@@ -185,17 +208,12 @@ internal fun AppBottomSheet(
                 title = title,
                 progressiveBlur = true,
                 onDismissRequest = onDismissRequest,
-                onDismissFinished = onDismissFinished,
+                onDismissFinished = handleDismissFinished,
                 startAction = startAction,
                 endAction = endAction,
                 content = { inner ->
                     Box(sheetAnimModifier) {
-                        content(
-                            PaddingValues(
-                                top = inner.calculateTopPadding(),
-                                bottom = inner.calculateBottomPadding() + navBottom,
-                            ),
-                        )
+                        content(inner)
                     }
                 },
             )
@@ -209,12 +227,12 @@ internal fun AppBottomSheet(
                     title = title,
                     dimColor = Color.Transparent,
                     onDismissRequest = onDismissRequest,
-                    onDismissFinished = onDismissFinished,
+                    onDismissFinished = handleDismissFinished,
                     startAction = startAction,
                     endAction = endAction,
                 ) {
                     Box(sheetAnimModifier) {
-                        content(PaddingValues(bottom = navBottom))
+                        content(PaddingValues(0.dp))
                     }
                 }
             } else {
@@ -222,12 +240,12 @@ internal fun AppBottomSheet(
                     show = show,
                     title = title,
                     onDismissRequest = onDismissRequest,
-                    onDismissFinished = onDismissFinished,
+                    onDismissFinished = handleDismissFinished,
                     startAction = startAction,
                     endAction = endAction,
                 ) {
                     Box(sheetAnimModifier) {
-                        content(PaddingValues(bottom = navBottom))
+                        content(PaddingValues(0.dp))
                     }
                 }
             }

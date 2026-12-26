@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,7 +51,10 @@ internal fun StarroadNavigationBar(
     defaultWindowInsetsPadding: Boolean = true,
 ) {
     val barColor = if (backdrop != null) Color.Transparent else background
-    val badges = List<(@Composable () -> Unit)?>(items.size) { null }
+    val badges = remember(items.size) { List<(@Composable () -> Unit)?>(items.size) { null } }
+    val glassItems = remember(items) {
+        items.map { (label, icon) -> GlassNavigationItem(icon, label, label) }
+    }
     when {
         !floating -> Box(
             modifier = modifier
@@ -126,9 +130,7 @@ internal fun StarroadNavigationBar(
             contentAlignment = Alignment.Center,
         ) {
             GlassNavigationBar(
-                items = items.map { (label, icon) ->
-                    GlassNavigationItem(icon, label, label)
-                },
+                items = glassItems,
                 selectedIndex = selectedIndex,
                 onSelect = onSelect,
                 backdrop = backdrop,

@@ -57,17 +57,18 @@ internal fun GlassMenuPreference(
     content: @Composable ColumnScope.(dismiss: () -> Unit) -> Unit,
 ) {
     val haptic = LocalHapticFeedback.current
+    val blurActive = LocalBlurActive.current
     var expanded by remember { mutableStateOf(false) }
     val mounted = remember { mutableStateOf(false) }
     val anchor = rememberGlassPopupAnchor()
-    var rowBounds by remember { mutableStateOf(Rect.Zero) }
+    val rowBoundsHolder = remember { object { var rect = Rect.Zero } }
     var anchorBounds by remember { mutableStateOf(Rect.Zero) }
 
     LaunchedEffect(enabled) {
         if (!enabled) expanded = false
     }
-    LaunchedEffect(expanded) {
-        if (!expanded) {
+    LaunchedEffect(expanded, mounted.value) {
+        if (mounted.value && !expanded) {
             delay(500)
             if (!expanded) mounted.value = false
         }
@@ -93,7 +94,7 @@ internal fun GlassMenuPreference(
             if (expanded) {
                 expanded = false
             } else {
-                anchorBounds = rowBounds
+                anchorBounds = rowBoundsHolder.rect
                 expanded = true
                 mounted.value = true
             }
@@ -103,7 +104,7 @@ internal fun GlassMenuPreference(
             Row(
                 modifier = Modifier
                     .glassPopupAnchorValue(anchor)
-                    .onGloballyPositioned { rowBounds = it.boundsInWindow() }
+                    .onGloballyPositioned { rowBoundsHolder.rect = it.boundsInWindow() }
                     .padding(end = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -135,7 +136,7 @@ internal fun GlassMenuPreference(
                     show = expanded,
                     onDismissRequest = { expanded = false },
                     anchorBounds = anchorBounds,
-                    backdrop = backdrop,
+                    backdrop = if (blurActive) backdrop else null,
                     anchor = anchor,
                 ) {
                     content { expanded = false }

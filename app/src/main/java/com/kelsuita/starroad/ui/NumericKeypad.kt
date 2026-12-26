@@ -13,11 +13,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
@@ -98,6 +96,7 @@ internal fun NumericKeypad(
         modifier = modifier
             .fillMaxWidth()
             .background(MiuixTheme.colorScheme.surfaceContainer)
+            .horizontalCutoutPadding()
             .navigationBarsPadding(),
         contentAlignment = Alignment.Center,
     ) {
@@ -127,16 +126,16 @@ internal fun NumericKeypad(
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(rowGap),
             ) {
                 Column(
                     modifier = Modifier.weight(3f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(rowGap),
                 ) {
                     digitRows.forEach { row ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(rowGap),
                         ) {
                             row.forEach { d ->
                                 KeypadButton(
@@ -153,7 +152,7 @@ internal fun NumericKeypad(
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(rowGap),
                     ) {
                         KeypadButton(
                             label = if (showOperators) "÷×" else tr("detail.create.keypad_calc"),
@@ -187,7 +186,7 @@ internal fun NumericKeypad(
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(rowGap),
                 ) {
                     // Backspace (long-press clears)
                     Box(
@@ -226,7 +225,7 @@ internal fun NumericKeypad(
                         background = primaryBg,
                         contentColor = onPrimary,
                                                 fontSizeSp = if (hasPendingOperator) 24 else 16,
-                        heightDp = btnHeight * 2 + 8,
+                        heightDp = btnHeight * 2 + rowGap.value.toInt(),
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { buzz(); onPrimaryAction() },
                     )

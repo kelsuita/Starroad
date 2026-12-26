@@ -14,12 +14,16 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.FileProvider
 import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Cover image crop target matching the home/accounts hero card (~2.3:1). */
 internal const val COVER_CROP_WIDTH = 1200
@@ -32,18 +36,19 @@ internal const val COVER_CROP_HEIGHT = 520
 @Composable
 internal fun rememberCoverCropPicker(onCoverReady: (Uri) -> Unit): ActivityResultLauncher<String> {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val currentOnCoverReady by rememberUpdatedState(onCoverReady)
-    var pendingSource by remember { mutableStateOf<Uri?>(null) }
-    var pendingStage by remember { mutableStateOf<File?>(null) }
-    var pendingOutput by remember { mutableStateOf<File?>(null) }
+    var pendingSourceStr by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingStagePath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingOutputPath by rememberSaveable { mutableStateOf<String?>(null) }
 
     val cropLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val source = pendingSource
-        val stage = pendingStage
-        val output = pendingOutput
-        pendingSource = null
-        pendingStage = null
-        pendingOutput = null
+        val source = pendingSourceStr?.let { runCatching { Uri.parse(it) }.getOrNull() }
+        val stage = pendingStagePath?.let(::File)
+        val output = pendingOutputPath?.let(::File)
+        pendingSourceStr = null
+        pendingStagePath = null
+        pendingOutputPath = null
         stage?.delete()
         when {
             result.resultCode == Activity.RESULT_OK && output != null && output.isFile && output.length() > 0L ->
@@ -56,34 +61,36 @@ internal fun rememberCoverCropPicker(onCoverReady: (Uri) -> Unit): ActivityResul
 
     return rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { source ->
         if (source != null) {
-            val pair = createCoverCropFiles(context, source)
-            if (pair == null) {
-                currentOnCoverReady(source)
-            } else {
-                val (stagedSource, output) = pair
-                pendingSource = source
-                pendingStage = stagedSource
-                pendingOutput = output
-                val authority = "${context.packageName}.updates"
-                val sourceUri = FileProvider.getUriForFile(context, authority, stagedSource)
-                val outputUri = FileProvider.getUriForFile(context, authority, output)
-                val intent = buildCoverCropIntent(context, sourceUri, outputUri)
-                try {
-                    cropLauncher.launch(intent)
-                } catch (_: ActivityNotFoundException) {
-                    pendingSource = null
-                    pendingStage = null
-                    pendingOutput = null
-                    stagedSource.delete()
-                    output.delete()
+            scope.launch {
+                val pair = withContext(Dispatchers.IO) { createCoverCropFiles(context, source) }
+                if (pair == null) {
                     currentOnCoverReady(source)
-                } catch (_: SecurityException) {
-                    pendingSource = null
-                    pendingStage = null
-                    pendingOutput = null
-                    stagedSource.delete()
-                    output.delete()
-                    currentOnCoverReady(source)
+                } else {
+                    val (stagedSource, output) = pair
+                    pendingSourceStr = source.toString()
+                    pendingStagePath = stagedSource.absolutePath
+                    pendingOutputPath = output.absolutePath
+                    val authority = "${context.packageName}.updates"
+                    val sourceUri = FileProvider.getUriForFile(context, authority, stagedSource)
+                    val outputUri = FileProvider.getUriForFile(context, authority, output)
+                    val intent = buildCoverCropIntent(context, sourceUri, outputUri)
+                    try {
+                        cropLauncher.launch(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        pendingSourceStr = null
+                        pendingStagePath = null
+                        pendingOutputPath = null
+                        stagedSource.delete()
+                        output.delete()
+                        currentOnCoverReady(source)
+                    } catch (_: SecurityException) {
+                        pendingSourceStr = null
+                        pendingStagePath = null
+                        pendingOutputPath = null
+                        stagedSource.delete()
+                        output.delete()
+                        currentOnCoverReady(source)
+                    }
                 }
             }
         }

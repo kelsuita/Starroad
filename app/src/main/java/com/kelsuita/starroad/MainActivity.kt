@@ -23,7 +23,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,7 +63,6 @@ import com.kelsuita.starroad.ui.LocalBaseTextStyles
 import com.kelsuita.starroad.ui.LocalBlurActive
 import com.kelsuita.starroad.ui.LocalExpenseRedIncomeGreen
 import com.kelsuita.starroad.ui.LocalStockPalette
-import com.kelsuita.starroad.ui.StarroadBackPreview
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -214,16 +213,14 @@ class MainActivity : ComponentActivity() {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 isRuntimeShaderSupported()
 
-            if (Build.VERSION.SDK_INT >= 34 && appearance.predictiveBackEnabled && appearance.predictiveBackFix) {
-                StarroadBackPreview(this@MainActivity)
-            }
-
-            SideEffect {
+            val blockCapture = appLocked || !lockSettings.allowScreenshots
+            LaunchedEffect(dark) {
                 WindowInsetsControllerCompat(window, window.decorView).apply {
                     isAppearanceLightStatusBars = !dark
                     isAppearanceLightNavigationBars = !dark
                 }
-                val blockCapture = appLocked || !lockSettings.allowScreenshots
+            }
+            LaunchedEffect(blockCapture) {
                 if (blockCapture) {
                     window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
                 } else {
@@ -232,6 +229,8 @@ class MainActivity : ComponentActivity() {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     setRecentsScreenshotEnabled(!blockCapture)
                 }
+            }
+            LaunchedEffect(extensionSettings.excludeFromRecents) {
                 applyExcludeFromRecents(extensionSettings.excludeFromRecents)
             }
 
@@ -289,6 +288,7 @@ class MainActivity : ComponentActivity() {
                                 developerMode = developerMode,
                                 monetAvailable = monetAvailable,
                                 dark = dark,
+                                resumeTick = resumeTick,
                                 pendingDeepRoute = pendingDeepRoute,
                                 quickSyncConflict = quickSyncConflict,
                                 onClearDeepRoute = { pendingDeepRoute = null },

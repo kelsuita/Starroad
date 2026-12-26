@@ -26,6 +26,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -366,11 +367,19 @@ internal fun ColoredSymbolBadge(
     }
 }
 
-/** Semantic amount colors honoring `expenseRedIncomeGreen`. */
+/** Semantic amount colors honoring `expenseRedIncomeGreen` and adapting contrast for dark surfaces. */
 @Composable
-internal fun expenseColor(): Color =
-    if (LocalExpenseRedIncomeGreen.current) Color(0xFFE53935) else Color(0xFF1E9F4E)
+internal fun expenseColor(): Color {
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val red = if (isDark) Color(0xFFFF6B66) else Color(0xFFE53935)
+    val green = if (isDark) Color(0xFF4CD97B) else Color(0xFF1E9F4E)
+    return if (LocalExpenseRedIncomeGreen.current) red else green
+}
 
 @Composable
-internal fun incomeColor(): Color =
-    if (LocalExpenseRedIncomeGreen.current) Color(0xFF1E9F4E) else Color(0xFFE53935)
+internal fun incomeColor(): Color {
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val red = if (isDark) Color(0xFFFF6B66) else Color(0xFFE53935)
+    val green = if (isDark) Color(0xFF4CD97B) else Color(0xFF1E9F4E)
+    return if (LocalExpenseRedIncomeGreen.current) green else red
+}

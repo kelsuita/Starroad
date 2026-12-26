@@ -5,16 +5,14 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -37,6 +35,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.squircle.squircleBackground
@@ -71,6 +70,7 @@ internal fun <T : Any> DragReorderCard(
     var pendingCommitKeys by remember { mutableStateOf<List<Any>?>(null) }
     var draggingKey by remember { mutableStateOf<Any?>(null) }
     var settlingKey by remember { mutableStateOf<Any?>(null) }
+    var settleJob by remember { mutableStateOf<Job?>(null) }
     var dragStartTopY by remember { mutableFloatStateOf(0f) }
     var dragDeltaY by remember { mutableFloatStateOf(0f) }
     val settlingY = remember { Animatable(0f) }
@@ -148,7 +148,7 @@ internal fun <T : Any> DragReorderCard(
         cornerRadius = AppCardRadius,
         insideMargin = PaddingValues(0.dp),
     ) {
-        val animatedTops = remember { mutableStateMapOf<Any, Animatable<Float, *>>() }
+        val animatedTops = remember { HashMap<Any, Animatable<Float, *>>() }
         val activeKeys = renderKeys
 
         Layout(
@@ -264,9 +264,10 @@ internal fun <T : Any> DragReorderCard(
                         }
 
                         // Animate the dropped row smoothly into its final slot.
+                        settleJob?.cancel()
                         settlingKey = pickedKey
                         draggingKey = null
-                        scope.launch {
+                        settleJob = scope.launch {
                             settlingY.snapTo(dropTop)
                             settlingY.animateTo(
                                 targetValue = targetTop,
@@ -289,7 +290,12 @@ internal fun <T : Any> DragReorderCard(
                         val isSettling = settlingKey == k
                         val targetTop = slotTops[k] ?: 0f
                         val anim = remember(k) { Animatable(targetTop) }
-                        animatedTops[k] = anim
+                        DisposableEffect(k, anim) {
+                            animatedTops[k] = anim
+                            onDispose {
+                                if (animatedTops[k] === anim) animatedTops.remove(k)
+                            }
+                        }
 
                         LaunchedEffect(targetTop, isDragging, isSettling) {
                             if (isDragging || isSettling) {

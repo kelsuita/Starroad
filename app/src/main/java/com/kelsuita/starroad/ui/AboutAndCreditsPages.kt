@@ -177,10 +177,12 @@ internal fun AboutPage(
                 },
                 modifier = if (aboutBackdrop != null) Modifier.layerBackdrop(aboutBackdrop) else Modifier,
             )
+            val aboutViewportGeometry = remember { ViewportGeometryHolder() }
+            aboutViewportGeometry.top = viewportTopY
+            aboutViewportGeometry.height = viewportHeight.toFloat()
             CompositionLocalProvider(
                 LocalSettingsScrollState provides scrollState,
-                LocalSettingsViewportTop provides viewportTopY,
-                LocalSettingsViewportHeight provides viewportHeight.toFloat(),
+                LocalSettingsViewportGeometry provides aboutViewportGeometry,
             ) {
             CenteredContentBox {
                 Column(

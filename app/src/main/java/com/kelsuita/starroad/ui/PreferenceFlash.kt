@@ -17,8 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,18 +53,36 @@ internal object PreferenceFlash {
         targetKey = null
         return true
     }
+
+    fun clearIfNonce(expectedNonce: Int) {
+        if (nonce == expectedNonce) {
+            targetKey = null
+        }
+    }
+}
+
+internal class ViewportGeometryHolder {
+    var top: Float = 0f
+    var height: Float = 0f
+}
+
+private class NodeGeometryHolder {
+    var topY: Float = Float.NaN
+    var heightPx: Float = 0f
 }
 
 internal val LocalSettingsScrollState = compositionLocalOf<ScrollState?> { null }
-internal val LocalSettingsViewportTop = compositionLocalOf { 0f }
-internal val LocalSettingsViewportHeight = compositionLocalOf { 0f }
+internal val LocalSettingsViewportGeometry = compositionLocalOf<ViewportGeometryHolder?> { null }
 
 internal class LazyScrollController(
     val listState: LazyListState,
     val scrollBehavior: ScrollBehavior,
 ) {
+    private val isScrolledState = derivedStateOf {
+        listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    }
     val isScrolled: Boolean
-        get() = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+        get() = isScrolledState.value
 }
 
 @Composable
@@ -78,8 +96,11 @@ internal class SettingsScrollController(
     val scrollState: ScrollState,
     val scrollBehavior: ScrollBehavior,
 ) {
+    private val isScrolledState = derivedStateOf {
+        scrollState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    }
     val isScrolled: Boolean
-        get() = scrollState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+        get() = isScrolledState.value
 }
 
 @Composable
@@ -106,20 +127,18 @@ internal fun SettingsScrollColumn(
     val fallbackBehavior = if (scrollBehavior == null) MiuixScrollBehavior() else null
     val resolvedBehavior = scrollBehavior ?: fallbackBehavior!!
     val overscrollHandler = rememberOverscrollOffsetHandler(resolvedBehavior)
-    var viewportTop by remember { mutableFloatStateOf(0f) }
-    var viewportHeight by remember { mutableFloatStateOf(0f) }
+    val viewportGeometry = remember { ViewportGeometryHolder() }
 
     CompositionLocalProvider(
         LocalSettingsScrollState provides resolvedScrollState,
-        LocalSettingsViewportTop provides viewportTop,
-        LocalSettingsViewportHeight provides viewportHeight,
+        LocalSettingsViewportGeometry provides viewportGeometry,
     ) {
         Column(
             modifier = modifier
                 .fillMaxSize()
                 .onGloballyPositioned { coords ->
-                    viewportTop = coords.positionInWindow().y
-                    viewportHeight = coords.size.height.toFloat()
+                    viewportGeometry.top = coords.positionInWindow().y
+                    viewportGeometry.height = coords.size.height.toFloat()
                 }
                 .scrollEndHaptic()
                 .overScrollVertical(onOffsetChanged = overscrollHandler)
@@ -140,10 +159,8 @@ internal fun SettingsScrollColumn(
 
 internal fun Modifier.preferenceFlashTarget(key: String): Modifier = composed {
     val scrollState = LocalSettingsScrollState.current
-    val viewportTop = LocalSettingsViewportTop.current
-    val viewportHeight = LocalSettingsViewportHeight.current
-    var nodeTopY by remember { mutableFloatStateOf(Float.NaN) }
-    var nodeHeightPx by remember { mutableFloatStateOf(0f) }
+    val viewportGeometry = LocalSettingsViewportGeometry.current
+    val nodeGeometry = remember { NodeGeometryHolder() }
     val flashAlpha = remember { Animatable(0f) }
     val highlightColor = MiuixTheme.colorScheme.primary
 
@@ -151,10 +168,12 @@ internal fun Modifier.preferenceFlashTarget(key: String): Modifier = composed {
         if (PreferenceFlash.targetKey != key) return@LaunchedEffect
         delay(180)
         if (!PreferenceFlash.consumeIfMatching(key)) return@LaunchedEffect
-        if (scrollState != null && viewportHeight > 0f && !nodeTopY.isNaN()) {
+        val viewportHeight = viewportGeometry?.height ?: 0f
+        val viewportTop = viewportGeometry?.top ?: 0f
+        if (scrollState != null && viewportHeight > 0f && !nodeGeometry.topY.isNaN()) {
             val desiredWindowTop = viewportTop + viewportHeight * 0.28f
-            val delta = nodeTopY - desiredWindowTop
-            if (abs(delta) > maxOf(nodeHeightPx * 0.25f, 12f)) {
+            val delta = nodeGeometry.topY - desiredWindowTop
+            if (abs(delta) > maxOf(nodeGeometry.heightPx * 0.25f, 12f)) {
                 val next = (scrollState.value + delta.roundToInt()).coerceIn(0, scrollState.maxValue)
                 scrollState.animateScrollTo(next)
             }
@@ -167,8 +186,8 @@ internal fun Modifier.preferenceFlashTarget(key: String): Modifier = composed {
     }
 
     onGloballyPositioned { coordinates ->
-        nodeTopY = coordinates.positionInWindow().y
-        nodeHeightPx = coordinates.size.height.toFloat()
+        nodeGeometry.topY = coordinates.positionInWindow().y
+        nodeGeometry.heightPx = coordinates.size.height.toFloat()
     }.drawWithContent {
         drawContent()
         val alpha = flashAlpha.value

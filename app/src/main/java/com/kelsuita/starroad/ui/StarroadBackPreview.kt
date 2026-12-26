@@ -14,7 +14,8 @@ import androidx.navigationevent.NavigationEvent
 /** Supplies a short, held preview on Android 14+ devices that omit gesture progress events. */
 @RequiresApi(34)
 @Composable
-internal fun StarroadBackPreview(activity: ComponentActivity) {
+internal fun StarroadBackPreview(activity: ComponentActivity, enabled: Boolean = true) {
+    if (!enabled) return
     DisposableEffect(activity) {
         val dispatcher = activity.navigationEventDispatcher
         val input = DirectNavigationEventInput()
