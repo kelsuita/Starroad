@@ -164,6 +164,6 @@ app/src/test/                     # 核心规则、导入与文案单元测试
 
 ## License
 
-本项目采用 **[MIT + No Capture License（MITNC-1.1）](LICENSE)**（SPDX：`LicenseRef-MITNC-1.1`）源码可见许可协议（非 OSI 开源协议）。
+本项目采用 **[Apache License 2.0](LICENSE)**（SPDX：`Apache-2.0`）许可证。
 
-非排除方（详见协议第 2 条）可自由使用、修改与分发（包括商业用途），但分发时须保留版权声明、完整协议文本及 SPDX 标识；软件按「现状」提供，不附带任何担保。第三方依赖与打包资产各自遵循其原有许可协议。详情请见根目录 [LICENSE](LICENSE) 与上游说明：<https://github.com/the-shop/mitnc>。
+你可以自由使用、修改与分发本项目（包括商业用途），分发时须保留版权与许可证声明、提供 Apache-2.0 协议全文，并对修改过的文件作出说明；软件按「现状」提供，不附带任何担保。第三方依赖与打包资产各自遵循其原有许可协议，详情请见根目录 [LICENSE](LICENSE)。

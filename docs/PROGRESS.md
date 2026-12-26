@@ -4,7 +4,7 @@
 
 ### 节点 A（已完成）
 - [x] 更新 COUI skill 与离线参考文档
-- [x] 初始化 Git 仓库、MITNC-1.1 许可证、独立 Release keystore、GitHub/Gitee 双远端
+- [x] 初始化 Git 仓库、Apache-2.0 许可证、独立 Release keystore、GitHub/Gitee 双远端
 - [x] Gradle 工程骨架（AGP 9.5.3 / Kotlin 2.5.0 / KSP 2.3.16 / Room 2.8.5 / Miuix 0.9.5-rc06 / COUI 2.3.0 / LiquidGlass）
 - [x] 品牌与启动图标资源接入、i18n (`assets/i18n/zh-CN.json`)
 - [x] Room 数据库（20 张表）、首次启动种子数据、纯 Kotlin 计算器
