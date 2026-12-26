@@ -5,6 +5,7 @@ import android.graphics.drawable.GradientDrawable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,7 +123,7 @@ internal data class ChartDrillRequest(
 )
 
 @Composable
-private fun rememberChartPalette(isExpense: Boolean): List<Color> {
+internal fun rememberChartPalette(isExpense: Boolean): List<Color> {
     val expenseRed = LocalExpenseRedIncomeGreen.current
     return remember(isExpense, expenseRed) {
         val base = listOf(
@@ -140,7 +142,7 @@ private fun rememberChartPalette(isExpense: Boolean): List<Color> {
 
 /** Original Xiaoxing chart line/bar colors (night variants use the softer translucent tones). */
 @Composable
-private fun chartLineColor(isExpense: Boolean, isBalance: Boolean = false): Color {
+internal fun chartLineColor(isExpense: Boolean, isBalance: Boolean = false): Color {
     val dark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val expenseRed = LocalExpenseRedIncomeGreen.current
     return when {
@@ -184,6 +186,15 @@ internal fun ChartPage(
     onSaveChartBooks: (String?) -> Unit = {},
     onEditDetail: (Long) -> Unit,
     onDrillDown: (ChartDrillRequest) -> Unit,
+    onOpenRank: (
+        mode: Int,
+        title: String,
+        dimensionId: Int,
+        range: PeriodRange?,
+        periodLabel: String,
+        allBooks: Boolean,
+        bookIds: Set<Long>,
+    ) -> Unit = { _, _, _, _, _, _, _ -> },
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -540,16 +551,26 @@ internal fun ChartPage(
                                         periodCount = expenseCount,
                                         periodMode = periodMode,
                                         onDimensionChange = { expenseDim = it },
-                                        onSliceClick = { drillSlice(0, expenseDim, it) },
-                                        onDrillAll = { drillType(0) },
-                                        onDrillMonthly = { range ->
-                                            onDrillDown(
-                                                ChartDrillRequest(
-                                                    title = tr("chart.type.speeding_month"),
-                                                    range = range,
-                                                    detailType = 0,
-                                                    allBooks = allBooksScope,
-                                                ),
+                                        onOpenRank = {
+                                            onOpenRank(
+                                                ChartRankModes.EXPENSE_BREAKDOWN,
+                                                tr("detail.type.expense"),
+                                                expenseDim.id,
+                                                activeRange,
+                                                periodLabel,
+                                                allBooksScope,
+                                                customBookIds,
+                                            )
+                                        },
+                                        onOpenMonthlyRank = {
+                                            onOpenRank(
+                                                ChartRankModes.EXPENSE_MONTHLY,
+                                                tr("chart.type.speeding_month"),
+                                                expenseDim.id,
+                                                activeRange,
+                                                periodLabel,
+                                                allBooksScope,
+                                                customBookIds,
                                             )
                                         },
                                     )
@@ -567,16 +588,26 @@ internal fun ChartPage(
                                         periodCount = incomeCount,
                                         periodMode = periodMode,
                                         onDimensionChange = { incomeDim = it },
-                                        onSliceClick = { drillSlice(1, incomeDim, it) },
-                                        onDrillAll = { drillType(1) },
-                                        onDrillMonthly = { range ->
-                                            onDrillDown(
-                                                ChartDrillRequest(
-                                                    title = tr("chart.type.income_month"),
-                                                    range = range,
-                                                    detailType = 1,
-                                                    allBooks = allBooksScope,
-                                                ),
+                                        onOpenRank = {
+                                            onOpenRank(
+                                                ChartRankModes.INCOME_BREAKDOWN,
+                                                tr("detail.type.income"),
+                                                incomeDim.id,
+                                                activeRange,
+                                                periodLabel,
+                                                allBooksScope,
+                                                customBookIds,
+                                            )
+                                        },
+                                        onOpenMonthlyRank = {
+                                            onOpenRank(
+                                                ChartRankModes.INCOME_MONTHLY,
+                                                tr("chart.type.income_month"),
+                                                incomeDim.id,
+                                                activeRange,
+                                                periodLabel,
+                                                allBooksScope,
+                                                customBookIds,
                                             )
                                         },
                                     )
@@ -590,22 +621,26 @@ internal fun ChartPage(
                                         baseCode = baseCurrencyCode,
                                         amountsHidden = amountsHidden,
                                         periodMode = periodMode,
-                                        onDrillAll = {
-                                            onDrillDown(
-                                                ChartDrillRequest(
-                                                    title = tr("chart.balance"),
-                                                    range = activeRange,
-                                                    allBooks = allBooksScope,
-                                                ),
+                                        onOpenDailyRank = {
+                                            onOpenRank(
+                                                ChartRankModes.DAILY_BALANCE,
+                                                tr("chart.daily_rank.title"),
+                                                0,
+                                                activeRange,
+                                                periodLabel,
+                                                allBooksScope,
+                                                customBookIds,
                                             )
                                         },
-                                        onDrillMonthly = { range ->
-                                            onDrillDown(
-                                                ChartDrillRequest(
-                                                    title = tr("chart.type.balance"),
-                                                    range = range,
-                                                    allBooks = allBooksScope,
-                                                ),
+                                        onOpenMonthlyRank = {
+                                            onOpenRank(
+                                                ChartRankModes.BALANCE_MONTHLY,
+                                                tr("chart.type.balance"),
+                                                0,
+                                                activeRange,
+                                                periodLabel,
+                                                allBooksScope,
+                                                customBookIds,
                                             )
                                         },
                                     )
@@ -620,25 +655,6 @@ internal fun ChartPage(
                                             },
                                         )
                                     }
-                                }
-                            }
-                        }
-
-                        if (periodItems.isNotEmpty()) {
-                            item(key = "card_daily_rank_entry") {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    cornerRadius = AppCardRadius,
-                                    insideMargin = PaddingValues(0.dp),
-                                ) {
-                                    BasicComponent(
-                                        title = tr("chart.daily_rank.title"),
-                                        summary = tr("chart.daily_rank.summary"),
-                                        endActions = {
-                                            Icon(iconChevronForward, null, tint = MiuixTheme.colorScheme.onSurfaceVariantActions)
-                                        },
-                                        onClick = { showDailyRankSheet = true },
-                                    )
                                 }
                             }
                         }
@@ -988,20 +1004,34 @@ private fun ChartTopBar(
             }
         }
         Row(
-            modifier = Modifier.align(Alignment.Center),
+            modifier = Modifier
+                .align(Alignment.Center)
+                .pointerInput(arrowsEnabled) {
+                    if (!arrowsEnabled) return@pointerInput
+                    var dragTotal = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { dragTotal = 0f },
+                        onHorizontalDrag = { _, dragAmount -> dragTotal += dragAmount },
+                        onDragEnd = {
+                            if (dragTotal > 48f) onPrev()
+                            else if (dragTotal < -48f) onNext()
+                        },
+                    )
+                },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            IconButton(
-                onClick = onPrev,
-                enabled = arrowsEnabled,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    iconBack,
-                    tr("common.back"),
-                    tint = if (arrowsEnabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                )
+            if (arrowsEnabled) {
+                IconButton(
+                    onClick = onPrev,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        iconBack,
+                        tr("common.back"),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
             }
             Box(
                 modifier = Modifier
@@ -1018,16 +1048,17 @@ private fun ChartTopBar(
                     maxLines = 1,
                 )
             }
-            IconButton(
-                onClick = onNext,
-                enabled = arrowsEnabled,
-                modifier = Modifier.size(40.dp),
-            ) {
-                Icon(
-                    iconChevronForward,
-                    null,
-                    tint = if (arrowsEnabled) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
-                )
+            if (arrowsEnabled) {
+                IconButton(
+                    onClick = onNext,
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Icon(
+                        iconChevronForward,
+                        null,
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
             }
         }
         Row(
@@ -1061,9 +1092,8 @@ private fun ReportBreakdownCard(
     periodCount: Int,
     periodMode: ChartPeriodMode,
     onDimensionChange: (ChartDimension) -> Unit,
-    onSliceClick: (ChartSlice) -> Unit,
-    onDrillAll: () -> Unit,
-    onDrillMonthly: (PeriodRange?) -> Unit,
+    onOpenRank: () -> Unit,
+    onOpenMonthlyRank: () -> Unit,
 ) {
     val isExpense = detailType == 0
     val chartPalette = rememberChartPalette(isExpense)
@@ -1125,7 +1155,10 @@ private fun ReportBreakdownCard(
 
             if (legendSlices.isEmpty()) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().height(160.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(160.dp)
+                        .clickable(onClick = onOpenRank),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -1135,9 +1168,11 @@ private fun ReportBreakdownCard(
                     )
                 }
             } else {
+                // Entire pie + legend block is one clickable target matching Xiaoxing chart_speeding_pie_layout
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .clickable(onClick = onOpenRank)
                         .padding(horizontal = 16.dp)
                         .height(160.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1145,8 +1180,7 @@ private fun ReportBreakdownCard(
                     Box(
                         modifier = Modifier
                             .size(120.dp)
-                            .clip(CircleShape)
-                            .clickable(onClick = onDrillAll),
+                            .clip(CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         XiaoxingDonutChart(
@@ -1182,10 +1216,6 @@ private fun ReportBreakdownCard(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .squircleClip(6.dp)
-                                    .clickable {
-                                        if (slice.key == "other") onDrillAll() else onSliceClick(slice)
-                                    }
                                     .padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -1229,11 +1259,7 @@ private fun ReportBreakdownCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        val first = monthlyPoints.firstOrNull()?.range
-                        val last = monthlyPoints.lastOrNull()?.range
-                        onDrillMonthly(if (first != null && last != null) PeriodRange(first.startMs, last.endMs) else null)
-                    }
+                    .clickable(onClick = onOpenMonthlyRank)
                     .padding(bottom = 8.dp),
             ) {
                 Row(
@@ -1277,7 +1303,7 @@ private fun ReportBreakdownCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 60.dp)
-                    .clickable(onClick = onDrillAll)
+                    .clickable(onClick = onOpenRank)
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1309,8 +1335,8 @@ private fun BalanceReportCard(
     baseCode: String,
     amountsHidden: Boolean,
     periodMode: ChartPeriodMode,
-    onDrillAll: () -> Unit,
-    onDrillMonthly: (PeriodRange?) -> Unit,
+    onOpenDailyRank: () -> Unit,
+    onOpenMonthlyRank: () -> Unit,
 ) {
     val balanceCents = incomeTotalCents - expenseTotalCents
     val balanceBlue = chartLineColor(isExpense = false, isBalance = true)
@@ -1343,67 +1369,74 @@ private fun BalanceReportCard(
 
     Card(modifier = Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = tr("chart.balance"),
-                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                color = MiuixTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
-            )
-
-            val maxValue = maxOf(incomeTotalCents, expenseTotalCents, abs(balanceCents), 1L)
-            val bars = listOf(
-                Triple(tr("detail.type.expense"), expenseTotalCents, expenseBarColor),
-                Triple(tr("detail.type.income"), incomeTotalCents, incomeBarColor),
-                Triple(tr("detail.list.balance_label"), balanceCents, balanceColor),
-            )
+            // Top balance bar section is clickable as a whole (matches Xiaoxing card_balance -> daily balance rank)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.SpaceEvenly,
+                    .clickable(onClick = onOpenDailyRank),
             ) {
-                bars.forEach { (label, value, color) ->
-                    val target = (abs(value).toFloat() / maxValue.toFloat()).coerceIn(0f, 1f)
-                    val fraction by animateFloatAsState(targetValue = target, label = "balanceBar")
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            text = label,
-                            style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp),
-                            color = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.width(40.dp),
-                            maxLines = 1,
-                        )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(10.dp)
-                                .clip(CircleShape)
-                                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                Text(
+                    text = tr("chart.balance"),
+                    style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                    color = MiuixTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+                )
+
+                val maxValue = maxOf(incomeTotalCents, expenseTotalCents, abs(balanceCents), 1L)
+                val bars = listOf(
+                    Triple(tr("detail.type.expense"), expenseTotalCents, expenseBarColor),
+                    Triple(tr("detail.type.income"), incomeTotalCents, incomeBarColor),
+                    Triple(tr("detail.list.balance_label"), balanceCents, balanceColor),
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.SpaceEvenly,
+                ) {
+                    bars.forEach { (label, value, color) ->
+                        val target = (abs(value).toFloat() / maxValue.toFloat()).coerceIn(0f, 1f)
+                        val fraction by animateFloatAsState(targetValue = target, label = "balanceBar")
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            if (fraction > 0f) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(fraction)
-                                        .fillMaxHeight()
-                                        .clip(CircleShape)
-                                        .background(color),
-                                )
+                            Text(
+                                text = label,
+                                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.5.sp),
+                                color = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.width(40.dp),
+                                maxLines = 1,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(10.dp)
+                                    .clip(CircleShape)
+                                    .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+                            ) {
+                                if (fraction > 0f) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(fraction)
+                                            .fillMaxHeight()
+                                            .clip(CircleShape)
+                                            .background(color),
+                                    )
+                                }
                             }
+                            Text(
+                                text = Money.format(value, baseCode, hidden = amountsHidden),
+                                style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
+                                color = MiuixTheme.colorScheme.onSurface,
+                                modifier = Modifier.width(104.dp),
+                                textAlign = TextAlign.End,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
-                        Text(
-                            text = Money.format(value, baseCode, hidden = amountsHidden),
-                            style = MiuixTheme.textStyles.footnote1.copy(fontWeight = FontWeight.Medium),
-                            color = MiuixTheme.colorScheme.onSurface,
-                            modifier = Modifier.width(104.dp),
-                            textAlign = TextAlign.End,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
                     }
                 }
             }
@@ -1413,11 +1446,7 @@ private fun BalanceReportCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable {
-                        val first = monthlyPoints.firstOrNull()?.range
-                        val last = monthlyPoints.lastOrNull()?.range
-                        onDrillMonthly(if (first != null && last != null) PeriodRange(first.startMs, last.endMs) else null)
-                    }
+                    .clickable(onClick = onOpenMonthlyRank)
                     .padding(bottom = 8.dp),
             ) {
                 Row(
@@ -1461,7 +1490,7 @@ private fun BalanceReportCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 60.dp)
-                    .clickable(onClick = onDrillAll)
+                    .clickable(onClick = onOpenDailyRank)
                     .padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1489,7 +1518,7 @@ private fun BalanceReportCard(
  * smooth sweep-in animation, and tap-highlight support.
  */
 @Composable
-private fun XiaoxingDonutChart(
+internal fun XiaoxingDonutChart(
     values: List<Float>,
     colors: List<Color>,
     chartKey: String,
@@ -1519,6 +1548,8 @@ private fun XiaoxingDonutChart(
                 setTransparentCircleAlpha(0)
                 setBackgroundColor(AndroidColor.TRANSPARENT)
                 isRotationEnabled = false
+                setTouchEnabled(false)
+                isHighlightPerTapEnabled = false
                 setExtraOffsets(0f, 0f, 0f, 0f)
                 minOffset = 0f
                 setNoDataText("")
@@ -1545,7 +1576,7 @@ private fun XiaoxingDonutChart(
                     selectionShift = 0f
                 }
             } else {
-                chart.isHighlightPerTapEnabled = true
+                chart.isHighlightPerTapEnabled = false
                 PieDataSet(positiveEntries, "").apply {
                     setDrawValues(false)
                     setColors(entryColors)
@@ -1572,7 +1603,7 @@ private fun XiaoxingDonutChart(
  * - Optional dashed average/zero reference LimitLine and smooth Y-axis rise-in animation.
  */
 @Composable
-private fun XiaoxingBezierAreaChart(
+internal fun XiaoxingBezierAreaChart(
     points: List<ChartTrendPoint>,
     values: (ChartTrendPoint) -> Long,
     lineColor: Color,
@@ -1629,8 +1660,8 @@ private fun XiaoxingBezierAreaChart(
                 isDragEnabled = false
                 setPinchZoom(false)
                 isDoubleTapToZoomEnabled = false
-                setTouchEnabled(true)
-                isHighlightPerTapEnabled = true
+                setTouchEnabled(false)
+                isHighlightPerTapEnabled = false
                 setNoDataText("")
                 extraTopOffset = 14f
                 extraBottomOffset = 6f
@@ -1751,7 +1782,7 @@ private fun formatCompactChartAmount(cents: Long): String {
 }
 
 @Composable
-private fun ChartDimensionTabBar(
+internal fun ChartDimensionTabBar(
     tabs: List<String>,
     selectedIndex: Int,
     accentColor: Color,

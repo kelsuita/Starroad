@@ -1753,5 +1753,10 @@
   "auto.balance_insufficient": "账户余额不足（当前余额 %1$s）",
   "auto.photo_add": "附图片",
   "auto.photo_clear": "移除图片",
-  "auto.photo_attached": "已附加账单图片"
+  "auto.photo_attached": "已附加账单图片",
+  "chart.rank.settings": "图表显示设置",
+  "chart.rank.pie_count": "饼图显示项数",
+  "chart.rank.pie_count_item": "前 %1$d 项",
+  "chart.rank.count": "%1$d 笔",
+  "chart.bucket.default_member": "默认成员"
 }

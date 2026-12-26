@@ -79,6 +79,7 @@ import com.kelsuita.starroad.ui.BudgetEditPage
 import com.kelsuita.starroad.ui.BudgetListPage
 import com.kelsuita.starroad.ui.CalendarPage
 import com.kelsuita.starroad.ui.ChartPage
+import com.kelsuita.starroad.ui.ChartRankPage
 import com.kelsuita.starroad.ui.CycleEditPage
 import com.kelsuita.starroad.ui.CycleListPage
 import com.kelsuita.starroad.ui.DetailCreatePage
@@ -196,6 +197,16 @@ internal sealed interface StarroadRoute : NavKey {
     ) : StarroadRoute
     @Serializable data object ChartSettings : StarroadRoute
     @Serializable data object CustomChartHome : StarroadRoute
+    @Serializable data class ChartRank(
+        val mode: Int,
+        val title: String,
+        val dimensionId: Int = 0,
+        val startMs: Long? = null,
+        val endMs: Long? = null,
+        val periodLabel: String = "",
+        val allBooks: Boolean = false,
+        val bookIds: List<Long> = emptyList(),
+    ) : StarroadRoute
     @Serializable data object DetailSearch : StarroadRoute
     @Serializable data class DetailLink(
         val linkId: Long,
@@ -898,6 +909,20 @@ internal fun StarroadApp(
                                                 ),
                                             )
                                         },
+                                        onOpenRank = { mode, title, dimId, range, label, allBooks, bookIds ->
+                                            pushRoute(
+                                                StarroadRoute.ChartRank(
+                                                    mode = mode,
+                                                    title = title,
+                                                    dimensionId = dimId,
+                                                    startMs = range?.startMs,
+                                                    endMs = range?.endMs,
+                                                    periodLabel = label,
+                                                    allBooks = allBooks,
+                                                    bookIds = bookIds.toList(),
+                                                ),
+                                            )
+                                        },
                                         contentPadding = shellPadding,
                                     )
                                     else -> MorePage(
@@ -1251,6 +1276,48 @@ internal fun StarroadApp(
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onCreateDetail = { pushRoute(StarroadRoute.DetailCreate()) },
                             onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.ChartRank>(swipeDismiss = swipeDismissDir) { route ->
+                        ChartRankPage(
+                            mode = route.mode,
+                            title = route.title,
+                            initialDimensionId = route.dimensionId,
+                            startMs = route.startMs,
+                            endMs = route.endMs,
+                            periodLabel = route.periodLabel,
+                            allBooks = route.allBooks,
+                            bookIds = route.bookIds.toSet(),
+                            currentBook = currentBook,
+                            allDetails = allDetails,
+                            accounts = accounts,
+                            members = members,
+                            currencies = currencies,
+                            monthStart = monthStart,
+                            displaySettings = displaySettings,
+                            amountsHidden = appearance.amountsHidden,
+                            onBack = { backStack.removeLastOrNull() },
+                            onDrillDown = { req ->
+                                pushRoute(
+                                    StarroadRoute.DetailList(
+                                        drillTitle = req.title,
+                                        startMs = req.range?.startMs,
+                                        endMs = req.range?.endMs,
+                                        detailType = req.detailType,
+                                        smallTypeId = req.smallTypeId,
+                                        bigTypeId = req.bigTypeId,
+                                        tagId = req.tagId,
+                                        shopId = req.shopId,
+                                        accountId = req.accountId,
+                                        onlyNoTag = req.onlyNoTag,
+                                        onlyNoShop = req.onlyNoShop,
+                                        excludeNotInclude = true,
+                                        excludeBx = true,
+                                        allBooks = req.allBooks || req.bookIds.isNotEmpty(),
+                                    ),
+                                )
+                            },
                         )
                     }
 
