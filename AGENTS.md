@@ -14,7 +14,8 @@
   - **UI 主框架**：Miuix `0.9.5-rc06`（`miuix-ui` / `miuix-preference` / `miuix-nav` / `miuix-blur` / `miuix-glass` / `miuix-icons-symbol`）+ `backdrop:2.0.2` + `shapes:1.2.1` + Compose `1.13.1` / `activity-compose:1.13.1`
   - **日期选择器**：COUI `2.3.0`（`io.github.suqi8.coui.kmp:coui-ui`，用于 `DateTimePickerSheet` 中的日历选择）
   - **报表图表**：MPAndroidChart `v3.1.0`（`ChartPage.kt` 饼图/趋势图、`AccountDetailPage.kt` 资产走势图）
-  - **本地数据库**：Room `2.8.5`（当前 schema **v6**，含 `MIGRATION_1_2` ~ `MIGRATION_5_6`，支持多标签 `tagIds`、周期/分期与模板扩展字段、成员图标、常用分类排序、图表多账本范围、信用卡扩展与 `CategoryVectorEntity`）
+  - **本地数据库**：Room `2.8.5`（当前 schema **v6**，含 `MIGRATION_1_2` ~ `MIGRATION_5_6`，支持多标签 `tagIds`、交易关联 `DetailLinkEntity`、周期/分期与模板扩展字段、成员图标、常用分类排序、图表多账本范围、信用卡扩展与 `CategoryVectorEntity`）
+  - **应用锁密码哈希**：BouncyCastle `bcprov-jdk18on:1.86`（Keyguard 风格 **Argon2id**：`argon2id$v=19$m=19456,t=3,p=1$<salt>$<hash>`，不绑定 Android Keystore，支持跨设备恢复备份后正常验证）
   - **自动记账向量模型**：ONNX Runtime Android `1.32.0`，打包资产位于 `app/src/main/assets/vector/{bge-small-zh-v1.5-int8.onnx, preset_head_v1.bin, vocab.txt}`（已配置 `noCompress += listOf("onnx", "bin")`）
 - **多语言文案**：集中存放于 `app/src/main/assets/i18n/zh-CN.json`，通过 `tr("key", ...)` 读取；`I18nTest` 会静态扫描所有字面量 `tr(...)` 调用并校验完整性，**新增任何文案必须同步补齐 `zh-CN.json`**。
 
@@ -33,13 +34,17 @@ app/src/main/java/com/kelsuita/starroad/
 ├── StarroadApplication.kt        # Application 初始化与 appScope
 ├── StarroadApp.kt                # 根组合：Backdrop 层次、NavDisplay、底栏/侧边栏、单双栏迁移
 ├── RootBackCoordinator.kt        # 根返回调度（Android 14+ NavigationBackHandler）
-├── data/                         # Room DB (v6)、Repository、Preferences、CustomFontManager、FontDownloads、BackupArchive、i18n
+├── data/                         # Room DB (v6)、Repository、Preferences、AppLock (Argon2id)、SchemeRouter (/create & /dialog)、CustomFontManager、FontDownloads、BackupArchive、i18n
 ├── domain/                       # 纯业务引擎（Money、ChartEngine、CycleEngine、BudgetEngine、DetailFilterEngine、ReimbursementEngine 等）
+├── provider/                     # StarswishAccountProvider（signature|knownSigner + knownCerts 只读账户余额 ContentProvider，接入文档见 docs/STARSWISH_PROVIDER_GUIDE.md）
 ├── sync/                         # 万事达汇率自动更新、中国法定节假日更新、本地/WebDAV 备份、LCH 导入、提醒调度
-├── auto/                         # 自动记账模块（移植自 Tally）
-│   ├── StarroadAccessibilityService.kt  # 无障碍监听 + 防饥饿防抖 + 5min 去重
+├── auto/                         # 自动记账模块（Tally 规则内核 + 独立隔离增强层）
+│   ├── StarroadAccessibilityService.kt  # 无障碍监听 + 防饥饿防抖 + 5 层去重
+│   ├── AutoKeepAliveHelper.kt    # 独立保活层：前台保活通知 + 1×1 透明视图（默认关闭）+ 动态 serviceInfo.packageNames
+│   ├── AutoMemoryStore.kt        # 独立记忆映射层：账本/分类/账户/商家/成员/标签/历史备注，分类映射双向同步 BGE 向量库
+│   ├── AutoTransferEnhancer.kt   # 独立转账/还款双账户识别增强器（不侵入 Tally 兜底解析器）
 │   ├── AutoOverlayHost.kt        # WindowManager ComposeView 悬浮 BottomSheet（绕过 ColorOS BAL）
-│   ├── AutoConfirmActivity.kt    # 记账确认 Activity / AutoConfirmSheetHost
+│   ├── AutoConfirmActivity.kt    # 记账确认 Activity / AutoConfirmSheetHost（账本切换/余额不足提醒/历史备注/附图片）
 │   ├── A11yRuleEngine.kt / A11yRuleRepository.kt / A11yRuleModels.kt
 │   ├── AutoAssetManager.kt / AutoTrackLogManager.kt / AutoDraftManager.kt
 │   └── vector/                   # BGE-small-zh-v1.5 ONNX 推理、预设头开关与 KNN 纠错学习
@@ -52,6 +57,9 @@ app/src/main/java/com/kelsuita/starroad/
     ├── Pickers.kt                # 账本/分类/账户(单账户+组合付款+快速新建)/日期时间等选择器
     ├── DetailCreatePage.kt       # 记一笔主页面
     ├── DetailCreateSheets.kt     # 记一笔独立弹窗（币种、优惠、退款列表/编辑、标签/成员选择器、memberAmount 解析）
+    ├── DetailListPage.kt         # 统一 DetailListRow（全应用复用）与双层多选批处理栏（含批量编辑）
+    ├── DetailLinkPage.kt         # 交易关联详情页（汇总/重命名/复制/取消关联/批量移出）
+    ├── ChartPage.kt / ChartRankPage.kt  # 报表首页（关闭 MPAndroidChart 触摸拦截、顶栏滑切）与完整图表排行详情页
     ├── CustomFontSettingsPage.kt # 对齐星愿的自定义字体页（跟随系统/梦源宋体下载/本地导入/fvar 字重，无作用范围）
     └── *Page.kt                  # 其余业务页面与设置二级页
 ```
@@ -97,9 +105,12 @@ app/src/main/java/com/kelsuita/starroad/
      - 「深色模式纯黑背景」开关保留在 `monetEnabled` 折叠区内（用户明确要求）。
      - 「自定义字体」入口位于「外观」卡片内（模糊效果与收支配色之间），完整对齐星愿（跟随系统 / 梦源宋体 Full VF 前台服务下载 / 本地导入 / `fvar` 字重滑块），**不提供作用范围选项**（始终全局生效）。
 
-9. **自动记账、汇率与 LCH 导入约定**
-   - 悬浮记账窗必须走 `AutoOverlayHost`（绕过 ColorOS BAL），且 `AutoConfirmActivity` 金额格式化必须使用 `Locale.ROOT` 防止逗号小数 Locale 放大 100 倍。
+9. **自动记账、汇率、图表交互与跨应用数据约定**
+   - 自动记账新增能力（`AutoKeepAliveHelper`、`AutoMemoryStore`、`AutoTransferEnhancer`）必须保持独立文件隔离，不破坏 Tally 规则 JSON `version = 1` 协议；保活通知与 1×1 透明视图均默认关闭。
+   - 悬浮记账窗必须走 `AutoOverlayHost`（绕过 ColorOS BAL），且 `AutoConfirmActivity` 金额格式化必须使用 `Locale.ROOT` 防止逗号小数 Locale 放大 100 倍；重复账单编辑态隐藏「存为草稿」按钮。
+   - 图表首页的 `PieChart` / `LineChart` 必须 `setTouchEnabled(false)`，避免拦截外层卡片点击跳转 `ChartRankPage`；封面图自定义图片遮罩统一采用浅色 `#26000000` / 深色 `#55000000` 均匀暗罩。
    - 默认汇率接口为万事达汇率（GitHub / 简中优先 Gitee `starwish-rates`），默认开启自动联网更新；中国法定工作日支持联网更新节假日数据。
+   - 星愿只读余额查询通过 `StarswishAccountProvider`（`signature|knownSigner` + `res/values/starswish_certs.xml` + 运行时 UID 证书校验）提供，接入规范见 `docs/STARSWISH_PROVIDER_GUIDE.md`。
    - `LchMapper` 导入小星 `.lch` 备份时跳过旧版自动记账规则表，保留通用设置项。
 
 10. **合规、许可与文案红线**
