@@ -120,7 +120,7 @@ internal fun HomePage(
     currencies: Map<Int, CurrencyEntity>,
     validLinkIds: Set<Long> = emptySet(),
     reconciledIds: Set<Long> = emptySet(),
-    linkPriorityView: Boolean = false,
+    linkPriorityView: Boolean = true,
     netAssets: NetAssetsSummary,
     monthStart: Int,
     weekStart: Int,

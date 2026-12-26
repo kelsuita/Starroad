@@ -126,7 +126,7 @@ internal fun DetailListPage(
     currencies: Map<Int, CurrencyEntity>,
     validLinkIds: Set<Long> = emptySet(),
     reconciledIds: Set<Long> = emptySet(),
-    linkPriorityView: Boolean = false,
+    linkPriorityView: Boolean = true,
     monthStart: Int,
     amountsHidden: Boolean,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),

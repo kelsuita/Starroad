@@ -94,7 +94,7 @@ internal fun AccountDetailPage(
     members: List<MemberEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
     validLinkIds: Set<Long> = emptySet(),
-    linkPriorityView: Boolean = false,
+    linkPriorityView: Boolean = true,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     balanceCents: Long,
     currentBookId: Long,

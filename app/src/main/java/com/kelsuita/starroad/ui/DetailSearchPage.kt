@@ -79,7 +79,7 @@ internal fun DetailSearchPage(
     currencies: Map<Int, CurrencyEntity>,
     validLinkIds: Set<Long> = emptySet(),
     reconciledIds: Set<Long> = emptySet(),
-    linkPriorityView: Boolean = false,
+    linkPriorityView: Boolean = true,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     amountsHidden: Boolean,
     initialHistory: List<String> = emptyList(),

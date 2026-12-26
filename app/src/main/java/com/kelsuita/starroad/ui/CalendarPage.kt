@@ -75,7 +75,7 @@ internal fun CalendarPage(
     currencies: Map<Int, CurrencyEntity>,
     validLinkIds: Set<Long> = emptySet(),
     reconciledIds: Set<Long> = emptySet(),
-    linkPriorityView: Boolean = false,
+    linkPriorityView: Boolean = true,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     weekStart: Int, // 1=Mon .. 7=Sun
     amountsHidden: Boolean,
