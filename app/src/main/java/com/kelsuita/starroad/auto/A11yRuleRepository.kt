@@ -42,6 +42,7 @@ object A11yRuleRepository {
             .edit()
             .putBoolean(KEY_RULE_ENGINE_ENABLED, enabled)
             .apply()
+        StarroadAccessibilityService.refreshRunningInstance()
         
     }
 
@@ -60,6 +61,7 @@ object A11yRuleRepository {
             .edit()
             .putBoolean(KEY_LEGACY_FALLBACK_ENABLED, enabled)
             .apply()
+        StarroadAccessibilityService.refreshRunningInstance()
         
     }
 
@@ -508,6 +510,7 @@ object A11yRuleRepository {
     @Synchronized
     fun saveRules(context: Context, rules: List<A11yRule>) {
         saveRulesInternal(context.applicationContext, rules)
+        StarroadAccessibilityService.refreshRunningInstance()
     }
 
     @JvmStatic

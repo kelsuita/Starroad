@@ -17,12 +17,21 @@ object AutoTrackConfig {
     private const val KEY_REPEAT_SHOW_EDIT = "auto_repeat_show_edit"
     private const val KEY_LOG_ENABLED = "auto_log_enabled"
     private const val KEY_SILENT_DEFAULT = "auto_silent_default"
+    private const val KEY_KEEPALIVE_NOTIF = "auto_keepalive_notif"
+    private const val KEY_KEEPALIVE_PIXEL = "auto_keepalive_pixel"
+    private const val KEY_AUTO_CHANNEL_TAG = "auto_channel_tag"
+    private const val KEY_DEFAULT_ACCOUNT_ID = "auto_default_account_id"
+    private const val KEY_DEFAULT_EXPENSE_SMALL_ID = "auto_default_expense_small_id"
+    private const val KEY_DEFAULT_INCOME_SMALL_ID = "auto_default_income_small_id"
 
     private fun prefs(ctx: Context) =
         ctx.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun isEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ENABLED, false)
-    fun setEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_ENABLED, v) }
+    fun setEnabled(ctx: Context, v: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_ENABLED, v) }
+        StarroadAccessibilityService.refreshRunningInstance()
+    }
 
     fun isAutoAssetEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_ASSET, true)
     fun setAutoAssetEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_AUTO_ASSET, v) }
@@ -38,10 +47,37 @@ object AutoTrackConfig {
     fun setRepeatShowEditEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_REPEAT_SHOW_EDIT, v) }
 
     fun isLogEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_LOG_ENABLED, true)
-    fun setLogEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_LOG_ENABLED, v) }
+    fun setLogEnabled(ctx: Context, v: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_LOG_ENABLED, v) }
+        StarroadAccessibilityService.refreshRunningInstance()
+    }
 
     fun isSilentSaveDefault(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SILENT_DEFAULT, false)
     fun setSilentSaveDefault(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_SILENT_DEFAULT, v) }
+
+    fun isKeepAliveNotificationEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEPALIVE_NOTIF, false)
+    fun setKeepAliveNotificationEnabled(ctx: Context, v: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_KEEPALIVE_NOTIF, v) }
+        StarroadAccessibilityService.refreshRunningInstance()
+    }
+
+    fun isKeepAlivePixelEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEPALIVE_PIXEL, false)
+    fun setKeepAlivePixelEnabled(ctx: Context, v: Boolean) {
+        prefs(ctx).edit { putBoolean(KEY_KEEPALIVE_PIXEL, v) }
+        StarroadAccessibilityService.refreshRunningInstance()
+    }
+
+    fun isAutoChannelTagEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_CHANNEL_TAG, false)
+    fun setAutoChannelTagEnabled(ctx: Context, v: Boolean) = prefs(ctx).edit { putBoolean(KEY_AUTO_CHANNEL_TAG, v) }
+
+    fun defaultAccountId(ctx: Context): Long = prefs(ctx).getLong(KEY_DEFAULT_ACCOUNT_ID, 0L)
+    fun setDefaultAccountId(ctx: Context, id: Long) = prefs(ctx).edit { putLong(KEY_DEFAULT_ACCOUNT_ID, id) }
+
+    fun defaultExpenseSmallId(ctx: Context): Long = prefs(ctx).getLong(KEY_DEFAULT_EXPENSE_SMALL_ID, 0L)
+    fun setDefaultExpenseSmallId(ctx: Context, id: Long) = prefs(ctx).edit { putLong(KEY_DEFAULT_EXPENSE_SMALL_ID, id) }
+
+    fun defaultIncomeSmallId(ctx: Context): Long = prefs(ctx).getLong(KEY_DEFAULT_INCOME_SMALL_ID, 0L)
+    fun setDefaultIncomeSmallId(ctx: Context, id: Long) = prefs(ctx).edit { putLong(KEY_DEFAULT_INCOME_SMALL_ID, id) }
 
     fun isOverlayPermissionGranted(ctx: Context): Boolean =
         Settings.canDrawOverlays(ctx.applicationContext)

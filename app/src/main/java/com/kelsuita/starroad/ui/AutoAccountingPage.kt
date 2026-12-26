@@ -55,6 +55,8 @@ import com.kelsuita.starroad.auto.AutoConfirmActivity
 import com.kelsuita.starroad.auto.AutoDraftEntry
 import com.kelsuita.starroad.auto.AutoDraftManager
 import com.kelsuita.starroad.auto.AutoLogEntry
+import com.kelsuita.starroad.auto.AutoMemoryRecord
+import com.kelsuita.starroad.auto.AutoMemoryStore
 import com.kelsuita.starroad.auto.AutoTrackConfig
 import com.kelsuita.starroad.auto.AutoTrackLogManager
 import com.kelsuita.starroad.auto.FieldSelector
@@ -122,6 +124,12 @@ internal fun AutoAccountingPage(
     var dedupWindowMin by remember { mutableIntStateOf(AutoTrackConfig.dedupWindowMinutes(context)) }
     var repeatShowEdit by remember { mutableStateOf(AutoTrackConfig.isRepeatShowEditEnabled(context)) }
     var logEnabled by remember { mutableStateOf(AutoTrackConfig.isLogEnabled(context)) }
+    var keepAliveNotif by remember { mutableStateOf(AutoTrackConfig.isKeepAliveNotificationEnabled(context)) }
+    var keepAlivePixel by remember { mutableStateOf(AutoTrackConfig.isKeepAlivePixelEnabled(context)) }
+    var autoChannelTag by remember { mutableStateOf(AutoTrackConfig.isAutoChannelTagEnabled(context)) }
+    var defaultAccountId by remember { mutableLongStateOf(AutoTrackConfig.defaultAccountId(context)) }
+    var defaultExpenseSmallId by remember { mutableLongStateOf(AutoTrackConfig.defaultExpenseSmallId(context)) }
+    var defaultIncomeSmallId by remember { mutableLongStateOf(AutoTrackConfig.defaultIncomeSmallId(context)) }
 
     var vecEnabled by remember { mutableStateOf(VectorConfig.isEnabled(context)) }
     var vecSub by remember { mutableStateOf(VectorConfig.predictSubEnabled(context)) }
@@ -134,6 +142,8 @@ internal fun AutoAccountingPage(
     var assetRules by remember { mutableStateOf(AutoAssetManager.getRules(context)) }
     var logs by remember { mutableStateOf<List<AutoLogEntry>>(emptyList()) }
     var drafts by remember { mutableStateOf(AutoDraftManager.loadAll(context)) }
+    var memories by remember { mutableStateOf(AutoMemoryStore.loadAll(context)) }
+    var autoSavedDetails by remember { mutableStateOf<List<com.kelsuita.starroad.data.db.DetailEntity>>(emptyList()) }
 
     var showRulesSheet by remember { mutableStateOf(false) }
     var showAddRuleSheet by remember { mutableStateOf(false) }
@@ -141,6 +151,8 @@ internal fun AutoAccountingPage(
     var showLogsSheet by remember { mutableStateOf(false) }
     var showVectorSheet by remember { mutableStateOf(false) }
     var showDraftsSheet by remember { mutableStateOf(false) }
+    var showMemoriesSheet by remember { mutableStateOf(false) }
+    var showAutoSavedSheet by remember { mutableStateOf(false) }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -150,6 +162,7 @@ internal fun AutoAccountingPage(
                 overlayGranted = AutoTrackConfig.isOverlayPermissionGranted(context)
                 vecReady = VectorConfig.isModelReady(context)
                 drafts = AutoDraftManager.loadAll(context)
+                memories = AutoMemoryStore.loadAll(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -268,12 +281,51 @@ internal fun AutoAccountingPage(
                                         silentDefault = it
                                     },
                                 )
+                                val unreadDrafts = drafts.count { !it.isRead }
                                 ArrowPreference(
                                     title = tr("auto.draft_box"),
-                                    summary = tr("auto.draft_box_summary", drafts.size),
+                                    summary = if (unreadDrafts > 0) {
+                                        tr("auto.draft_box_unread_summary", drafts.size, unreadDrafts)
+                                    } else {
+                                        tr("auto.draft_box_summary", drafts.size)
+                                    },
                                     onClick = {
                                         drafts = AutoDraftManager.loadAll(context)
                                         showDraftsSheet = true
+                                    },
+                                )
+                                ArrowPreference(
+                                    title = tr("auto.saved_details"),
+                                    summary = tr("auto.saved_details_summary"),
+                                    onClick = {
+                                        scope.launch(Dispatchers.IO) {
+                                            val list = database.detailDao().getAllActive()
+                                                .filter { it.source == 1 }
+                                                .sortedByDescending { it.timeMs }
+                                                .take(50)
+                                            withContext(Dispatchers.Main) {
+                                                autoSavedDetails = list
+                                                showAutoSavedSheet = true
+                                            }
+                                        }
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("auto.keepalive_notif"),
+                                    summary = tr("auto.keepalive_notif_summary"),
+                                    checked = keepAliveNotif,
+                                    onCheckedChange = {
+                                        AutoTrackConfig.setKeepAliveNotificationEnabled(context, it)
+                                        keepAliveNotif = it
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("auto.keepalive_pixel"),
+                                    summary = tr("auto.keepalive_pixel_summary"),
+                                    checked = keepAlivePixel,
+                                    onCheckedChange = {
+                                        AutoTrackConfig.setKeepAlivePixelEnabled(context, it)
+                                        keepAlivePixel = it
                                     },
                                 )
                                 ArrowPreference(
@@ -346,6 +398,67 @@ internal fun AutoAccountingPage(
                                     onClick = {
                                         logs = AutoTrackLogManager.getLogs(context)
                                         showLogsSheet = true
+                                    },
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "sec_defaults_memory") {
+                        val visibleAccounts = remember(activeAccounts) { activeAccounts.filter { it.isDeleted == 0 } }
+                        val expSmalls = remember(smallCategories) { smallCategories.filter { it.detailType == 0 && it.isDeleted == 0 } }
+                        val incSmalls = remember(smallCategories) { smallCategories.filter { it.detailType == 1 && it.isDeleted == 0 } }
+                        CardSection(tr("auto.section_memory")) {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(0.dp),
+                            ) {
+                                AppDropdownPreference(
+                                    title = tr("auto.default_account"),
+                                    items = listOf(tr("auto.default_none")) + visibleAccounts.map { it.name },
+                                    selectedIndex = (visibleAccounts.indexOfFirst { it.id == defaultAccountId } + 1).coerceAtLeast(0),
+                                    onSelectedIndexChange = { idx ->
+                                        val id = if (idx <= 0) 0L else visibleAccounts.getOrNull(idx - 1)?.id ?: 0L
+                                        AutoTrackConfig.setDefaultAccountId(context, id)
+                                        defaultAccountId = id
+                                    },
+                                )
+                                AppDropdownPreference(
+                                    title = tr("auto.default_expense_cat"),
+                                    items = listOf(tr("auto.default_none")) + expSmalls.map { it.name },
+                                    selectedIndex = (expSmalls.indexOfFirst { it.id == defaultExpenseSmallId } + 1).coerceAtLeast(0),
+                                    onSelectedIndexChange = { idx ->
+                                        val id = if (idx <= 0) 0L else expSmalls.getOrNull(idx - 1)?.id ?: 0L
+                                        AutoTrackConfig.setDefaultExpenseSmallId(context, id)
+                                        defaultExpenseSmallId = id
+                                    },
+                                )
+                                AppDropdownPreference(
+                                    title = tr("auto.default_income_cat"),
+                                    items = listOf(tr("auto.default_none")) + incSmalls.map { it.name },
+                                    selectedIndex = (incSmalls.indexOfFirst { it.id == defaultIncomeSmallId } + 1).coerceAtLeast(0),
+                                    onSelectedIndexChange = { idx ->
+                                        val id = if (idx <= 0) 0L else incSmalls.getOrNull(idx - 1)?.id ?: 0L
+                                        AutoTrackConfig.setDefaultIncomeSmallId(context, id)
+                                        defaultIncomeSmallId = id
+                                    },
+                                )
+                                SwitchPreference(
+                                    title = tr("auto.channel_tag"),
+                                    summary = tr("auto.channel_tag_summary"),
+                                    checked = autoChannelTag,
+                                    onCheckedChange = {
+                                        AutoTrackConfig.setAutoChannelTagEnabled(context, it)
+                                        autoChannelTag = it
+                                    },
+                                )
+                                ArrowPreference(
+                                    title = tr("auto.memory_manage"),
+                                    summary = tr("auto.memory_manage_summary", memories.size),
+                                    onClick = {
+                                        memories = AutoMemoryStore.loadAll(context)
+                                        showMemoriesSheet = true
                                     },
                                 )
                             }
@@ -466,10 +579,15 @@ internal fun AutoAccountingPage(
                     putExtra(AutoConfirmActivity.EXTRA_BX, d.bx)
                     putExtra(AutoConfirmActivity.EXTRA_IS_NOT_INCLUDE, d.isNotInclude)
                     putExtra(AutoConfirmActivity.EXTRA_REMARK, d.remark)
+                    putExtra(AutoConfirmActivity.EXTRA_IMG, d.img)
                     putExtra(AutoConfirmActivity.EXTRA_RULE_NAME, d.ruleName)
                     putExtra(AutoConfirmActivity.EXTRA_DRAFT_ID, d.id)
                 },
             )
+        },
+        onMarkAllRead = {
+            AutoDraftManager.markAllRead(context)
+            drafts = AutoDraftManager.loadAll(context)
         },
         onDeleteDraft = { id ->
             AutoDraftManager.remove(context, id)
@@ -597,6 +715,33 @@ internal fun AutoAccountingPage(
         onModelReadyChange = { vecReady = it },
         onShowNotice = onShowNotice,
         onDismiss = { showVectorSheet = false },
+    )
+
+    // 5. Memory Mapping Management BottomSheet (bidirectional sync with BGE vector model)
+    AutoMemoryManageSheet(
+        show = showMemoriesSheet,
+        memories = memories,
+        onDelete = { record ->
+            scope.launch(Dispatchers.IO) {
+                AutoMemoryStore.removeAndSyncVector(context, database, record.key, record.detailType)
+                val updated = AutoMemoryStore.loadAll(context)
+                withContext(Dispatchers.Main) { memories = updated }
+            }
+        },
+        onClearAll = {
+            AutoMemoryStore.clearAll(context)
+            memories = emptyList()
+            onShowNotice(tr("auto.memory_cleared"))
+        },
+        onDismiss = { showMemoriesSheet = false },
+    )
+
+    // 6. Auto-saved details quick sheet (source == 1)
+    AutoSavedDetailsSheet(
+        show = showAutoSavedSheet,
+        details = autoSavedDetails,
+        accounts = activeAccounts,
+        onDismiss = { showAutoSavedSheet = false },
     )
 }
 
@@ -1143,21 +1288,31 @@ private fun AutoDraftBoxSheet(
     show: Boolean,
     drafts: List<AutoDraftEntry>,
     onOpenDraft: (AutoDraftEntry) -> Unit,
+    onMarkAllRead: () -> Unit,
     onDeleteDraft: (String) -> Unit,
     onClearAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val dateFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA) }
+    val hasUnread = drafts.any { !it.isRead }
     AppBottomSheet(
         show = show,
         title = tr("auto.draft_box"),
         onDismissRequest = onDismiss,
         endAction = if (drafts.isNotEmpty()) {
             {
-                TextButton(
-                    text = tr("auto.draft_clear"),
-                    onClick = onClearAll,
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (hasUnread) {
+                        TextButton(
+                            text = tr("auto.draft_mark_read"),
+                            onClick = onMarkAllRead,
+                        )
+                    }
+                    TextButton(
+                        text = tr("auto.draft_clear"),
+                        onClick = onClearAll,
+                    )
+                }
             }
         } else {
             null
@@ -1203,7 +1358,7 @@ private fun AutoDraftBoxSheet(
                             insideMargin = PaddingValues(0.dp),
                         ) {
                             BasicComponent(
-                                title = "$typeLabel ¥${"%.2f".format(d.amountCents / 100.0)}",
+                                title = (if (!d.isRead) "● " else "") + "$typeLabel ¥${"%.2f".format(d.amountCents / 100.0)}",
                                 summary = listOf(
                                     d.remark.ifBlank { d.ruleName },
                                     dateFmt.format(java.util.Date(d.timeMs)),
@@ -1219,6 +1374,137 @@ private fun AutoDraftBoxSheet(
                                 },
                                 onClick = { onOpenDraft(d) },
                             )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutoMemoryManageSheet(
+    show: Boolean,
+    memories: List<AutoMemoryRecord>,
+    onDelete: (AutoMemoryRecord) -> Unit,
+    onClearAll: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AppBottomSheet(
+        show = show,
+        title = tr("auto.memory_manage"),
+        onDismissRequest = onDismiss,
+        endAction = if (memories.isNotEmpty()) {
+            { TextButton(text = tr("auto.memory_clear"), onClick = onClearAll) }
+        } else {
+            null
+        },
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.65f)
+                .padding(
+                    top = innerPadding.calculateTopPadding() + 4.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                    start = 12.dp,
+                    end = 12.dp,
+                ),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (memories.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = tr("auto.memory_empty"),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(memories, key = { "${it.detailType}|${it.key}" }) { rec ->
+                        val cat = listOf(rec.bigName, rec.smallName).filter { it.isNotBlank() }.joinToString(" - ")
+                        SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                            BasicComponent(
+                                title = rec.rawText,
+                                summary = cat.ifBlank { tr("auto.memory_other_fields") },
+                                endActions = {
+                                    IconButton(onClick = { onDelete(rec) }) {
+                                        Icon(
+                                            imageVector = iconDelete,
+                                            contentDescription = tr("common.delete"),
+                                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AutoSavedDetailsSheet(
+    show: Boolean,
+    details: List<com.kelsuita.starroad.data.db.DetailEntity>,
+    accounts: List<AccountEntity>,
+    onDismiss: () -> Unit,
+) {
+    val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    AppBottomSheet(
+        show = show,
+        title = tr("auto.saved_details"),
+        onDismissRequest = onDismiss,
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.68f)
+                .padding(
+                    top = innerPadding.calculateTopPadding() + 4.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                    start = 12.dp,
+                    end = 12.dp,
+                ),
+        ) {
+            if (details.isEmpty()) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = tr("auto.saved_details_empty"),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    item {
+                        SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                            details.forEach { d ->
+                                DetailListRow(
+                                    detail = d,
+                                    accountName = accountNames[d.accountId],
+                                    account2Name = accountNames[d.account2Id],
+                                    currencyCode = "CNY",
+                                    amountsHidden = false,
+                                    showDateInRow = true,
+                                    onClick = {},
+                                )
+                            }
                         }
                     }
                 }

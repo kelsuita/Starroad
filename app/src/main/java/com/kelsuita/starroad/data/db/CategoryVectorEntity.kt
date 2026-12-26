@@ -121,6 +121,9 @@ interface CategoryVectorDao {
     @Query("DELETE FROM category_vectors WHERE id IN (:ids)")
     suspend fun deleteByIds(ids: List<Long>)
 
+    @Query("DELETE FROM category_vectors WHERE model_version = :modelVersion AND text_hash = :hash AND type = :type")
+    suspend fun deleteByHashAndType(hash: String, type: Int, modelVersion: String)
+
     @Query("DELETE FROM category_vectors")
     suspend fun deleteAll()
 }

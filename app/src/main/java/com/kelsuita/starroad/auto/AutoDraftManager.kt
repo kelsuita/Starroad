@@ -23,6 +23,8 @@ data class AutoDraftEntry(
     val isNotInclude: Boolean,
     val remark: String,
     val ruleName: String,
+    val img: String = "",
+    val isRead: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 )
 
@@ -59,6 +61,8 @@ object AutoDraftManager {
                         isNotInclude = o.optBoolean("isNotInclude", false),
                         remark = o.optString("remark"),
                         ruleName = o.optString("ruleName"),
+                        img = o.optString("img"),
+                        isRead = o.optBoolean("isRead", false),
                         createdAt = o.optLong("createdAt", System.currentTimeMillis()),
                     ),
                 )
@@ -75,6 +79,19 @@ object AutoDraftManager {
     fun remove(ctx: Context, id: String) = synchronized(lock) {
         if (id.isBlank()) return@synchronized
         val list = loadAll(ctx).filterNot { it.id == id }
+        saveAllLocked(ctx, list)
+    }
+
+    fun unreadCount(ctx: Context): Int = loadAll(ctx).count { !it.isRead }
+
+    fun markRead(ctx: Context, id: String) = synchronized(lock) {
+        if (id.isBlank()) return@synchronized
+        val list = loadAll(ctx).map { if (it.id == id) it.copy(isRead = true) else it }
+        saveAllLocked(ctx, list)
+    }
+
+    fun markAllRead(ctx: Context) = synchronized(lock) {
+        val list = loadAll(ctx).map { it.copy(isRead = true) }
         saveAllLocked(ctx, list)
     }
 
@@ -104,6 +121,8 @@ object AutoDraftManager {
                     put("isNotInclude", d.isNotInclude)
                     put("remark", d.remark)
                     put("ruleName", d.ruleName)
+                    put("img", d.img)
+                    put("isRead", d.isRead)
                     put("createdAt", d.createdAt)
                 },
             )

@@ -3,6 +3,7 @@ package com.kelsuita.starroad.auto
 import android.accessibilityservice.AccessibilityService
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
@@ -10,9 +11,11 @@ import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
 import com.kelsuita.starroad.auto.vector.VectorConfig
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.domain.DetailForm
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.roundToLong
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +39,7 @@ class StarroadAccessibilityService : AccessibilityService() {
     private val globalThrottle = AutoDedupPipeline.GlobalThrottle(500L)
 
     private lateinit var overlayHost: AutoOverlayHost
+    private var keepAlivePixelView: View? = null
 
     @Volatile
     private var currentActivityName: String = ""
@@ -65,8 +69,18 @@ class StarroadAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        runningInstance = WeakReference(this)
         overlayHost = AutoOverlayHost(this)
+        refreshRuntimeConfig()
         AutoTrackLogManager.log(this, "A11y", "无障碍自动记账服务已连接")
+    }
+
+    internal fun refreshRuntimeConfig() {
+        mainHandler.post {
+            AutoKeepAliveHelper.updateDynamicPackageNames(this, SUPPORTED_FALLBACK_PACKAGES)
+            AutoKeepAliveHelper.updateForegroundNotification(this)
+            keepAlivePixelView = AutoKeepAliveHelper.updateKeepAlivePixel(this, keepAlivePixelView)
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -321,20 +335,38 @@ class StarroadAccessibilityService : AccessibilityService() {
             "命中「${match.rule.name}」 ¥${"%.2f".format(match.amount)} 备注=${match.remark.ifBlank { "(空)" }}",
         )
 
+        val screenTexts = snapshot.nodes.map { it.displayText }
         serviceScope.launch {
-            handleMatchedTransaction(match, detailType, amountCents, txTime, hasParsedTime, pkg)
+            handleMatchedTransaction(match, detailType, amountCents, txTime, hasParsedTime, pkg, screenTexts)
         }
     }
 
     private suspend fun handleMatchedTransaction(
         match: A11yRuleEngine.MatchResult,
-        detailType: Int,
+        initialDetailType: Int,
         amountCents: Long,
         txTime: Long,
         hasParsedTime: Boolean,
         pkg: String,
+        screenTexts: List<String>,
     ) {
         val db = StarroadDatabase.getInstance(applicationContext)
+        val accounts = db.accountDao().getActiveAccounts()
+        val rawAssetText = match.assetText.ifBlank { match.remark }
+        val preMatchedAccountId = AutoAssetManager.matchAccountId(applicationContext, pkg, rawAssetText, accounts)
+        val transferEnhanced = AutoTransferEnhancer.enhance(
+            context = applicationContext,
+            pkg = pkg,
+            initialDetailType = initialDetailType,
+            remark = match.remark,
+            assetText = rawAssetText,
+            initialTargetAssetText = match.targetAssetText,
+            screenTexts = screenTexts,
+            accounts = accounts,
+            sourceAccountId = preMatchedAccountId,
+        )
+        val detailType = transferEnhanced.detailType
+
         when (val dedup = AutoDedupEngine.check(applicationContext, db, pkg, detailType, amountCents, txTime, hasParsedTime)) {
             is AutoDedupResult.ShortCircuit -> {
                 AutoTrackLogManager.log(
@@ -399,21 +431,26 @@ class StarroadAccessibilityService : AccessibilityService() {
             AutoDedupResult.None -> Unit
         }
 
-        val bookId = db.appConfigDao().get("current_book_id")?.toLongOrNull()?.takeIf { it > 0L }
-            ?: db.bookDao().getActive().firstOrNull()?.id
+        val memory = AutoMemoryStore.find(applicationContext, match.remark, detailType)
+        val activeBooks = db.bookDao().getActive()
+        val bookId = memory?.bookId?.takeIf { id -> id > 0L && activeBooks.any { it.id == id } }
+            ?: db.appConfigDao().get("current_book_id")?.toLongOrNull()?.takeIf { it > 0L }
+            ?: activeBooks.firstOrNull()?.id
             ?: 1L
-        val accounts = db.accountDao().getActiveAccounts()
         val bigs = db.categoryDao().getAllBig().filter { it.bookId == bookId && it.isDeleted == 0 }
         val smalls = db.categoryDao().getAllSmall().filter { it.bookId == bookId && it.isDeleted == 0 }
 
-        val assetText = match.assetText.ifBlank { match.remark }
-        val matchedAccountId = AutoAssetManager.matchAccountId(applicationContext, pkg, assetText, accounts)
-            .takeIf { it > 0L }
+        val configDefaultAccountId = AutoTrackConfig.defaultAccountId(applicationContext)
+            .takeIf { id -> id > 0L && accounts.any { it.id == id } }
+        val memoryAccountId = memory?.accountId?.takeIf { id -> id > 0L && accounts.any { it.id == id } }
+        val matchedAccountId = preMatchedAccountId.takeIf { it > 0L }
+            ?: memoryAccountId
+            ?: configDefaultAccountId
             ?: accounts.firstOrNull { it.isHidden == 0 }?.id
             ?: 0L
 
-        val matchedTargetAccountId = if (detailType == 2 && match.targetAssetText.isNotBlank()) {
-            AutoAssetManager.matchAccountId(applicationContext, pkg, match.targetAssetText, accounts)
+        val matchedTargetAccountId = if (detailType == 2) {
+            transferEnhanced.matchedTargetAccountId.takeIf { it > 0L && it != matchedAccountId } ?: 0L
         } else {
             0L
         }
@@ -442,6 +479,19 @@ class StarroadAccessibilityService : AccessibilityService() {
             }
         }
 
+        // Priority: explicit rule fixedCategory > exact merchant memory > BGE vector model > default category
+        if (smallId == 0L && detailType in 0..1 && memory != null && memory.smallId > 0L) {
+            val memSmall = smalls.firstOrNull { it.id == memory.smallId && it.detailType == detailType }
+                ?: smalls.firstOrNull { it.detailType == detailType && it.name == memory.smallName }
+            if (memSmall != null) {
+                smallId = memSmall.id
+                bigId = memSmall.bigTypeId
+                smallName = memSmall.name
+                bigName = bigs.firstOrNull { it.id == bigId }?.name.orEmpty()
+                AutoTrackLogManager.log(applicationContext, "Memory", "命中记忆分类=${bigName}/${smallName}")
+            }
+        }
+
         if (smallId == 0L && detailType in 0..1) {
             val pred = CategoryVectorEngine.predict(
                 context = applicationContext,
@@ -465,11 +515,33 @@ class StarroadAccessibilityService : AccessibilityService() {
         }
 
         if (bigId == 0L && detailType in 0..1) {
-            val fallbackSmall = smalls.firstOrNull { it.detailType == detailType }
+            val defaultSmallId = if (detailType == 0) {
+                AutoTrackConfig.defaultExpenseSmallId(applicationContext)
+            } else {
+                AutoTrackConfig.defaultIncomeSmallId(applicationContext)
+            }
+            val fallbackSmall = smalls.firstOrNull { it.id == defaultSmallId && it.detailType == detailType }
+                ?: smalls.firstOrNull { it.detailType == detailType }
             smallId = fallbackSmall?.id ?: 0L
             bigId = fallbackSmall?.bigTypeId ?: 0L
             smallName = fallbackSmall?.name.orEmpty()
             bigName = bigs.firstOrNull { it.id == bigId }?.name.orEmpty()
+        }
+
+        val members = db.memberDao().getAll().filter { it.bookId == bookId && it.isDeleted == 0 }
+        val shops = db.shopDao().getAll().filter { it.bookId == bookId && it.isDeleted == 0 }
+        val tags = db.tagDao().getAll().filter { it.bookId == bookId && it.isDeleted == 0 }
+        val resolvedMemberId = memory?.memberId?.takeIf { id -> id > 0L && members.any { it.id == id } }
+            ?: members.firstOrNull { it.isDefault != 0 }?.id
+            ?: 0L
+        val resolvedShopId = memory?.shopId?.takeIf { id -> id > 0L && shops.any { it.id == id } } ?: 0L
+        var resolvedTagId = memory?.tagId?.takeIf { id -> id > 0L && tags.any { it.id == id } } ?: 0L
+        if (resolvedTagId == 0L && AutoTrackConfig.isAutoChannelTagEnabled(applicationContext)) {
+            val channelName = AutoTransferEnhancer.channelNameForPackage(pkg)
+            if (!channelName.isNullOrBlank()) {
+                resolvedTagId = tags.firstOrNull { it.name == channelName }?.id
+                    ?: db.tagDao().insertTag(TagEntity(bookId = bookId, name = channelName))
+            }
         }
 
         val silentSave = when (match.rule.triggerMode) {
@@ -480,8 +552,6 @@ class StarroadAccessibilityService : AccessibilityService() {
 
         if (silentSave) {
             val book = db.bookDao().getById(bookId)
-            val members = db.memberDao().getAll().filter { it.bookId == bookId && it.isDeleted == 0 }
-            val defaultMemberId = members.firstOrNull { it.isDefault != 0 }?.id ?: 0L
             val form = DetailForm(
                 bookId = bookId,
                 detailType = detailType,
@@ -494,7 +564,9 @@ class StarroadAccessibilityService : AccessibilityService() {
                 smallTypeDetailType = detailType,
                 accountId = matchedAccountId,
                 account2Id = matchedTargetAccountId,
-                memberId = defaultMemberId,
+                tagId = resolvedTagId,
+                shopId = resolvedShopId,
+                memberId = resolvedMemberId,
                 remark = match.remark,
             )
             when (val res = DetailRepository(db).saveDetail(form)) {
@@ -531,6 +603,9 @@ class StarroadAccessibilityService : AccessibilityService() {
                     smallId = smallId,
                     accountId = matchedAccountId,
                     account2Id = matchedTargetAccountId,
+                    tagId = resolvedTagId,
+                    shopId = resolvedShopId,
+                    memberId = resolvedMemberId,
                     remark = match.remark,
                     ruleName = match.rule.name,
                 ),
@@ -546,13 +621,24 @@ class StarroadAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        runningInstance = null
         mainHandler.removeCallbacks(scanRunnable)
+        AutoKeepAliveHelper.removeKeepAlivePixel(this, keepAlivePixelView)
+        keepAlivePixelView = null
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
         if (::overlayHost.isInitialized) overlayHost.dismiss()
         serviceScope.cancel()
         super.onDestroy()
     }
 
     companion object {
+        @Volatile
+        private var runningInstance: WeakReference<StarroadAccessibilityService>? = null
+
+        fun refreshRunningInstance() {
+            runningInstance?.get()?.refreshRuntimeConfig()
+        }
+
         private val SUPPORTED_FALLBACK_PACKAGES = setOf(
             "com.tencent.mm",
             "com.eg.android.AlipayGphone",

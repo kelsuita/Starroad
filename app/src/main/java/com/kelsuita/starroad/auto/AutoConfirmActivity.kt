@@ -5,8 +5,11 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -63,6 +66,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
+import com.kelsuita.starroad.data.DetailMediaAndFilterStore
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
@@ -72,9 +76,11 @@ import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.DetailForm
+import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.ui.AccountPickerSheet
 import com.kelsuita.starroad.ui.ActionCapsule
 import com.kelsuita.starroad.ui.AppCardRadius
+import com.kelsuita.starroad.ui.BookPickerSheet
 import com.kelsuita.starroad.ui.Card
 import com.kelsuita.starroad.ui.CategoryIcons
 import com.kelsuita.starroad.ui.CategoryPickerSheet
@@ -88,6 +94,7 @@ import com.kelsuita.starroad.ui.SheetTextField
 import com.kelsuita.starroad.ui.SimpleItemPickerSheet
 import com.kelsuita.starroad.ui.expenseColor
 import com.kelsuita.starroad.ui.iconBankCard
+import com.kelsuita.starroad.ui.iconBook
 import com.kelsuita.starroad.ui.iconChevronForward
 import com.kelsuita.starroad.ui.iconClose
 import com.kelsuita.starroad.ui.iconWallet
@@ -143,8 +150,12 @@ class AutoConfirmActivity : ComponentActivity() {
         val initBx = intent.getIntExtra(EXTRA_BX, 0)
         val initIsNotInclude = intent.getBooleanExtra(EXTRA_IS_NOT_INCLUDE, false)
         val initRemark = intent.getStringExtra(EXTRA_REMARK).orEmpty()
+        val initImg = intent.getStringExtra(EXTRA_IMG).orEmpty()
         val ruleName = intent.getStringExtra(EXTRA_RULE_NAME).orEmpty()
         val draftId = intent.getStringExtra(EXTRA_DRAFT_ID).orEmpty()
+        if (draftId.isNotBlank()) {
+            AutoDraftManager.markRead(this, draftId)
+        }
 
         val prefs = PreferencesStore(this)
         val appearance = prefs.appearance()
@@ -184,6 +195,7 @@ class AutoConfirmActivity : ComponentActivity() {
                             initBx = initBx,
                             initIsNotInclude = initIsNotInclude,
                             initRemark = initRemark,
+                            initImg = initImg,
                             ruleName = ruleName,
                             draftId = draftId,
                             enableCollapseBar = false,
@@ -214,6 +226,7 @@ class AutoConfirmActivity : ComponentActivity() {
         const val EXTRA_BX = "bx"
         const val EXTRA_IS_NOT_INCLUDE = "is_not_include"
         const val EXTRA_REMARK = "remark"
+        const val EXTRA_IMG = "img"
         const val EXTRA_RULE_NAME = "rule_name"
         const val EXTRA_DRAFT_ID = "draft_id"
     }
@@ -243,6 +256,7 @@ internal fun AutoConfirmSheetHost(
     initBx: Int = 0,
     initIsNotInclude: Boolean = false,
     initRemark: String,
+    initImg: String = "",
     ruleName: String,
     existingDetailId: Long = 0L,
     draftId: String = "",
@@ -256,15 +270,18 @@ internal fun AutoConfirmSheetHost(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val masterRepo = remember(database) { MasterDataRepository(database) }
+    var selectedBookId by remember { mutableLongStateOf(bookId) }
+    val books by remember(database) { database.bookDao().observeActive() }.collectAsState(initial = emptyList())
     val accounts by remember(database) { database.accountDao().observeActiveAccounts() }.collectAsState(initial = emptyList())
     val accountGroups by remember(database) { database.accountDao().observeActiveGroups() }.collectAsState(initial = emptyList())
     val currencyList by remember(database) { database.currencyDao().observeActive() }.collectAsState(initial = emptyList())
     val currencies = remember(currencyList) { currencyList.associateBy { it.id.toInt() } }
-    val bigCategories by remember(database, bookId) { database.categoryDao().observeBig(bookId) }.collectAsState(initial = emptyList())
-    val smallCategories by remember(database, bookId) { database.categoryDao().observeSmall(bookId) }.collectAsState(initial = emptyList())
-    val members by remember(database, bookId) { database.memberDao().observeActive(bookId) }.collectAsState(initial = emptyList())
-    val tags by remember(database, bookId) { database.tagDao().observeActive(bookId) }.collectAsState(initial = emptyList())
-    val shops by remember(database, bookId) { database.shopDao().observeActive(bookId) }.collectAsState(initial = emptyList())
+    val bigCategories by remember(database, selectedBookId) { database.categoryDao().observeBig(selectedBookId) }.collectAsState(initial = emptyList())
+    val smallCategories by remember(database, selectedBookId) { database.categoryDao().observeSmall(selectedBookId) }.collectAsState(initial = emptyList())
+    val members by remember(database, selectedBookId) { database.memberDao().observeActive(selectedBookId) }.collectAsState(initial = emptyList())
+    val tags by remember(database, selectedBookId) { database.tagDao().observeActive(selectedBookId) }.collectAsState(initial = emptyList())
+    val shops by remember(database, selectedBookId) { database.shopDao().observeActive(selectedBookId) }.collectAsState(initial = emptyList())
+    val historyRemarks = remember { AutoMemoryStore.loadHistoryRemarks(context) }
 
     var detailType by remember { mutableIntStateOf(initType.coerceIn(0, 3)) }
     val initAmountText = remember(initAmountCents) {
@@ -272,6 +289,7 @@ internal fun AutoConfirmSheetHost(
     }
     val amountState = rememberTextFieldState(initialText = initAmountText)
     val remarkState = rememberTextFieldState(initialText = initRemark)
+    var attachedImg by remember { mutableStateOf(initImg) }
     var saving by remember { mutableStateOf(false) }
     var selectedBigId by remember { mutableLongStateOf(initBigId) }
     var selectedSmallId by remember { mutableLongStateOf(initSmallId) }
@@ -284,6 +302,23 @@ internal fun AutoConfirmSheetHost(
     var bx by remember { mutableIntStateOf(initBx) }
     var isNotInclude by remember { mutableStateOf(initIsNotInclude) }
     var userChangedCategory by remember { mutableStateOf(false) }
+    var showBookPicker by remember { mutableStateOf(false) }
+
+    val imagePickerLauncher = if (!enableCollapseBar) {
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null) {
+                scope.launch {
+                    val rel = DetailMediaAndFilterStore.copyAndCompressBillImage(context, uri)
+                    if (!rel.isNullOrBlank()) {
+                        attachedImg = rel
+                        Toast.makeText(context, tr("auto.photo_attached"), Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    } else {
+        null
+    }
 
     LaunchedEffect(members) {
         if (selectedMemberId == 0L) {
@@ -308,7 +343,7 @@ internal fun AutoConfirmSheetHost(
 
     fun hasNestedPickerOpen(): Boolean =
         showCategoryPicker || showAccountPicker || showDatePicker ||
-            showMemberPicker || showTagPicker || showShopPicker
+            showMemberPicker || showTagPicker || showShopPicker || showBookPicker
 
     fun dismissNestedPickers() {
         showCategoryPicker = false
@@ -317,6 +352,7 @@ internal fun AutoConfirmSheetHost(
         showMemberPicker = false
         showTagPicker = false
         showShopPicker = false
+        showBookPicker = false
     }
 
     LaunchedEffect(collapsed) { onCollapsedChanged(collapsed) }
@@ -375,11 +411,27 @@ internal fun AutoConfirmSheetHost(
     val quickSmalls = remember(typedSmalls) { typedSmalls.take(12) }
     val currentSmall = typedSmalls.firstOrNull { it.id == selectedSmallId } ?: typedSmalls.firstOrNull()
     val currentBig = typedBigs.firstOrNull { it.id == (currentSmall?.bigTypeId ?: selectedBigId) } ?: typedBigs.firstOrNull()
+    val currentBook = books.firstOrNull { it.id == selectedBookId } ?: books.firstOrNull()
     val currentAcc = accounts.firstOrNull { it.id == selectedAccountId } ?: accounts.firstOrNull()
     val currentAcc2 = accounts.firstOrNull { it.id == selectedAccount2Id }
     val currentMember = members.firstOrNull { it.id == selectedMemberId }
     val currentTag = tags.firstOrNull { it.id == selectedTagId }
     val currentShop = shops.firstOrNull { it.id == selectedShopId }
+    val accountBalances by androidx.compose.runtime.produceState<Map<Long, Long>>(emptyMap(), accounts, database) {
+        if (accounts.isNotEmpty()) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val all = database.detailDao().getAllActive()
+                BalanceCalculator.computeBalances(accounts, all, emptyList())
+            }
+        }
+    }
+    val parsedAmountCents = ((amountState.text.toString().replace(",", "").trim().toDoubleOrNull() ?: 0.0) * 100.0).roundToLong()
+    val showInsufficientBalance = (detailType == 0 || detailType == 2) &&
+        currentAcc != null &&
+        currentAcc.type != 2 &&
+        parsedAmountCents > 0L &&
+        accountBalances.containsKey(currentAcc.id) &&
+        (accountBalances[currentAcc.id] ?: 0L) < parsedAmountCents
 
     val typeTabs = listOf(
         tr("detail.type.expense"),
@@ -405,10 +457,10 @@ internal fun AutoConfirmSheetHost(
         saving = true
         scope.launch {
             try {
-                val book = database.bookDao().getById(bookId)
+                val book = database.bookDao().getById(selectedBookId)
                 val form = DetailForm(
                     editId = existingDetailId.takeIf { it > 0L },
-                    bookId = bookId,
+                    bookId = selectedBookId,
                     detailType = detailType,
                     source = 1,
                     amountCents = cents,
@@ -424,26 +476,28 @@ internal fun AutoConfirmSheetHost(
                     memberId = selectedMemberId,
                     bx = if (detailType == 0) bx else 0,
                     isNotInclude = isNotInclude,
+                    img = attachedImg.ifBlank { null },
                     remark = remarkState.text.toString().trim(),
                 )
                 when (val res = DetailRepository(database).saveDetail(form)) {
                     is SaveDetailResult.Success -> {
-                        if (detailType in 0..1 && currentBig != null) {
-                            CategoryVectorEngine.learnSample(
-                                context = context,
-                                database = database,
-                                rawText = form.remark,
-                                detailType = detailType,
-                                bigName = currentBig.name,
-                                smallName = currentSmall?.name.orEmpty(),
-                                source = if (userChangedCategory) {
-                                    CategoryVectorEntity.SOURCE_A11Y_STRONG
-                                } else {
-                                    CategoryVectorEntity.SOURCE_A11Y_WEAK
-                                },
-                                detailId = res.primaryId,
-                            )
-                        }
+                        AutoMemoryStore.recordAndSyncVector(
+                            ctx = context,
+                            database = database,
+                            rawText = form.remark,
+                            detailType = detailType,
+                            bookId = selectedBookId,
+                            bigId = currentBig?.id ?: 0L,
+                            smallId = currentSmall?.id ?: 0L,
+                            bigName = currentBig?.name.orEmpty(),
+                            smallName = currentSmall?.name.orEmpty(),
+                            accountId = currentAcc?.id ?: 0L,
+                            shopId = selectedShopId,
+                            memberId = selectedMemberId,
+                            tagId = selectedTagId,
+                            userChangedCategory = userChangedCategory,
+                            detailId = res.primaryId,
+                        )
                         if (draftId.isNotBlank()) {
                             AutoDraftManager.remove(context, draftId)
                         }
@@ -470,7 +524,7 @@ internal fun AutoConfirmSheetHost(
             context,
             AutoDraftEntry(
                 id = draftId.ifBlank { java.util.UUID.randomUUID().toString() },
-                bookId = bookId,
+                bookId = selectedBookId,
                 detailType = detailType,
                 amountCents = cents,
                 timeMs = timeMs,
@@ -485,6 +539,8 @@ internal fun AutoConfirmSheetHost(
                 isNotInclude = isNotInclude,
                 remark = remarkState.text.toString().trim(),
                 ruleName = ruleName,
+                img = attachedImg,
+                isRead = false,
             ),
         )
         savedMessage = tr("auto.draft_saved")
@@ -558,12 +614,14 @@ internal fun AutoConfirmSheetHost(
             }
         },
         endAction = {
-            IconButton(onClick = { doSaveDraft() }) {
-                Icon(
-                    painter = rememberSymbolPainter(MiuixIcons.Symbol.QuickNotes),
-                    contentDescription = tr("auto.save_draft"),
-                    tint = MiuixTheme.colorScheme.onSurface,
-                )
+            if (existingDetailId <= 0L) {
+                IconButton(onClick = { doSaveDraft() }) {
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.QuickNotes),
+                        contentDescription = tr("auto.save_draft"),
+                        tint = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
             }
         },
         onDismissRequest = {
@@ -611,6 +669,30 @@ internal fun AutoConfirmSheetHost(
                                         text = tr("auto.repeat_banner"),
                                         style = MiuixTheme.textStyles.footnote1,
                                         color = MiuixTheme.colorScheme.error,
+                                    )
+                                }
+                            }
+
+                            // 0.5 Book switcher when multiple books exist (matches Xiaoxing AutoWidget tv_book)
+                            if (books.size > 1 && currentBook != null) {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    cornerRadius = AppCardRadius,
+                                    insideMargin = PaddingValues(0.dp),
+                                ) {
+                                    BasicComponent(
+                                        title = tr("picker.book.title"),
+                                        startAction = {
+                                            ColoredSymbolBadge(iconBook, SettingsAccents.Purple, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                        },
+                                        endActions = {
+                                            Text(
+                                                text = currentBook.name,
+                                                style = MiuixTheme.textStyles.body2,
+                                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                                            )
+                                        },
+                                        onClick = { showBookPicker = true },
                                     )
                                 }
                             }
@@ -792,6 +874,16 @@ internal fun AutoConfirmSheetHost(
                                         showAccountPicker = true
                                     },
                                 )
+                                if (showInsufficientBalance && currentAcc != null) {
+                                    val accCode = currencies[currentAcc.currencyId]?.code ?: "CNY"
+                                    val balStr = Money.format(accountBalances[currentAcc.id] ?: 0L, accCode)
+                                    Text(
+                                        text = tr("auto.balance_insufficient", balStr),
+                                        style = MiuixTheme.textStyles.footnote2,
+                                        color = SettingsAccents.Orange,
+                                        modifier = Modifier.padding(start = 56.dp, end = 16.dp, bottom = 10.dp),
+                                    )
+                                }
                                 if (detailType in 2..3) {
                                     BasicComponent(
                                         title = tr("detail.create.account_to"),
@@ -813,7 +905,7 @@ internal fun AutoConfirmSheetHost(
                                 }
                             }
 
-                            // 5. Remark input
+                            // 5. Remark input + history remark quick chips (matches Xiaoxing img_history)
                             SheetTextField(
                                 state = remarkState,
                                 label = tr("detail.create.remark_hint"),
@@ -821,6 +913,22 @@ internal fun AutoConfirmSheetHost(
                                 lineLimits = TextFieldLineLimits.SingleLine,
                                 modifier = Modifier.fillMaxWidth(),
                             )
+                            if (historyRemarks.isNotEmpty()) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    historyRemarks.take(8).forEach { rmk ->
+                                        ActionCapsule(
+                                            label = rmk,
+                                            selected = remarkState.text.toString() == rmk,
+                                            onClick = { remarkState.setTextAndPlaceCursorAtEnd(rmk) },
+                                        )
+                                    }
+                                }
+                            }
 
                             // 6. Attribute capsules row (Date / Member / Tag / Shop / Reimburse / Not-include)
                             Row(
@@ -868,6 +976,19 @@ internal fun AutoConfirmSheetHost(
                                     selected = isNotInclude,
                                     onClick = { isNotInclude = !isNotInclude },
                                 )
+                                if (imagePickerLauncher != null) {
+                                    ActionCapsule(
+                                        label = if (attachedImg.isNotBlank()) tr("auto.photo_clear") else tr("auto.photo_add"),
+                                        selected = attachedImg.isNotBlank(),
+                                        onClick = {
+                                            if (attachedImg.isNotBlank()) {
+                                                attachedImg = ""
+                                            } else {
+                                                imagePickerLauncher.launch("image/*")
+                                            }
+                                        },
+                                    )
+                                }
                             }
                         }
 
@@ -889,7 +1010,7 @@ internal fun AutoConfirmSheetHost(
         smallCategories = typedSmalls,
         selectedSmallId = currentSmall?.id ?: selectedSmallId,
         detailType = detailType,
-        bookId = bookId,
+        bookId = selectedBookId,
         masterRepo = masterRepo,
         onSelect = { big, small ->
             selectedBigId = big.id
@@ -901,14 +1022,17 @@ internal fun AutoConfirmSheetHost(
         },
         onDismiss = { showCategoryPicker = false },
     )
-    val accountBalances by androidx.compose.runtime.produceState<Map<Long, Long>>(emptyMap(), showAccountPicker, accounts, database) {
-        if (showAccountPicker) {
-            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                val all = database.detailDao().getAllActive()
-                BalanceCalculator.computeBalances(accounts, all, emptyList())
-            }
-        }
-    }
+    BookPickerSheet(
+        show = showBookPicker,
+        books = books,
+        currentBookId = selectedBookId,
+        title = tr("picker.book.title"),
+        onSelect = { picked ->
+            selectedBookId = picked.id
+            showBookPicker = false
+        },
+        onDismiss = { showBookPicker = false },
+    )
     AccountPickerSheet(
         show = showAccountPicker,
         accounts = accounts,
