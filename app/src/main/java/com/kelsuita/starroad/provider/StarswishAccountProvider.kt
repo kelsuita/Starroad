@@ -95,7 +95,7 @@ class StarswishAccountProvider : ContentProvider() {
                     code,
                     balCents,
                     balCents / 100.0,
-                    acc.isInclude,
+                    acc.isRecordNetAssets,
                     acc.isHidden,
                     snapshot.nowMs,
                 ),
