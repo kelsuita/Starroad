@@ -82,6 +82,7 @@ import com.kelsuita.starroad.ui.ChartPage
 import com.kelsuita.starroad.ui.CycleEditPage
 import com.kelsuita.starroad.ui.CycleListPage
 import com.kelsuita.starroad.ui.DetailCreatePage
+import com.kelsuita.starroad.ui.DetailLinkPage
 import com.kelsuita.starroad.ui.DetailListPage
 import com.kelsuita.starroad.ui.DetailSearchPage
 import com.kelsuita.starroad.ui.HomePage
@@ -196,6 +197,10 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object ChartSettings : StarroadRoute
     @Serializable data object CustomChartHome : StarroadRoute
     @Serializable data object DetailSearch : StarroadRoute
+    @Serializable data class DetailLink(
+        val linkId: Long,
+        val fromDetailId: Long? = null,
+    ) : StarroadRoute
     @Serializable data object Calendar : StarroadRoute
     @Serializable data object AccountSort : StarroadRoute
     @Serializable data class AccountDetail(val accountId: Long) : StarroadRoute
@@ -416,8 +421,17 @@ internal fun StarroadApp(
     val deletedAccounts by remember(database) { database.accountDao().observeDeletedAccounts() }.collectAsState(emptyList())
     val deletedBooks by remember(database) { database.bookDao().observeDeleted() }.collectAsState(emptyList())
     val importLogs by remember(database) { database.importDao().observeLogs() }.collectAsState(emptyList())
+    val validLinkIdList by remember(database) { database.detailDao().observeValidLinkIds() }.collectAsState(emptyList())
+    val validLinkIds = remember(validLinkIdList) { validLinkIdList.toSet() }
 
     val configMap = remember(configEntries) { configEntries.associate { it.key to it.value } }
+    val reconciledIds = remember(configMap["detail_reconciled_ids"]) {
+        configMap["detail_reconciled_ids"]
+            ?.split(",")
+            ?.mapNotNull { it.toLongOrNull() }
+            ?.toSet()
+            .orEmpty()
+    }
     val currentBookId = configMap[DatabaseSeeder.KEY_CURRENT_BOOK_ID]?.toLongOrNull() ?: 1L
     val currentBook = remember(books, currentBookId) {
         books.firstOrNull { it.id == currentBookId } ?: books.firstOrNull()
@@ -727,9 +741,13 @@ internal fun StarroadApp(
                                         currentBook = currentBook,
                                         accounts = accounts,
                                         details = bookDetails,
+                                        members = members,
                                         budgets = bookBudgetProgresses,
                                         templates = templates,
                                         currencies = currencies,
+                                        validLinkIds = validLinkIds,
+                                        reconciledIds = reconciledIds,
+                                        linkPriorityView = accountingSettings.linkPriorityView,
                                         netAssets = netAssets,
                                         monthStart = monthStart,
                                         weekStart = weekStart,
@@ -740,6 +758,7 @@ internal fun StarroadApp(
                                         showBudgetFeature = displaySettings.features.budget,
                                         coverRelPath = currentBook?.let { configMap[MasterDataRules.bookCoverConfigKey(it.id)] },
                                         homeConfig = displaySettings.home,
+                                        dataDisplay = displaySettings.dataDisplay,
                                         hideSystemDetails = displaySettings.dataDisplay.hideSystemDetails,
                                         onCoverClick = {
                                             if (displaySettings.home.coverClickToBook) {
@@ -790,6 +809,7 @@ internal fun StarroadApp(
                                             )
                                         },
                                         onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
+                                        onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                                         onAddClick = { pushRoute(StarroadRoute.DetailCreate()) },
                                         onVoiceQuickHint = { showNotice(tr("home.voice_hint")) },
                                         contentPadding = shellPadding,
@@ -962,6 +982,7 @@ internal fun StarroadApp(
                             detailRepository = detailRepository,
                             masterRepo = masterDataRepository,
                             onOpenCategoryManage = { type -> pushRoute(StarroadRoute.CategoryManage(type)) },
+                            onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onBack = { backStack.removeLastOrNull() },
                             onShowNotice = ::showNotice,
                         )
@@ -1211,7 +1232,11 @@ internal fun StarroadApp(
                             smallCategories = smallCategories,
                             tags = tags,
                             shops = shops,
+                            members = members,
                             currencies = currencies,
+                            validLinkIds = validLinkIds,
+                            reconciledIds = reconciledIds,
+                            linkPriorityView = accountingSettings.linkPriorityView,
                             monthStart = monthStart,
                             amountsHidden = appearance.amountsHidden,
                             dataDisplay = displaySettings.dataDisplay,
@@ -1223,7 +1248,28 @@ internal fun StarroadApp(
                             onOpenSearch = { pushRoute(StarroadRoute.DetailSearch) },
                             onOpenCalendar = { pushRoute(StarroadRoute.Calendar) },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
+                            onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onCreateDetail = { pushRoute(StarroadRoute.DetailCreate()) },
+                            onShowNotice = ::showNotice,
+                        )
+                    }
+
+                    entry<StarroadRoute.DetailLink>(swipeDismiss = swipeDismissDir) { route ->
+                        DetailLinkPage(
+                            linkId = route.linkId,
+                            fromDetailId = route.fromDetailId,
+                            database = database,
+                            detailRepository = detailRepository,
+                            currentBook = currentBook,
+                            books = books,
+                            accounts = accounts,
+                            members = members,
+                            currencies = currencies,
+                            reconciledIds = reconciledIds,
+                            amountsHidden = appearance.amountsHidden,
+                            dataDisplay = displaySettings.dataDisplay,
+                            onBack = { backStack.removeLastOrNull() },
+                            onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onShowNotice = ::showNotice,
                         )
                     }
@@ -1241,7 +1287,12 @@ internal fun StarroadApp(
                             smallCategories = smallCategories,
                             tags = tags,
                             shops = shops,
+                            members = members,
                             currencies = currencies,
+                            validLinkIds = validLinkIds,
+                            reconciledIds = reconciledIds,
+                            linkPriorityView = accountingSettings.linkPriorityView,
+                            dataDisplay = displaySettings.dataDisplay,
                             amountsHidden = appearance.amountsHidden,
                             initialHistory = persistedHistory,
                             onSaveHistory = { terms ->
@@ -1256,6 +1307,7 @@ internal fun StarroadApp(
                             },
                             onBack = { backStack.removeLastOrNull() },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
+                            onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                         )
                     }
 
@@ -1264,24 +1316,23 @@ internal fun StarroadApp(
                             currentBook = currentBook,
                             details = bookDetails,
                             accounts = accounts,
+                            members = members,
                             currencies = currencies,
+                            validLinkIds = validLinkIds,
+                            reconciledIds = reconciledIds,
+                            linkPriorityView = accountingSettings.linkPriorityView,
+                            dataDisplay = displaySettings.dataDisplay,
                             weekStart = weekStart,
                             amountsHidden = appearance.amountsHidden,
                             onBack = { backStack.removeLastOrNull() },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
+                            onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onCreateForDate = { ms -> pushRoute(StarroadRoute.DetailCreate(initialDateMs = ms)) },
                         )
                     }
 
                     entry<StarroadRoute.AccountDetail>(swipeDismiss = swipeDismissDir) { route ->
                         val acc = accounts.firstOrNull { it.id == route.accountId }
-                        val reconciledIds = remember(configMap["detail_reconciled_ids"]) {
-                            configMap["detail_reconciled_ids"]
-                                ?.split(",")
-                                ?.mapNotNull { it.toLongOrNull() }
-                                ?.toSet()
-                                .orEmpty()
-                        }
                         AccountDetailPage(
                             account = acc,
                             accountGroups = accountGroups,
@@ -1289,7 +1340,11 @@ internal fun StarroadApp(
                             balances = balances,
                             reconciledIds = reconciledIds,
                             allDetails = allDetails,
+                            members = members,
                             currencies = currencies,
+                            validLinkIds = validLinkIds,
+                            linkPriorityView = accountingSettings.linkPriorityView,
+                            dataDisplay = displaySettings.dataDisplay,
                             balanceCents = balances[route.accountId] ?: 0L,
                             currentBookId = effectiveBookId,
                             monthStart = monthStart,
@@ -1298,6 +1353,7 @@ internal fun StarroadApp(
                             onBack = { backStack.removeLastOrNull() },
                             onEditAccount = { id -> pushRoute(StarroadRoute.AccountEdit(id)) },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
+                            onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onAddRecord = { id -> pushRoute(StarroadRoute.DetailCreate(initialAccountId = id)) },
                             onShowNotice = ::showNotice,
                         )

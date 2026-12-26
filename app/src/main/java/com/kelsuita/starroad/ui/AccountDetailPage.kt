@@ -48,10 +48,12 @@ import com.github.mikephil.charting.formatter.IndexAxisValueFormatter
 import com.kelsuita.starroad.data.AccountBalanceAlertConfig
 import com.kelsuita.starroad.data.AccountExtrasStore
 import com.kelsuita.starroad.data.CreditAnnualFeeConfig
+import com.kelsuita.starroad.data.DataDisplayConfig
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.repo.MasterDataRepository
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.AccountLinkRules
@@ -89,7 +91,11 @@ internal fun AccountDetailPage(
     balances: Map<Long, Long> = emptyMap(),
     reconciledIds: Set<Long> = emptySet(),
     allDetails: List<DetailEntity>,
+    members: List<MemberEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
+    validLinkIds: Set<Long> = emptySet(),
+    linkPriorityView: Boolean = false,
+    dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     balanceCents: Long,
     currentBookId: Long,
     monthStart: Int,
@@ -98,6 +104,7 @@ internal fun AccountDetailPage(
     onBack: () -> Unit,
     onEditAccount: (Long) -> Unit,
     onEditDetail: (Long) -> Unit,
+    onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     onAddRecord: (Long) -> Unit,
     onShowNotice: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -489,23 +496,35 @@ internal fun AccountDetailPage(
                                     },
                                 )
                                 MiuixExpandableContent(expanded = expanded) {
-                                    group.items.forEachIndexed { i, d ->
+                                    val memberNames = remember(members) { members.associate { it.id to it.name } }
+                                    val accountNames = remember(allAccounts) { allAccounts.associate { it.id to it.name } }
+                                    group.items.forEachIndexed { _, d ->
+                                        val isLinked = d.linkId > 0L && d.linkId in validLinkIds
                                         DetailListRow(
                                             detail = d,
-                                            accountName = if (reconcileMode) {
+                                            accountName = accountNames[d.accountId] ?: account.name,
+                                            account2Name = accountNames[d.account2Id],
+                                            accountRightText = if (reconcileMode) {
                                                 if (d.id in reconciledIds) {
                                                     tr("account.detail.reconciled_item", account.name)
                                                 } else {
                                                     tr("account.detail.unreconciled_item", account.name)
                                                 }
                                             } else {
-                                                account.name
+                                                null
                                             },
+                                            memberNames = memberNames,
                                             currencyCode = currencies[d.currencyId]?.code ?: accCode,
                                             amountsHidden = amountsHidden,
+                                            dataDisplay = dataDisplay,
+                                            isLinked = isLinked,
+                                            showUnreconciledDot = (reconcileMode || dataDisplay.detailStyle.showCheckState) && d.id !in reconciledIds,
+                                            showDateInRow = true,
                                             onClick = {
                                                 if (reconcileMode) {
                                                     scope.launch { masterRepo.toggleDetailReconciled(d.id) }
+                                                } else if (linkPriorityView && isLinked) {
+                                                    onOpenLink(d.linkId, d.id)
                                                 } else {
                                                     onEditDetail(d.id)
                                                 }

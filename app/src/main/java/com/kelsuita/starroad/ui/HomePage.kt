@@ -46,6 +46,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -59,6 +60,7 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import com.kelsuita.starroad.data.DataDisplayConfig
 import com.kelsuita.starroad.data.HomeCustomConfig
 import com.kelsuita.starroad.data.HomeModuleIds
 import com.kelsuita.starroad.data.HomeQuickEntryIds
@@ -66,6 +68,7 @@ import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.BudgetProgress
@@ -111,9 +114,13 @@ internal fun HomePage(
     currentBook: BookEntity?,
     accounts: List<AccountEntity>,
     details: List<DetailEntity>,
+    members: List<MemberEntity> = emptyList(),
     budgets: List<BudgetProgress> = emptyList(),
     templates: List<TemplateEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
+    validLinkIds: Set<Long> = emptySet(),
+    reconciledIds: Set<Long> = emptySet(),
+    linkPriorityView: Boolean = false,
     netAssets: NetAssetsSummary,
     monthStart: Int,
     weekStart: Int,
@@ -124,6 +131,7 @@ internal fun HomePage(
     showBudgetFeature: Boolean = true,
     coverRelPath: String? = null,
     homeConfig: HomeCustomConfig = HomeCustomConfig(),
+    dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     hideSystemDetails: Boolean = true,
     onCoverClick: () -> Unit = {},
     onToggleAmountsHidden: () -> Unit,
@@ -144,6 +152,7 @@ internal fun HomePage(
     onUpdateFabLongPressAction: (Int) -> Unit = {},
     onUpdateQuickEntries: (List<String>) -> Unit = {},
     onEditDetail: (Long) -> Unit,
+    onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     onAddClick: () -> Unit,
     onVoiceQuickHint: () -> Unit = {},
     contentPadding: PaddingValues,
@@ -284,7 +293,7 @@ internal fun HomePage(
         ReceivablePayableEngine.payables(details, currentBook?.id)
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
-    val timeFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    val memberNames = remember(members) { members.associate { it.id to it.name } }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val fabBottomExtra = (contentPadding.calculateBottomPadding() - navInset).coerceAtLeast(0.dp)
     val onFabLongClick = {
@@ -694,95 +703,29 @@ internal fun HomePage(
                                                 cornerRadius = AppCardRadius,
                                                 insideMargin = PaddingValues(0.dp),
                                             ) {
-                                            recentDetails.forEach { item ->
-                                                val isExpense = item.detailType == 0
-                                                val isIncome = item.detailType == 1
-                                                val isMuted = item.bx != 0 || item.isNotInclude != 0
-                                                val amountColor = when {
-                                                    isMuted -> MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                                    isExpense -> expenseColor()
-                                                    isIncome -> incomeColor()
-                                                    else -> MiuixTheme.colorScheme.onSurface
-                                                }
-                                                val typeTitle = item.smallTypeName?.takeIf { it.isNotBlank() }
-                                                    ?: item.bigTypeName?.takeIf { it.isNotBlank() }
-                                                    ?: when (item.detailType) {
-                                                        0 -> tr("detail.type.expense")
-                                                        1 -> tr("detail.type.income")
-                                                        2 -> tr("detail.type.transfer")
-                                                        3 -> tr("detail.type.borrow")
-                                                        else -> tr("detail.type.system")
-                                                    }
-                                                val remarkText = item.remark?.takeIf { it.isNotBlank() }
-                                                val subParts = buildList {
-                                                    accountNames[item.accountId]?.let { add(it) }
-                                                    if (item.timeMs > 0L) add(timeFmt.format(Date(item.timeMs)))
-                                                }
-                                                val badgeColor = when (item.detailType) {
-                                                    0 -> SettingsAccents.Red
-                                                    1 -> SettingsAccents.Green
-                                                    2 -> SettingsAccents.Blue
-                                                    3 -> SettingsAccents.Orange
-                                                    else -> SettingsAccents.Gray
-                                                }
-                                                val signPrefix = when {
-                                                    isExpense -> "-"
-                                                    isIncome -> "+"
-                                                    else -> ""
-                                                }
-                                                val amtText = if (amountsHidden) {
-                                                    Money.MASKED
-                                                } else {
-                                                    signPrefix + Money.format(
-                                                        abs(item.amountCents),
+                                                recentDetails.forEach { item ->
+                                                    val isLinked = item.linkId > 0L && item.linkId in validLinkIds
+                                                    DetailListRow(
+                                                        detail = item,
+                                                        accountName = accountNames[item.accountId],
+                                                        account2Name = accountNames[item.account2Id],
+                                                        memberNames = memberNames,
                                                         currencyCode = currencies[item.currencyId]?.code ?: baseCurrencyCode,
+                                                        amountsHidden = amountsHidden,
+                                                        dataDisplay = dataDisplay,
+                                                        isLinked = isLinked,
+                                                        showUnreconciledDot = dataDisplay.detailStyle.showCheckState && item.id !in reconciledIds,
+                                                        showDateInRow = true,
+                                                        onClick = {
+                                                            if (linkPriorityView && isLinked) {
+                                                                onOpenLink(item.linkId, item.id)
+                                                            } else {
+                                                                onEditDetail(item.id)
+                                                            }
+                                                        },
                                                     )
                                                 }
-                                                BasicComponent(
-                                                    title = typeTitle,
-                                                    summary = subParts.joinToString(" · "),
-                                                    startAction = {
-                                                        ColoredSymbolBadge(
-                                                            icon = CategoryIcons.resolve(null, item.smallTypeName, item.bigTypeName, item.detailType),
-                                                            color = if (isMuted) MiuixTheme.colorScheme.surfaceContainerHigh else badgeColor,
-                                                            tint = if (isMuted) MiuixTheme.colorScheme.onSurfaceVariantSummary else Color.White,
-                                                            sizeDp = 34,
-                                                            iconSizeDp = 18,
-                                                            cornerDp = 10,
-                                                        )
-                                                    },
-                                                    endActions = {
-                                                        Column(
-                                                            horizontalAlignment = Alignment.End,
-                                                            verticalArrangement = Arrangement.spacedBy(2.dp),
-                                                        ) {
-                                                            Text(
-                                                                text = amtText,
-                                                                style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                                                                color = amountColor,
-                                                                maxLines = 1,
-                                                            )
-                                                            if (item.bx == 1 || item.bx == 2) {
-                                                                ReimbursementStatusBadge(bx = item.bx)
-                                                            }
-                                                        }
-                                                    },
-                                                    bottomAction = remarkText?.let { remark ->
-                                                        {
-                                                            Text(
-                                                                text = remark,
-                                                                style = MiuixTheme.textStyles.footnote2,
-                                                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                                                maxLines = 1,
-                                                                overflow = TextOverflow.Ellipsis,
-                                                                modifier = Modifier.padding(start = 42.dp),
-                                                            )
-                                                        }
-                                                    },
-                                                    onClick = { onEditDetail(item.id) },
-                                                )
                                             }
-                                        }
                                         }
                                     }
                                 }
@@ -919,9 +862,13 @@ private fun HomeCoverCard(
             }
         }
     }
+    val isDarkTheme = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val fg = if (coverTextDark) Color(0xFF1B2340) else Color.White
     val fgSub = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.85f)
     val fgLabel = if (coverTextDark) Color(0xFF1B2340).copy(alpha = 0.68f) else Color.White.copy(alpha = 0.78f)
+    // Mirrors Xiaoxing main_home_fragment.xml @color/main_app_bar_mask:
+    // Light mode: #26000000 (15% black), Night mode: #55000000 (33% black), no milky white overlay.
+    val coverMaskColor = if (isDarkTheme) Color(0x55000000) else Color(0x26000000)
     Card(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = AppCardRadius,
@@ -943,15 +890,10 @@ private fun HomeCoverCard(
                         .background(Brush.linearGradient(colors = listOf(Color(0xFF1F3B82), Color(0xFF2F6BFF)))),
                 )
             }
-            val scrim = if (coverTextDark) {
-                Brush.verticalGradient(colors = listOf(Color.White.copy(alpha = if (bmp != null) 0.36f else 0.25f), Color.White.copy(alpha = if (bmp != null) 0.68f else 0.45f)))
-            } else {
-                Brush.verticalGradient(colors = listOf(Color.Black.copy(alpha = if (bmp != null) 0.25f else 0.08f), Color.Black.copy(alpha = if (bmp != null) 0.56f else 0.34f)))
-            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(scrim)
+                    .then(if (bmp != null) Modifier.background(coverMaskColor) else Modifier)
                     .clickable(onClick = onCoverClick)
                     .padding(horizontal = 20.dp, vertical = 18.dp),
             ) {

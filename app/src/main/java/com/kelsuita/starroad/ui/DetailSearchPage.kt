@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.ui.platform.LocalContext
+import com.kelsuita.starroad.data.DataDisplayConfig
 import com.kelsuita.starroad.data.DetailMediaAndFilterStore
 import com.kelsuita.starroad.data.SavedFilterPreset
 import com.kelsuita.starroad.data.db.AccountEntity
@@ -41,6 +42,7 @@ import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.tr
@@ -73,12 +75,18 @@ internal fun DetailSearchPage(
     smallCategories: List<CategorySmallEntity>,
     tags: List<TagEntity>,
     shops: List<ShopEntity>,
+    members: List<MemberEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
+    validLinkIds: Set<Long> = emptySet(),
+    reconciledIds: Set<Long> = emptySet(),
+    linkPriorityView: Boolean = false,
+    dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     amountsHidden: Boolean,
     initialHistory: List<String> = emptyList(),
     onSaveHistory: (List<String>) -> Unit = {},
     onBack: () -> Unit,
     onEditDetail: (Long) -> Unit,
+    onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     val pageBackground = MiuixTheme.colorScheme.surface
@@ -113,6 +121,7 @@ internal fun DetailSearchPage(
         DateTimeFormatter.ofPattern("yyyy-MM-dd EEEE", Locale.getDefault())
     }
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val memberNames = remember(members) { members.associate { it.id to it.name } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
 
     DisposableEffect(Unit) {
@@ -295,12 +304,24 @@ internal fun DetailSearchPage(
                                     }
                                     Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                                         group.items.forEach { d ->
+                                            val isLinked = d.linkId > 0L && d.linkId in validLinkIds
                                             DetailListRow(
                                                 detail = d,
                                                 accountName = accountNames[d.accountId],
+                                                account2Name = accountNames[d.account2Id],
+                                                memberNames = memberNames,
                                                 currencyCode = currencies[d.currencyId]?.code ?: baseCode,
                                                 amountsHidden = amountsHidden,
-                                                onClick = { onEditDetail(d.id) },
+                                                dataDisplay = dataDisplay,
+                                                isLinked = isLinked,
+                                                showUnreconciledDot = dataDisplay.detailStyle.showCheckState && d.id !in reconciledIds,
+                                                onClick = {
+                                                    if (linkPriorityView && isLinked) {
+                                                        onOpenLink(d.linkId, d.id)
+                                                    } else {
+                                                        onEditDetail(d.id)
+                                                    }
+                                                },
                                             )
                                         }
                                     }

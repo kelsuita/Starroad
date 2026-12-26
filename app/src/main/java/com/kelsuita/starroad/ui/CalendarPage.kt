@@ -37,10 +37,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kelsuita.starroad.data.DataDisplayConfig
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.BookEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.DetailEntity
+import com.kelsuita.starroad.data.db.MemberEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
@@ -69,11 +71,17 @@ internal fun CalendarPage(
     currentBook: BookEntity?,
     details: List<DetailEntity>,
     accounts: List<AccountEntity>,
+    members: List<MemberEntity> = emptyList(),
     currencies: Map<Int, CurrencyEntity>,
+    validLinkIds: Set<Long> = emptySet(),
+    reconciledIds: Set<Long> = emptySet(),
+    linkPriorityView: Boolean = false,
+    dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     weekStart: Int, // 1=Mon .. 7=Sun
     amountsHidden: Boolean,
     onBack: () -> Unit,
     onEditDetail: (Long) -> Unit,
+    onOpenLink: (Long, Long?) -> Unit = { _, _ -> },
     onCreateForDate: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -95,6 +103,7 @@ internal fun CalendarPage(
     val activeAccounts = remember(accounts) { accounts.filter { it.isDeleted == 0 } }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
+    val memberNames = remember(members) { members.associate { it.id to it.name } }
 
     val monthDetailsByDay = remember(details, currentMonth, filterAccountId) {
         details
@@ -292,13 +301,25 @@ internal fun CalendarPage(
                     Text(tr("detail.calendar.day_empty"), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
                 }
             } else {
-                selectedDayList.forEachIndexed { idx, d ->
+                selectedDayList.forEachIndexed { _, d ->
+                    val isLinked = d.linkId > 0L && d.linkId in validLinkIds
                     DetailListRow(
                         detail = d,
                         accountName = accountNames[d.accountId],
+                        account2Name = accountNames[d.account2Id],
+                        memberNames = memberNames,
                         currencyCode = currencies[d.currencyId]?.code ?: baseCode,
                         amountsHidden = amountsHidden,
-                        onClick = { onEditDetail(d.id) },
+                        dataDisplay = dataDisplay,
+                        isLinked = isLinked,
+                        showUnreconciledDot = dataDisplay.detailStyle.showCheckState && d.id !in reconciledIds,
+                        onClick = {
+                            if (linkPriorityView && isLinked) {
+                                onOpenLink(d.linkId, d.id)
+                            } else {
+                                onEditDetail(d.id)
+                            }
+                        },
                     )
                 }
             }
