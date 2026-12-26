@@ -304,10 +304,10 @@ internal fun SettingsPage(
     val scrollBehavior = MiuixScrollBehavior()
     val isScrolled = listState.canScrollBackward
 
-    val searchEntries = remember(developerMode, features) {
+    val searchEntries = remember(developerMode, features, com.kelsuita.starroad.data.Languages.current) {
         buildSettingsSearchIndex(developerMode, features)
     }
-    val quickEntries = remember(developerMode) {
+    val quickEntries = remember(developerMode, com.kelsuita.starroad.data.Languages.current) {
         buildSettingsQuickJumpEntries(developerMode)
     }
 

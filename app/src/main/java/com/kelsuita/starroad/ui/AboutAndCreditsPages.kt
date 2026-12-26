@@ -512,10 +512,17 @@ internal fun UpdateAvailableDialog(
     val modalBackdrop = LocalModalBackdrop.current
     val show = release != null
     var lastRelease by remember { mutableStateOf<AppUpdates.ReleaseInfo?>(null) }
-    if (release != null) lastRelease = release
+    androidx.compose.runtime.LaunchedEffect(release) {
+        if (release != null) lastRelease = release
+    }
     val displayRelease = release ?: lastRelease
-    val changelog = remember(displayRelease?.body) {
-        displayRelease?.let { AppUpdates.extractChangelog(it.body, chinese = true) }
+    val changelog = remember(displayRelease?.body, com.kelsuita.starroad.data.Languages.current) {
+        displayRelease?.let {
+            AppUpdates.extractChangelog(
+                it.body,
+                chinese = com.kelsuita.starroad.data.Languages.current == com.kelsuita.starroad.data.AppLanguage.SimplifiedChinese,
+            )
+        }
     }
     val summary = buildString {
         displayRelease?.let {
@@ -630,8 +637,7 @@ internal fun CreditsPage(
     val pageBackground = MiuixTheme.colorScheme.surface
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
-    val scrollState = rememberScrollState()
-    val scrollBehavior = MiuixScrollBehavior()
+    val scrollController = rememberSettingsScrollController()
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -642,8 +648,8 @@ internal fun CreditsPage(
                 glass = blurActive,
                 pageBackground = pageBackground,
                 backdrop = pageBackdrop,
-                isContentScrolled = scrollState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f,
-                scrollBehavior = scrollBehavior,
+                isContentScrolled = scrollController.isScrolled,
+                scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
@@ -657,18 +663,15 @@ internal fun CreditsPage(
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .overScrollVertical()
-                        .verticalScroll(scrollState)
-                        .padding(
-                            start = 12.dp,
-                            end = 12.dp,
-                            top = innerPadding.calculateTopPadding() + 8.dp,
-                            bottom = 28.dp + navBottom,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                SettingsScrollColumn(
+                    scrollState = scrollController.scrollState,
+                    scrollBehavior = scrollController.scrollBehavior,
+                    contentPadding = PaddingValues(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = innerPadding.calculateTopPadding() + 8.dp,
+                        bottom = 28.dp + navBottom,
+                    ),
                 ) {
                     CardSection(tr("about.credits_group_ui")) {
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {

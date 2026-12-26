@@ -1154,7 +1154,7 @@ internal fun DeveloperOptionsPage(
                                         },
                                     )
                                     BasicComponent(
-                                        title = "Version code",
+                                        title = tr("settings.developer_version_code"),
                                         endActions = {
                                             Text(
                                                 BuildConfig.VERSION_CODE.toString(),

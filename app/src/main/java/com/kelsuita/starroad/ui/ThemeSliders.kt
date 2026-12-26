@@ -150,8 +150,14 @@ internal fun LiquidBarBlurPreference(
     var showDialog by rememberSaveable { mutableStateOf(false) }
     var holdDown by rememberSaveable { mutableStateOf(false) }
     val input = rememberTextFieldState()
+    androidx.compose.runtime.LaunchedEffect(enabled) {
+        if (!enabled) {
+            showDialog = false
+            holdDown = false
+        }
+    }
 
-    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
+    Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
         if (enabled) {
             SliderPreference(
                 title = title,
@@ -173,6 +179,7 @@ internal fun LiquidBarBlurPreference(
         } else {
             ArrowPreference(
                 title = title,
+                modifier = Modifier.preferenceFlashTarget("settings.liquid_bar_blur"),
                 summary = tr("settings.liquid_bar_blur_unavailable"),
                 enabled = false,
                 endActions = {

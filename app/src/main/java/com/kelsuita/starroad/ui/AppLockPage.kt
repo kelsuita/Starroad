@@ -444,13 +444,13 @@ private fun PasswordSetupDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val blurActive = LocalBlurActive.current
-    val modalBackdrop = LocalModalBackdrop.current
+    val scope = rememberCoroutineScope()
     val currentState = remember { TextFieldState("") }
     val newState = remember { TextFieldState("") }
     val confirmState = remember { TextFieldState("") }
     var visible by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
 
     LaunchedEffect(show) {
         if (show) {
@@ -459,14 +459,12 @@ private fun PasswordSetupDialog(
             confirmState.setTextAndPlaceCursorAtEnd("")
             visible = false
             error = ""
+            busy = false
         }
     }
 
     fun submit() {
-        if (requireCurrent && !onVerifyCurrent(currentState.text.toString())) {
-            error = tr("app_lock.password_wrong")
-            return
-        }
+        if (busy) return
         val pw = AppLock.normalizePassword(newState.text.toString())
         if (pw == null) {
             error = tr("app_lock.password_length_error")
@@ -476,8 +474,25 @@ private fun PasswordSetupDialog(
             error = tr("app_lock.password_mismatch")
             return
         }
-        error = ""
-        onConfirm(pw)
+        if (!requireCurrent) {
+            error = ""
+            onConfirm(pw)
+            return
+        }
+        val curText = currentState.text.toString()
+        busy = true
+        scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                onVerifyCurrent(curText)
+            }
+            busy = false
+            if (!ok) {
+                error = tr("app_lock.password_wrong")
+            } else {
+                error = ""
+                onConfirm(pw)
+            }
+        }
     }
 
     val title = tr(if (requireCurrent) "app_lock.change_password" else "app_lock.create_password")
@@ -681,6 +696,10 @@ internal fun AppLockGate(
     LaunchedEffect(interactive) {
         if (!interactive) {
             verifying = false
+            autoPrompted = false
+            bioReady = false
+            unlockError = ""
+            bioMessage = ""
             return@LaunchedEffect
         }
         if (retryAfter <= 0L && !(settings.biometricEnabled && settings.autoUnlockBiometric && biometricAllowed())) {

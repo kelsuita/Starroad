@@ -64,14 +64,40 @@ internal fun NotificationSettingsPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberSettingsScrollController()
     var allowed by remember { mutableStateOf(notificationsAllowed(context)) }
+    var pendingUpdate by remember { mutableStateOf<ReminderSettings?>(null) }
     var editingHourTarget by remember { mutableStateOf<String?>(null) }
     var draftHour by remember { mutableIntStateOf(20) }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val nowAllowed = notificationsAllowed(context)
+                allowed = nowAllowed
+                val pending = pendingUpdate
+                if (nowAllowed && pending != null) {
+                    pendingUpdate = null
+                    onUpdate(pending)
+                    ReminderScheduler.sync(context, pending)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val permLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
     ) { granted ->
         allowed = notificationsAllowed(context)
-        if (!granted) onShowNotice(tr("notify.permission_denied"))
+        val pending = pendingUpdate
+        pendingUpdate = null
+        if (granted && pending != null) {
+            onUpdate(pending)
+            ReminderScheduler.sync(context, pending)
+        } else if (!granted) {
+            onShowNotice(tr("notify.permission_denied"))
+        }
     }
 
     fun openSystemNotificationSettings() {
@@ -92,12 +118,14 @@ internal fun NotificationSettingsPage(
 
     fun ensurePermissionAndUpdate(next: ReminderSettings) {
         if (!notificationsAllowed(context)) {
+            pendingUpdate = next
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 openSystemNotificationSettings()
             }
             onShowNotice(tr("notify.permission_needed"))
+            return
         }
         applyUpdate(next)
     }

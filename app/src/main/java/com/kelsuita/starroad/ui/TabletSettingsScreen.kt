@@ -118,12 +118,13 @@ internal fun TabletSettingsScreen(
     }
 
     val topRoute = (paneStack.lastOrNull() as? StarroadRoute) ?: StarroadRoute.BookData
-    val activeRoot = settingsEffectiveRoot(topRoute) ?: StarroadRoute.BookData
+    val rootRoute = (paneStack.firstOrNull() as? StarroadRoute) ?: topRoute
+    val activeRoot = settingsEffectiveRoot(rootRoute) ?: StarroadRoute.BookData
 
-    val searchEntries = remember(developerMode, features) {
+    val searchEntries = remember(developerMode, features, com.kelsuita.starroad.data.Languages.current) {
         buildSettingsSearchIndex(developerMode, features)
     }
-    val quickEntries = remember(developerMode) {
+    val quickEntries = remember(developerMode, com.kelsuita.starroad.data.Languages.current) {
         buildSettingsQuickJumpEntries(developerMode)
     }
 

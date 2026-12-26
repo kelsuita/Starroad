@@ -420,18 +420,16 @@ internal fun buildSettingsSearchIndex(
             flashKey = "custom_home.cover",
         ),
     )
-    if (features.budget) {
-        add(
-            SettingsSearchEntry(
-                key = "custom_home.budget_card",
-                title = tr("custom_home.show_budget_card"),
-                subtitle = customHomeTitle,
-                keywords = listOf("预算", "预算卡片", "首页预算", "budget"),
-                route = StarroadRoute.CustomHome,
-                flashKey = "custom_home.budget_card",
-            ),
-        )
-    }
+    add(
+        SettingsSearchEntry(
+            key = "custom_home.budget_card",
+            title = tr("custom_home.show_budget_card"),
+            subtitle = customHomeTitle,
+            keywords = listOf("预算", "预算卡片", "首页预算", "budget"),
+            route = StarroadRoute.CustomHome,
+            flashKey = "custom_home.budget_card",
+        ),
+    )
     add(
         SettingsSearchEntry(
             key = "theme.nav_order",
@@ -904,6 +902,7 @@ internal fun buildSettingsQuickJumpEntries(
 }
 
 /** Shared state and callbacks consumed by [SettingsDetailContent] in both single- and dual-pane modes. */
+@androidx.compose.runtime.Stable
 internal class SettingsDetailDependencies(
     val database: StarroadDatabase,
     val prefs: PreferencesStore,
