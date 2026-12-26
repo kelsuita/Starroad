@@ -92,6 +92,7 @@ internal fun RecycleBinPage(
             CenteredContentBox {
                 LazyColumn(
                     state = scrollController.listState,
+                    overscrollEffect = null,
                     modifier = Modifier
                         .fillMaxSize()
                         .scrollEndHaptic()
@@ -101,11 +102,11 @@ internal fun RecycleBinPage(
                         start = 12.dp,
                         end = 12.dp,
                         top = innerPadding.calculateTopPadding() + 8.dp,
-                        bottom = 28.dp + navBarBottomPadding(),
+                        bottom = pageBottomPadding(innerPadding, 28.dp),
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item {
+                    item(key = "recycle_tabs") {
                         SegmentedTypeRow(
                             tabs = listOf(
                                 tr("recycle.tab_details"),
@@ -123,7 +124,7 @@ internal fun RecycleBinPage(
                         else -> deletedBooks.isEmpty()
                     }
                     if (isEmpty) {
-                        item {
+                        item(key = "recycle_empty") {
                             Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius) {
                                 Column(
                                     modifier = Modifier.fillMaxWidth().padding(28.dp),
@@ -147,55 +148,60 @@ internal fun RecycleBinPage(
                             }
                         }
                     } else {
-                        item {
-                            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-                                when (tab) {
-                                    0 -> deletedDetails.forEachIndexed { idx, d ->
-                                        val title = d.smallTypeName ?: d.bigTypeName ?: tr("detail.type.expense")
-                                        val code = currencies[d.currencyId]?.code ?: "CNY"
-                                        val summary = listOfNotNull(
-                                            d.remark?.takeIf { it.isNotBlank() },
-                                            Money.format(abs(d.amountCents), code),
-                                            if (d.timeMs > 0L) fmt.format(Date(d.timeMs)) else null,
-                                        ).joinToString(" · ")
-                                        RecycleRow(
-                                            title = title,
-                                            summary = summary,
-                                            onRestore = {
-                                                scope.launch {
-                                                    masterRepo.restoreDetail(d.id)
-                                                    onShowNotice(tr("recycle.restored"))
-                                                }
-                                            },
-                                            onDelete = { pendingDelete = 0 to d.id },
-                                        )
-                                    }
-                                    1 -> deletedAccounts.forEachIndexed { idx, a ->
-                                        RecycleRow(
-                                            title = a.name,
-                                            summary = currencies[a.currencyId]?.code ?: "CNY",
-                                            onRestore = {
-                                                scope.launch {
-                                                    masterRepo.restoreAccount(a.id)
-                                                    onShowNotice(tr("recycle.restored"))
-                                                }
-                                            },
-                                            onDelete = { pendingDelete = 1 to a.id },
-                                        )
-                                    }
-                                    else -> deletedBooks.forEachIndexed { idx, b ->
-                                        RecycleRow(
-                                            title = b.name,
-                                            summary = currencies[b.currencyId]?.code ?: "CNY",
-                                            onRestore = {
-                                                scope.launch {
-                                                    masterRepo.restoreBook(b.id)
-                                                    onShowNotice(tr("recycle.restored"))
-                                                }
-                                            },
-                                            onDelete = { pendingDelete = 2 to b.id },
-                                        )
-                                    }
+                        when (tab) {
+                            0 -> items(deletedDetails.size, key = { "detail_${deletedDetails[it].id}" }) { idx ->
+                                val d = deletedDetails[idx]
+                                val title = d.smallTypeName ?: d.bigTypeName ?: tr("detail.type.expense")
+                                val code = currencies[d.currencyId]?.code ?: "CNY"
+                                val summary = listOfNotNull(
+                                    d.remark?.takeIf { it.isNotBlank() },
+                                    Money.format(abs(d.amountCents), code),
+                                    if (d.timeMs > 0L) fmt.format(Date(d.timeMs)) else null,
+                                ).joinToString(" · ")
+                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    RecycleRow(
+                                        title = title,
+                                        summary = summary,
+                                        onRestore = {
+                                            scope.launch {
+                                                masterRepo.restoreDetail(d.id)
+                                                onShowNotice(tr("recycle.restored"))
+                                            }
+                                        },
+                                        onDelete = { pendingDelete = 0 to d.id },
+                                    )
+                                }
+                            }
+                            1 -> items(deletedAccounts.size, key = { "account_${deletedAccounts[it].id}" }) { idx ->
+                                val a = deletedAccounts[idx]
+                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    RecycleRow(
+                                        title = a.name,
+                                        summary = currencies[a.currencyId]?.code ?: "CNY",
+                                        onRestore = {
+                                            scope.launch {
+                                                masterRepo.restoreAccount(a.id)
+                                                onShowNotice(tr("recycle.restored"))
+                                            }
+                                        },
+                                        onDelete = { pendingDelete = 1 to a.id },
+                                    )
+                                }
+                            }
+                            else -> items(deletedBooks.size, key = { "book_${deletedBooks[it].id}" }) { idx ->
+                                val b = deletedBooks[idx]
+                                Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                                    RecycleRow(
+                                        title = b.name,
+                                        summary = currencies[b.currencyId]?.code ?: "CNY",
+                                        onRestore = {
+                                            scope.launch {
+                                                masterRepo.restoreBook(b.id)
+                                                onShowNotice(tr("recycle.restored"))
+                                            }
+                                        },
+                                        onDelete = { pendingDelete = 2 to b.id },
+                                    )
                                 }
                             }
                         }

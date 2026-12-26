@@ -105,7 +105,9 @@ internal fun BudgetListPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 expense, 1 income, 2 balance
     var showTransferSheet by remember { mutableStateOf(false) }
@@ -855,8 +857,13 @@ internal fun BudgetEditPage(
     }
 
     val sheetKind = filterSheetKind
-    val sheetOptions = remember(sheetKind, smallCategories, accounts, tags, shops, detailType) {
-        when (sheetKind) {
+    var lastFilterKind by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(sheetKind) {
+        if (sheetKind != null) lastFilterKind = sheetKind
+    }
+    val activeKind = sheetKind ?: lastFilterKind
+    val activeOptions = remember(activeKind, smallCategories, accounts, tags, shops, detailType) {
+        when (activeKind) {
             BudgetEngine.KIND_SMALL_CATEGORY -> smallCategories
                 .filter { it.isDeleted == 0 && (detailType == 2 || it.detailType == detailType) }
                 .map { it.id to it.name }
@@ -865,23 +872,6 @@ internal fun BudgetEditPage(
             BudgetEngine.KIND_SHOP -> shops.filter { it.isDeleted == 0 }.map { it.id to it.name }
             else -> emptyList()
         }
-    }
-    val sheetSelected = when (sheetKind) {
-        BudgetEngine.KIND_SMALL_CATEGORY -> selectedSmallIds
-        BudgetEngine.KIND_ACCOUNT -> selectedAccountIds
-        BudgetEngine.KIND_TAG -> selectedTagIds
-        BudgetEngine.KIND_SHOP -> selectedShopIds
-        else -> emptySet()
-    }
-    var lastFilterKind by remember { mutableStateOf<String?>(null) }
-    if (sheetKind != null) lastFilterKind = sheetKind
-    val activeKind = sheetKind ?: lastFilterKind
-    val activeOptions = when (activeKind) {
-        BudgetEngine.KIND_SMALL_CATEGORY -> smallCategories.map { it.id to it.name }
-        BudgetEngine.KIND_ACCOUNT -> accounts.map { it.id to it.name }
-        BudgetEngine.KIND_TAG -> listOf(0L to tr("common.none")) + tags.map { it.id to it.name }
-        BudgetEngine.KIND_SHOP -> shops.map { it.id to it.name }
-        else -> emptyList()
     }
     val activeSelected = when (activeKind) {
         BudgetEngine.KIND_SMALL_CATEGORY -> selectedSmallIds

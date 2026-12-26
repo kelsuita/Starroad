@@ -92,7 +92,6 @@ import androidx.compose.ui.state.ToggleableState
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Surface
 import top.yukonga.miuix.kmp.basic.Text
@@ -117,6 +116,8 @@ internal data class ChartDrillRequest(
     val onlyNoTag: Boolean = false,
     val onlyNoShop: Boolean = false,
     val allBooks: Boolean = false,
+    val bookIds: Set<Long> = emptySet(),
+    val memberId: Long = 0L,
 )
 
 @Composable
@@ -397,7 +398,9 @@ internal fun ChartPage(
                 title = slice.label,
                 range = activeRange,
                 detailType = detailType,
+                memberId = slice.refId,
                 allBooks = allBooksScope,
+                bookIds = customBookIds,
             )
         }
         onDrillDown(req)
@@ -421,7 +424,7 @@ internal fun ChartPage(
         topBar = {
             ChartTopBar(
                 periodLabel = periodLabel,
-                arrowsEnabled = periodMode != ChartPeriodMode.ALL,
+                arrowsEnabled = customRange == null && periodMode != ChartPeriodMode.ALL,
                 showScopeIcon = books.size > 1,
                 pageBackground = pageBackground,
                 onPrev = { anchorDate = ChartEngine.shiftAnchor(periodMode, anchorDate, -1) },
@@ -1522,6 +1525,9 @@ private fun XiaoxingDonutChart(
             }
         },
         update = { chart ->
+            val renderKey = listOf(values, sliceColorsArgb, trackColorArgb, total)
+            if (chart.tag == renderKey) return@AndroidView
+            chart.tag = renderKey
             val positiveEntries = mutableListOf<PieEntry>()
             val entryColors = mutableListOf<Int>()
             values.forEachIndexed { idx, raw ->
@@ -1737,10 +1743,10 @@ private fun formatCompactChartAmount(cents: Long): String {
     val absYuan = abs(yuan)
     val sign = if (yuan < 0.0) "-" else ""
     return when {
-        absYuan >= 10000.0 -> "$sign%.1fw".format(absYuan / 10000.0)
-        absYuan >= 1000.0 -> "$sign%.1fk".format(absYuan / 1000.0)
+        absYuan >= 10000.0 -> String.format(java.util.Locale.US, "%s%.1fw", sign, absYuan / 10000.0)
+        absYuan >= 1000.0 -> String.format(java.util.Locale.US, "%s%.1fk", sign, absYuan / 1000.0)
         absYuan == absYuan.toLong().toDouble() -> "$sign${absYuan.toLong()}"
-        else -> "$sign%.1f".format(absYuan)
+        else -> String.format(java.util.Locale.US, "%s%.1f", sign, absYuan)
     }
 }
 
@@ -1843,7 +1849,7 @@ private fun ChartSummaryCard(
                         .padding(top = 4.dp)
                         .size(8.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFE49110)),
+                        .background(SettingsAccents.Orange),
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(

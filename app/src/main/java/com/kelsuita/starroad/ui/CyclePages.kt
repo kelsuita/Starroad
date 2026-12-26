@@ -99,7 +99,9 @@ internal fun CycleListPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 all, 1 periodic, 2 installment
     var showCreateSheet by remember { mutableStateOf(false) }
@@ -481,16 +483,22 @@ internal fun CycleListPage(
         }
     }
 
+    var lastEditPeriodPlan by remember { mutableStateOf<CyclePlanEntity?>(null) }
+    LaunchedEffect(editPeriodPlan) {
+        if (editPeriodPlan != null) lastEditPeriodPlan = editPeriodPlan
+    }
     AppBottomSheet(
         show = editPeriodPlan != null,
         title = tr("cycle.period_edit_title", editPeriodIndex + 1),
         onDismissRequest = { editPeriodPlan = null },
     ) { sheetPadding ->
-        val plan = editPeriodPlan
+        val plan = editPeriodPlan ?: lastEditPeriodPlan
         if (plan != null) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .sheetMaxHeight(0.75f)
+                    .verticalScroll(rememberScrollState())
                     .padding(
                         start = 16.dp,
                         end = 16.dp,
@@ -499,14 +507,14 @@ internal fun CycleListPage(
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                TextField(
+                SheetTextField(
                     state = editPeriodPrincipalState,
                     label = tr("cycle.field.principal"),
                     useLabelAsPlaceholder = true,
                     lineLimits = TextFieldLineLimits.SingleLine,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextField(
+                SheetTextField(
                     state = editPeriodFeeState,
                     label = tr("cycle.field.fee"),
                     useLabelAsPlaceholder = true,
@@ -1095,20 +1103,18 @@ internal fun CycleEditPage(
                                     onCheckedChange = { outIncludeHandlingFee = it },
                                 )
                             }
-                            3 -> if (selectedSmall?.name == "还款" || selectedSmall?.name == "收款") {
-                                Card(
+                            3 -> Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                cornerRadius = AppCardRadius,
+                                insideMargin = PaddingValues(12.dp),
+                            ) {
+                                TextField(
+                                    state = interestState,
+                                    label = tr("cycle.field.interest"),
+                                    useLabelAsPlaceholder = true,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
                                     modifier = Modifier.fillMaxWidth(),
-                                    cornerRadius = AppCardRadius,
-                                    insideMargin = PaddingValues(12.dp),
-                                ) {
-                                    TextField(
-                                        state = interestState,
-                                        label = tr("cycle.field.interest"),
-                                        useLabelAsPlaceholder = true,
-                                        lineLimits = TextFieldLineLimits.SingleLine,
-                                        modifier = Modifier.fillMaxWidth(),
-                                    )
-                                }
+                                )
                             }
                         }
                     }

@@ -302,6 +302,14 @@ internal fun TemplateEditPage(
             onShowNotice(tr("template.error_auto_amount"))
             return
         }
+        if (isAutoSave && accountId <= 0L) {
+            onShowNotice(tr("detail.error.account_required"))
+            return
+        }
+        if (detailType in 2..3 && (accountId <= 0L || account2Id <= 0L || accountId == account2Id)) {
+            onShowNotice(tr("detail.error.transfer_same_account"))
+            return
+        }
         val big = bigCategories.firstOrNull { it.id == bigTypeId }
         val small = smallCategories.firstOrNull { it.id == smallTypeId }
         val tag = tags.firstOrNull { it.id == tagId }

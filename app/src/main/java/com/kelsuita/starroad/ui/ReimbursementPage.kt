@@ -101,7 +101,9 @@ internal fun ReimbursementPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
 
     var selectedBookId by remember(currentBook?.id) { mutableLongStateOf(currentBook?.id ?: 0L) }
     val activeBook = remember(books, currentBook, selectedBookId) {
@@ -116,14 +118,26 @@ internal fun ReimbursementPage(
     var filterCriteria by remember { mutableStateOf(DetailFilterCriteria()) }
     var inspectedExpense by remember { mutableStateOf<DetailEntity?>(null) }
     var lastInspectedExpense by remember { mutableStateOf<DetailEntity?>(null) }
-    if (inspectedExpense != null) lastInspectedExpense = inspectedExpense
+    LaunchedEffect(inspectedExpense) {
+        if (inspectedExpense != null) lastInspectedExpense = inspectedExpense
+    }
 
     val baseCurrencyId = activeBook?.currencyId ?: 0
     val baseCode = currencies[baseCurrencyId]?.code ?: "CNY"
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
-    val monthFmt = remember { SimpleDateFormat("yyyy年M月", Locale.CHINA) }
+    val zone = remember { java.time.ZoneId.systemDefault() }
     val dayFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
     val fullDateFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
+
+    val linkedCountByOriginId = remember(details) {
+        val counts = HashMap<Long, Int>()
+        for (d in details) {
+            if (d.isDeleted == 0 && d.source == 6 && d.linkId > 0L) {
+                counts[d.linkId] = (counts[d.linkId] ?: 0) + 1
+            }
+        }
+        counts
+    }
 
     val pendingAll = remember(details, activeBook?.id) {
         ReimbursementEngine.pendingItems(details, activeBook?.id)
@@ -146,8 +160,11 @@ internal fun ReimbursementPage(
             shownItems.sumOf { ReimbursementEngine.completedCents(it) }
         }
     }
-    val grouped = remember(shownItems) {
-        shownItems.sortedByDescending { it.timeMs }.groupBy { monthFmt.format(Date(it.timeMs)) }.entries.toList()
+    val grouped = remember(shownItems, com.kelsuita.starroad.data.Languages.current) {
+        shownItems.sortedByDescending { it.timeMs }.groupBy {
+            val d = java.time.Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate()
+            tr("detail.list.month_title", d.year, d.monthValue)
+        }.entries.toList()
     }
     val selectedList = remember(pending, selectedIds) { pending.filter { it.id in selectedIds } }
     val selectedRemainingTotal = remember(selectedList) { selectedList.sumOf { ReimbursementEngine.remainingCents(it) } }
@@ -404,7 +421,7 @@ internal fun ReimbursementPage(
                                         }
                                         val checked = item.id in selectedIds
                                         val linkedCount = if (selectedTab == 1 || item.bxAmountCents > 0L) {
-                                            ReimbursementEngine.linkedSettlementDetails(item, details).size
+                                            linkedCountByOriginId[item.id] ?: 0
                                         } else {
                                             0
                                         }

@@ -92,7 +92,9 @@ internal fun ReceivablePayablePage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
 
     var selectedTab by remember { mutableIntStateOf(initialTab.coerceIn(0, 1)) } // 0 receivable, 1 payable
     var selectedIds by remember { mutableStateOf<Set<Long>>(emptySet()) }
@@ -102,7 +104,7 @@ internal fun ReceivablePayablePage(
 
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
     val accountNames = remember(accounts) { accounts.associate { it.id to it.name } }
-    val monthFmt = remember { SimpleDateFormat("yyyy年M月", Locale.CHINA) }
+    val zone = remember { java.time.ZoneId.systemDefault() }
     val dayFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
 
     val receivables = remember(details, currentBook?.id) {
@@ -113,8 +115,11 @@ internal fun ReceivablePayablePage(
     }
     val shownItems = if (selectedTab == 0) receivables else payables
     val totalCents = remember(shownItems) { shownItems.sumOf { it.amountCents } }
-    val grouped = remember(shownItems) {
-        shownItems.sortedByDescending { it.timeMs }.groupBy { monthFmt.format(Date(it.timeMs)) }.entries.toList()
+    val grouped = remember(shownItems, com.kelsuita.starroad.data.Languages.current) {
+        shownItems.sortedByDescending { it.timeMs }.groupBy {
+            val d = java.time.Instant.ofEpochMilli(it.timeMs).atZone(zone).toLocalDate()
+            tr("detail.list.month_title", d.year, d.monthValue)
+        }.entries.toList()
     }
     val selectedList = remember(shownItems, selectedIds) { shownItems.filter { it.id in selectedIds } }
     val selectedTotal = remember(selectedList) { selectedList.sumOf { it.amountCents } }
