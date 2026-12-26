@@ -256,23 +256,23 @@ internal fun AutoConfirmSheetHost(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val masterRepo = remember(database) { MasterDataRepository(database) }
-    val accounts by remember { database.accountDao().observeActiveAccounts() }.collectAsState(initial = emptyList())
-    val accountGroups by remember { database.accountDao().observeActiveGroups() }.collectAsState(initial = emptyList())
-    val allActiveDetails by remember { database.detailDao().observeAllActive() }.collectAsState(initial = emptyList())
-    val accountBalances = remember(accounts, allActiveDetails) {
-        BalanceCalculator.computeBalances(accounts, allActiveDetails, emptyList())
-    }
-    val currencyList by remember { database.currencyDao().observeActive() }.collectAsState(initial = emptyList())
+    val accounts by remember(database) { database.accountDao().observeActiveAccounts() }.collectAsState(initial = emptyList())
+    val accountGroups by remember(database) { database.accountDao().observeActiveGroups() }.collectAsState(initial = emptyList())
+    val currencyList by remember(database) { database.currencyDao().observeActive() }.collectAsState(initial = emptyList())
     val currencies = remember(currencyList) { currencyList.associateBy { it.id.toInt() } }
-    val bigCategories by remember(bookId) { database.categoryDao().observeBig(bookId) }.collectAsState(initial = emptyList())
-    val smallCategories by remember(bookId) { database.categoryDao().observeSmall(bookId) }.collectAsState(initial = emptyList())
-    val members by remember(bookId) { database.memberDao().observeActive(bookId) }.collectAsState(initial = emptyList())
-    val tags by remember(bookId) { database.tagDao().observeActive(bookId) }.collectAsState(initial = emptyList())
-    val shops by remember(bookId) { database.shopDao().observeActive(bookId) }.collectAsState(initial = emptyList())
+    val bigCategories by remember(database, bookId) { database.categoryDao().observeBig(bookId) }.collectAsState(initial = emptyList())
+    val smallCategories by remember(database, bookId) { database.categoryDao().observeSmall(bookId) }.collectAsState(initial = emptyList())
+    val members by remember(database, bookId) { database.memberDao().observeActive(bookId) }.collectAsState(initial = emptyList())
+    val tags by remember(database, bookId) { database.tagDao().observeActive(bookId) }.collectAsState(initial = emptyList())
+    val shops by remember(database, bookId) { database.shopDao().observeActive(bookId) }.collectAsState(initial = emptyList())
 
     var detailType by remember { mutableIntStateOf(initType.coerceIn(0, 3)) }
-    val amountState = rememberTextFieldState(initialText = "%.2f".format(initAmountCents / 100.0))
+    val initAmountText = remember(initAmountCents) {
+        String.format(Locale.ROOT, "%.2f", initAmountCents / 100.0)
+    }
+    val amountState = rememberTextFieldState(initialText = initAmountText)
     val remarkState = rememberTextFieldState(initialText = initRemark)
+    var saving by remember { mutableStateOf(false) }
     var selectedBigId by remember { mutableLongStateOf(initBigId) }
     var selectedSmallId by remember { mutableLongStateOf(initSmallId) }
     var selectedAccountId by remember { mutableLongStateOf(initAccountId) }
@@ -397,57 +397,68 @@ internal fun AutoConfirmSheetHost(
     fun doSave() {
         val yuan = amountState.text.toString().replace(",", "").trim().toDoubleOrNull() ?: 0.0
         val cents = (yuan * 100.0).roundToLong()
-        if (cents <= 0L) return
+        if (saving) return
+        if (cents <= 0L) {
+            Toast.makeText(context, tr("detail.error.invalid_amount"), Toast.LENGTH_SHORT).show()
+            return
+        }
+        saving = true
         scope.launch {
-            val book = database.bookDao().getById(bookId)
-            val form = DetailForm(
-                editId = existingDetailId.takeIf { it > 0L },
-                bookId = bookId,
-                detailType = detailType,
-                source = 1,
-                amountCents = cents,
-                currencyId = book?.currencyId ?: 0,
-                timeMs = timeMs,
-                bigTypeId = if (detailType in 0..1) (currentBig?.id ?: 0L) else 0L,
-                smallTypeId = if (detailType in 0..1) (currentSmall?.id ?: 0L) else 0L,
-                smallTypeDetailType = detailType,
-                accountId = currentAcc?.id ?: 0L,
-                account2Id = if (detailType in 2..3) (currentAcc2?.id ?: 0L) else 0L,
-                tagId = selectedTagId,
-                shopId = selectedShopId,
-                memberId = selectedMemberId,
-                bx = if (detailType == 0) bx else 0,
-                isNotInclude = isNotInclude,
-                remark = remarkState.text.toString().trim(),
-            )
-            when (val res = DetailRepository(database).saveDetail(form)) {
-                is SaveDetailResult.Success -> {
-                    if (detailType in 0..1 && currentBig != null) {
-                        CategoryVectorEngine.learnSample(
-                            context = context,
-                            database = database,
-                            rawText = form.remark,
-                            detailType = detailType,
-                            bigName = currentBig.name,
-                            smallName = currentSmall?.name.orEmpty(),
-                            source = if (userChangedCategory) {
-                                CategoryVectorEntity.SOURCE_A11Y_STRONG
-                            } else {
-                                CategoryVectorEntity.SOURCE_A11Y_WEAK
-                            },
-                            detailId = res.primaryId,
-                        )
+            try {
+                val book = database.bookDao().getById(bookId)
+                val form = DetailForm(
+                    editId = existingDetailId.takeIf { it > 0L },
+                    bookId = bookId,
+                    detailType = detailType,
+                    source = 1,
+                    amountCents = cents,
+                    currencyId = book?.currencyId ?: 0,
+                    timeMs = timeMs,
+                    bigTypeId = if (detailType in 0..1) (currentBig?.id ?: 0L) else 0L,
+                    smallTypeId = if (detailType in 0..1) (currentSmall?.id ?: 0L) else 0L,
+                    smallTypeDetailType = detailType,
+                    accountId = currentAcc?.id ?: 0L,
+                    account2Id = if (detailType in 2..3) (currentAcc2?.id ?: 0L) else 0L,
+                    tagId = selectedTagId,
+                    shopId = selectedShopId,
+                    memberId = selectedMemberId,
+                    bx = if (detailType == 0) bx else 0,
+                    isNotInclude = isNotInclude,
+                    remark = remarkState.text.toString().trim(),
+                )
+                when (val res = DetailRepository(database).saveDetail(form)) {
+                    is SaveDetailResult.Success -> {
+                        if (detailType in 0..1 && currentBig != null) {
+                            CategoryVectorEngine.learnSample(
+                                context = context,
+                                database = database,
+                                rawText = form.remark,
+                                detailType = detailType,
+                                bigName = currentBig.name,
+                                smallName = currentSmall?.name.orEmpty(),
+                                source = if (userChangedCategory) {
+                                    CategoryVectorEntity.SOURCE_A11Y_STRONG
+                                } else {
+                                    CategoryVectorEntity.SOURCE_A11Y_WEAK
+                                },
+                                detailId = res.primaryId,
+                            )
+                        }
+                        if (draftId.isNotBlank()) {
+                            AutoDraftManager.remove(context, draftId)
+                        }
+                        savedMessage = tr("common.saved")
+                        dismissAction = SheetDismissAction.SAVED
+                        showSheet = false
                     }
-                    if (draftId.isNotBlank()) {
-                        AutoDraftManager.remove(context, draftId)
+                    is SaveDetailResult.ValidationFailed -> {
+                        saving = false
+                        Toast.makeText(context, tr(res.error.messageKey), Toast.LENGTH_SHORT).show()
                     }
-                    savedMessage = tr("common.saved")
-                    dismissAction = SheetDismissAction.SAVED
-                    showSheet = false
                 }
-                is SaveDetailResult.ValidationFailed -> {
-                    Toast.makeText(context, tr(res.error.messageKey), Toast.LENGTH_SHORT).show()
-                }
+            } catch (t: Throwable) {
+                saving = false
+                Toast.makeText(context, t.message ?: tr("common.error"), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -890,6 +901,14 @@ internal fun AutoConfirmSheetHost(
         },
         onDismiss = { showCategoryPicker = false },
     )
+    val accountBalances by androidx.compose.runtime.produceState<Map<Long, Long>>(emptyMap(), showAccountPicker, accounts, database) {
+        if (showAccountPicker) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val all = database.detailDao().getAllActive()
+                BalanceCalculator.computeBalances(accounts, all, emptyList())
+            }
+        }
+    }
     AccountPickerSheet(
         show = showAccountPicker,
         accounts = accounts,

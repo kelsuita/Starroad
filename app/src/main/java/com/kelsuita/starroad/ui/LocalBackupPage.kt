@@ -383,9 +383,11 @@ internal fun LocalBackupPage(
             restoreTarget = null
             busy = true
             scope.launch {
-                val res = runCatching {
-                    BackupArchive.applyPayload(context, database, prefs, payload)
-                }.also { payload.close() }
+                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        BackupArchive.applyPayload(context, database, prefs, payload)
+                    }.also { payload.close() }
+                }
                 busy = false
                 res.onSuccess {
                     onRestored()
@@ -400,9 +402,12 @@ internal fun LocalBackupPage(
             }
         },
         onDismissRequest = {
-            pendingPayload?.close()
+            val p = pendingPayload
             pendingPayload = null
             restoreTarget = null
+            if (p != null) {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { p.close() }
+            }
         },
     )
 

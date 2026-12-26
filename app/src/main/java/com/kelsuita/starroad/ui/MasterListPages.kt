@@ -78,7 +78,7 @@ internal fun TagManagePage(
     fun openEdit(tag: TagEntity?) {
         editing = tag
         nameState.setTextAndPlaceCursorAtEnd(tag?.name.orEmpty())
-        colorIdx = (tag?.color ?: 1).coerceIn(0, 7)
+        colorIdx = (tag?.color ?: 1).coerceIn(0, 13)
         isMark = (tag?.isMark ?: 0) != 0
         showEditor = true
     }

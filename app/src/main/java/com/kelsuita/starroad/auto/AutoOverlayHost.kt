@@ -217,7 +217,11 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                                 outsideTouchSignal = outsideTouchSignal.intValue,
                                                 externalCloseSignal = backCloseSignal.intValue,
                                                 onCollapsedChanged = { collapsed ->
-                                                    mainHandler.post { applyWindowMode(collapsed) }
+                                                    mainHandler.post {
+                                                        if (activeDialog === dialog && dialog.isShowing) {
+                                                            applyWindowMode(collapsed)
+                                                        }
+                                                    }
                                                 },
                                                 onClose = { dismiss(onDismissed) },
                                                 onSaved = { msg ->
@@ -295,17 +299,24 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
     }
 
     fun dismiss(onDismissed: (() -> Unit)? = null) {
-        mainHandler.post {
+        val action = {
             val dialog = activeDialog
             val owner = activeOwner
-            activeDialog = null
-            activeOwner = null
-            isShowing = false
-            if (dialog != null) {
-                runCatching { dialog.dismiss() }
+            if (dialog != null || owner != null || isShowing) {
+                activeDialog = null
+                activeOwner = null
+                isShowing = false
+                if (dialog != null) {
+                    runCatching { dialog.dismiss() }.getOrNull()
+                }
+                owner?.onDestroy()
+                onDismissed?.invoke()
             }
-            owner?.onDestroy()
-            onDismissed?.invoke()
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action()
+        } else {
+            mainHandler.post(action)
         }
     }
 

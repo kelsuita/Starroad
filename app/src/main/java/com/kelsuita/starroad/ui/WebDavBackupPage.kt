@@ -72,14 +72,18 @@ internal fun WebDavBackupPage(
     val scrollController = rememberLazyScrollController()
     val dateFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
 
-    val urlState = rememberTextFieldState(prefs.webDavBackupUrl().ifBlank { WebDavSettings.DEFAULT_URL })
-    val accountState = rememberTextFieldState(prefs.webDavBackupAccount())
-    val passwordState = rememberTextFieldState(
-        runCatching { WebDavSettings.decryptPassword(prefs.encryptedWebDavBackupPassword()) }.getOrDefault(""),
-    )
-    val secretState = rememberTextFieldState(
-        runCatching { WebDavSettings.decryptPassword(prefs.encryptedWebDavBackupSecret()) }.getOrDefault(""),
-    )
+    val initUrl = remember { prefs.webDavBackupUrl().ifBlank { WebDavSettings.DEFAULT_URL } }
+    val initAccount = remember { prefs.webDavBackupAccount() }
+    val initPassword = remember {
+        runCatching { WebDavSettings.decryptPassword(prefs.encryptedWebDavBackupPassword()) }.getOrDefault("")
+    }
+    val initSecret = remember {
+        runCatching { WebDavSettings.decryptPassword(prefs.encryptedWebDavBackupSecret()) }.getOrDefault("")
+    }
+    val urlState = rememberTextFieldState(initUrl)
+    val accountState = rememberTextFieldState(initAccount)
+    val passwordState = rememberTextFieldState(initPassword)
+    val secretState = rememberTextFieldState(initSecret)
 
     var autoEnabled by remember { mutableStateOf(prefs.webDavBackupEnabled()) }
     var intervalHours by remember { mutableIntStateOf(prefs.webDavBackupIntervalHours()) }
@@ -466,13 +470,15 @@ internal fun WebDavBackupPage(
             restoreTarget = null
             busy = true
             scope.launch {
-                val res = runCatching {
-                    WebDavBackupLock.withLock {
-                        val r = BackupArchive.applyPayload(context, database, prefs, payload)
-                        if (src != null) prefs.recordSync(src.name, prefs.lastLocalChangeAt())
-                        r
-                    }
-                }.also { payload.close() }
+                val res = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    runCatching {
+                        WebDavBackupLock.withLock {
+                            val r = BackupArchive.applyPayload(context, database, prefs, payload)
+                            if (src != null) prefs.recordSync(src.name, prefs.lastLocalChangeAt())
+                            r
+                        }
+                    }.also { payload.close() }
+                }
                 busy = false
                 res.onSuccess {
                     onRestored()
@@ -487,9 +493,12 @@ internal fun WebDavBackupPage(
             }
         },
         onDismissRequest = {
-            pendingPayload?.close()
+            val p = pendingPayload
             pendingPayload = null
             restoreTarget = null
+            if (p != null) {
+                scope.launch(kotlinx.coroutines.Dispatchers.IO) { p.close() }
+            }
         },
     )
 

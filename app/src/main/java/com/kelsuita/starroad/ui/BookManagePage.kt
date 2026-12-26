@@ -77,7 +77,11 @@ internal fun BookManagePage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
     val allCurrencyById = remember(currencies) { currencies.associateBy { it.id.toInt() } }
+    var editingBookId by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Long?>(null) }
     var editingBook by remember { mutableStateOf<BookEntity?>(null) }
+    androidx.compose.runtime.LaunchedEffect(editingBook) {
+        if (editingBook != null) editingBookId = editingBook?.id
+    }
     val curList = remember(currencies, editingBook?.currencyId) {
         MasterDataRules.selectableCurrencies(currencies, editingBook?.currencyId)
     }
@@ -91,12 +95,12 @@ internal fun BookManagePage(
     var showCurrencyChangeConfirm by remember { mutableStateOf(false) }
 
     val coverPicker = rememberCoverCropPicker { uri ->
-        val book = editingBook
-        if (book != null) {
+        val bookId = editingBook?.id ?: editingBookId
+        if (bookId != null) {
             scope.launch {
-                val savedPath = copyCoverToPrivateStorage(context, uri, book.id)
+                val savedPath = copyCoverToPrivateStorage(context, uri, bookId)
                 if (savedPath != null) {
-                    masterRepo.setBookCoverPath(book.id, savedPath)
+                    masterRepo.setBookCoverPath(bookId, savedPath)
                     onShowNotice(tr("common.saved"))
                 }
             }

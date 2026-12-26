@@ -90,7 +90,9 @@ internal fun BackupPage(
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val listState = rememberLazyListState()
     val scrollBehavior = MiuixScrollBehavior()
-    val isScrolled = listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f
+    val isScrolled by remember(listState, scrollBehavior) {
+        derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
+    }
 
     var pendingUri by remember { mutableStateOf<Uri?>(null) }
     var pendingName by remember { mutableStateOf("") }
@@ -459,19 +461,24 @@ internal fun BackupPage(
                         scope.launch {
                             importing = true
                             progressText = tr("backup.import_progress_writing")
-                            ExternalAccountMapStore.saveMappings(context, mappingsCopy)
-                            val res = ExternalBillImporter.importIntoDatabase(
-                                database = db,
-                                bookId = currentBookId,
-                                records = bill.records,
-                                accountMappings = mappingsCopy,
-                                fallbackAccountId = activeAccounts.first().id,
-                                accounts = activeAccounts,
-                                currencies = currencies,
-                                smallCategories = smallCategories,
-                            )
-                            importing = false
-                            onShowNotice(tr("backup.import_bill_done", res.importedCount, res.skippedCount + bill.skippedRows))
+                            try {
+                                ExternalAccountMapStore.saveMappings(context, mappingsCopy)
+                                val res = ExternalBillImporter.importIntoDatabase(
+                                    database = db,
+                                    bookId = currentBookId,
+                                    records = bill.records,
+                                    accountMappings = mappingsCopy,
+                                    fallbackAccountId = activeAccounts.first().id,
+                                    accounts = activeAccounts,
+                                    currencies = currencies,
+                                    smallCategories = smallCategories,
+                                )
+                                onShowNotice(tr("backup.import_bill_done", res.importedCount, res.skippedCount + bill.skippedRows))
+                            } catch (e: Exception) {
+                                onShowNotice(tr("backup.import_failed", e.message ?: ""))
+                            } finally {
+                                importing = false
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxWidth(),
