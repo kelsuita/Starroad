@@ -3,6 +3,8 @@ package com.kelsuita.starroad.ui
 import androidx.compose.ui.graphics.vector.ImageVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
+import top.yukonga.miuix.kmp.icon.symbol.AppSettings
+import top.yukonga.miuix.kmp.icon.symbol.Backup
 import top.yukonga.miuix.kmp.icon.symbol.BackupData
 import top.yukonga.miuix.kmp.icon.symbol.BankCard
 import top.yukonga.miuix.kmp.icon.symbol.BankCards
@@ -66,11 +68,13 @@ internal val iconChart: ImageVector by lazy { MiuixIcons.Symbol.DigitalStatistic
 internal val iconMore: ImageVector by lazy { MiuixIcons.Symbol.More.toImageVector() }
 internal val iconMoreSettings: ImageVector by lazy { MiuixIcons.Symbol.MoreSettings.toImageVector() }
 internal val iconSettings: ImageVector by lazy { MiuixIcons.Symbol.Settings.toImageVector() }
+internal val iconAppSettings: ImageVector by lazy { MiuixIcons.Symbol.AppSettings.toImageVector() }
 internal val iconShow: ImageVector by lazy { MiuixIcons.Symbol.Show.toImageVector() }
 internal val iconHide: ImageVector by lazy { MiuixIcons.Symbol.Hide.toImageVector() }
 internal val iconSearch: ImageVector by lazy { MiuixIcons.Symbol.Search.toImageVector() }
 internal val iconRefresh: ImageVector by lazy { MiuixIcons.Symbol.Refresh.toImageVector() }
 internal val iconImport: ImageVector by lazy { MiuixIcons.Symbol.Import.toImageVector() }
+internal val iconBackup: ImageVector by lazy { MiuixIcons.Symbol.Backup.toImageVector() }
 internal val iconBackupData: ImageVector by lazy { MiuixIcons.Symbol.BackupData.toImageVector() }
 internal val iconCloud: ImageVector by lazy { MiuixIcons.Symbol.CloudFill.toImageVector() }
 internal val iconDelete: ImageVector by lazy { MiuixIcons.Symbol.Delete.toImageVector() }

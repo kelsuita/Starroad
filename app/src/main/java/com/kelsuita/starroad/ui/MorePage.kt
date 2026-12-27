@@ -60,7 +60,7 @@ internal fun MorePage(
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
-                title = tr("more.title"),
+                title = tr("settings.title"),
                 expandable = true,
                 glass = blurActive,
                 pageBackground = pageBackground,
