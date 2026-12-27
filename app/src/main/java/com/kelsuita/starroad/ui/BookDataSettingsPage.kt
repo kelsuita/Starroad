@@ -100,7 +100,6 @@ internal fun BookDataSettingsPage(
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SettingsEntryRow(
                                 title = tr("book.manage.title"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconBook) },
                                 endText = currentBook?.name ?: tr("common.default_book"),
                                 onClick = onOpenBookManage,
                             )
@@ -110,31 +109,26 @@ internal fun BookDataSettingsPage(
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SettingsEntryRow(
                                 title = tr("book_data.expense_types"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Red, iconAccounting) },
                                 endText = tr("book_data.count_suffix", countByType[0] ?: 0),
                                 onClick = { onOpenCategories(0) },
                             )
                             SettingsEntryRow(
                                 title = tr("book_data.income_types"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Green, iconAccounting) },
                                 endText = tr("book_data.count_suffix", countByType[1] ?: 0),
                                 onClick = { onOpenCategories(1) },
                             )
                             SettingsEntryRow(
                                 title = tr("book_data.transfer_types"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconRefresh) },
                                 endText = tr("book_data.count_suffix", countByType[2] ?: 0),
                                 onClick = { onOpenCategories(2) },
                             )
                             SettingsEntryRow(
                                 title = tr("book_data.borrow_types"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Orange, iconWallet) },
                                 endText = tr("book_data.count_suffix", countByType[3] ?: 0),
                                 onClick = { onOpenCategories(3) },
                             )
                             SettingsEntryRow(
                                 title = tr("book_data.system_types"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Gray, iconSettings) },
                                 endText = tr("book_data.count_suffix", sysCount),
                                 onClick = { onOpenCategories(4) },
                             )
@@ -144,19 +138,16 @@ internal fun BookDataSettingsPage(
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SettingsEntryRow(
                                 title = tr("book_data.tags"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Purple, iconTags) },
                                 endText = tr("book_data.count_suffix", tags.size),
                                 onClick = onOpenTags,
                             )
                             SettingsEntryRow(
                                 title = tr("book_data.members"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Teal, iconMembers) },
                                 endText = tr("book_data.count_suffix", members.size),
                                 onClick = onOpenMembers,
                             )
                             SettingsEntryRow(
                                 title = tr("book_data.shops"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Orange, iconStore) },
                                 endText = tr("book_data.count_suffix", shops.size),
                                 onClick = onOpenShops,
                             )
@@ -166,13 +157,11 @@ internal fun BookDataSettingsPage(
                         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
                             SettingsEntryRow(
                                 title = tr("book_data.base_currency"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconCurrency) },
                                 endText = baseCur?.let { "${it.name} (${it.code})" } ?: "CNY",
                                 onClick = onOpenBookManage,
                             )
                             SettingsEntryRow(
                                 title = tr("book_data.currency_manage"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Green, iconCurrency) },
                                 endText = tr("book_data.count_suffix", enabledCurrencyCount),
                                 onClick = onOpenCurrencies,
                             )

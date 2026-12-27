@@ -926,6 +926,8 @@ internal fun StarroadApp(
                                         contentPadding = shellPadding,
                                     )
                                     else -> MorePage(
+                                        currentBookName = currentBook?.name ?: tr("common.default_book"),
+                                        developerMode = developerMode,
                                         showBudget = displaySettings.features.budget,
                                         onOpenAutoAccounting = { pushRoute(StarroadRoute.AutoAccounting) },
                                         onOpenCycle = { pushRoute(StarroadRoute.CycleList) },
@@ -934,8 +936,7 @@ internal fun StarroadApp(
                                         onOpenBudget = { pushRoute(StarroadRoute.BudgetList) },
                                         onOpenTemplates = { pushRoute(StarroadRoute.TemplateList) },
                                         onOpenBackup = { pushRoute(StarroadRoute.Backup) },
-                                        onOpenRecycle = { pushRoute(StarroadRoute.RecycleBin) },
-                                        onOpenSettings = { pushRoute(StarroadRoute.SettingsRoot) },
+                                        onOpenRoute = ::pushRoute,
                                         contentPadding = shellPadding,
                                     )
                                 }

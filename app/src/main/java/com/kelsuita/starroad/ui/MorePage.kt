@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
+import com.kelsuita.starroad.StarroadRoute
 import com.kelsuita.starroad.data.tr
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -24,13 +25,15 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
- * More tab strictly following §5.6:
+ * Settings tab:
  * - No brand card, no group titles above cards.
- * - Stage 1 Node A exposes implemented entries only: Auto Accounting (shell), Backup & Restore,
- *   Recycle Bin (toast notice), and Settings.
+ * - Tools card + data card (backup only), followed by the settings directory entries
+ *   flattened directly into this page (no intermediate "Settings" row).
  */
 @Composable
 internal fun MorePage(
+    currentBookName: String = "",
+    developerMode: Boolean = false,
     showBudget: Boolean = true,
     onOpenAutoAccounting: () -> Unit,
     onOpenCycle: () -> Unit,
@@ -39,8 +42,7 @@ internal fun MorePage(
     onOpenBudget: () -> Unit = {},
     onOpenTemplates: () -> Unit = {},
     onOpenBackup: () -> Unit,
-    onOpenRecycle: () -> Unit,
-    onOpenSettings: () -> Unit,
+    onOpenRoute: (StarroadRoute) -> Unit = {},
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -98,22 +100,18 @@ internal fun MorePage(
                         ) {
                             SettingsEntryRow(
                                 title = tr("more.auto_accounting"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Teal, iconExtension) },
                                 onClick = onOpenAutoAccounting,
                             )
                             SettingsEntryRow(
                                 title = tr("more.cycle"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconRefresh) },
                                 onClick = onOpenCycle,
                             )
                             SettingsEntryRow(
                                 title = tr("more.reimburse"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Green, iconAccounting) },
                                 onClick = onOpenReimbursement,
                             )
                             SettingsEntryRow(
                                 title = tr("more.receivable_payable"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Orange, iconDate) },
                                 onClick = onOpenReceivablePayable,
                             )
                         }
@@ -126,29 +124,19 @@ internal fun MorePage(
                         ) {
                             SettingsEntryRow(
                                 title = tr("more.backup"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconBackupData) },
                                 onClick = onOpenBackup,
                             )
-                            SettingsEntryRow(
-                                title = tr("more.recycle"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Orange, iconDelete) },
-                                onClick = onOpenRecycle,
-                            )
                         }
                     }
-                    item(key = "more_settings") {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
-                            insideMargin = PaddingValues(0.dp),
-                        ) {
-                            SettingsEntryRow(
-                                title = tr("more.settings"),
-                                icon = { SettingsEntryIcon(SettingsAccents.Gray, iconSettings) },
-                                onClick = onOpenSettings,
-                            )
-                        }
-                    }
+                    settingsDirectoryItems(
+                        currentBookName = currentBookName,
+                        developerMode = developerMode,
+                        showBudgetFeature = showBudget,
+                        showDataCard = false,
+                        selectedRoot = null,
+                        onSelectRoot = onOpenRoute,
+                        onOpenBudgetList = onOpenBudget,
+                    )
                 }
             }
         }

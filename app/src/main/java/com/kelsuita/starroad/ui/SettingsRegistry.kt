@@ -196,7 +196,6 @@ internal fun buildSettingsSearchIndex(
     val securityTitle = tr("settings.security")
     val extTitle = tr("settings.extension")
     val backupTitle = tr("settings.backup")
-    val recycleTitle = tr("settings.recycle")
     val aboutTitle = tr("settings.about")
 
     // Book & master data
@@ -813,17 +812,6 @@ internal fun buildSettingsSearchIndex(
             subtitle = backupTitle,
             keywords = listOf("坚果云", "webdav", "云盘", "云端备份", "快速同步", "同步"),
             route = StarroadRoute.WebDavBackup,
-        ),
-    )
-
-    // Recycle Bin
-    add(
-        SettingsSearchEntry(
-            key = "dir.recycle",
-            title = recycleTitle,
-            subtitle = rootTitle,
-            keywords = listOf("回收站", "已删除", "还原", "彻底删除", "recycle"),
-            route = StarroadRoute.RecycleBin,
         ),
     )
 

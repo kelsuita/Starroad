@@ -57,13 +57,15 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 /**
- * Shared 5-card settings directory used by both single-pane [SettingsPage]
+ * Shared settings directory used by the settings tab ([MorePage]), single-pane [SettingsPage]
  * and wide-screen dual-pane [TabletSettingsScreen] so grouping & visibility never diverge.
+ * The recycle bin entry lives on the settings tab's data card, so it is not part of this list.
  */
 internal fun LazyListScope.settingsDirectoryItems(
     currentBookName: String,
     developerMode: Boolean,
     showBudgetFeature: Boolean = false,
+    showDataCard: Boolean = true,
     selectedRoot: StarroadRoute? = null,
     onSelectRoot: (StarroadRoute) -> Unit,
     onOpenBudgetList: () -> Unit = {},
@@ -72,7 +74,6 @@ internal fun LazyListScope.settingsDirectoryItems(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
             SettingsEntryRow(
                 title = tr("settings.book_data"),
-                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconBook) },
                 endText = currentBookName,
                 selected = selectedRoot == StarroadRoute.BookData,
                 onClick = { onSelectRoot(StarroadRoute.BookData) },
@@ -80,7 +81,6 @@ internal fun LazyListScope.settingsDirectoryItems(
             if (showBudgetFeature) {
                 SettingsEntryRow(
                     title = tr("more.budget"),
-                    icon = { SettingsEntryIcon(SettingsAccents.Blue, iconChart) },
                     selected = false,
                     onClick = onOpenBudgetList,
                 )
@@ -91,25 +91,21 @@ internal fun LazyListScope.settingsDirectoryItems(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
             SettingsEntryRow(
                 title = tr("settings.theme"),
-                icon = { SettingsEntryIcon(SettingsAccents.Purple, iconTheme) },
                 selected = selectedRoot == StarroadRoute.ThemeSettings,
                 onClick = { onSelectRoot(StarroadRoute.ThemeSettings) },
             )
             SettingsEntryRow(
                 title = tr("settings.accounting"),
-                icon = { SettingsEntryIcon(SettingsAccents.Orange, iconAccounting) },
                 selected = selectedRoot == StarroadRoute.AccountingSettings,
                 onClick = { onSelectRoot(StarroadRoute.AccountingSettings) },
             )
             SettingsEntryRow(
                 title = tr("settings.chart"),
-                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconChart) },
                 selected = selectedRoot == StarroadRoute.ChartSettings,
                 onClick = { onSelectRoot(StarroadRoute.ChartSettings) },
             )
             SettingsEntryRow(
                 title = tr("settings.notifications"),
-                icon = { SettingsEntryIcon(SettingsAccents.Red, iconNotifications) },
                 selected = selectedRoot == StarroadRoute.Notifications,
                 onClick = { onSelectRoot(StarroadRoute.Notifications) },
             )
@@ -119,32 +115,25 @@ internal fun LazyListScope.settingsDirectoryItems(
         Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
             SettingsEntryRow(
                 title = tr("settings.security"),
-                icon = { SettingsEntryIcon(SettingsAccents.Green, iconSecurity) },
                 selected = selectedRoot == StarroadRoute.AppLock,
                 onClick = { onSelectRoot(StarroadRoute.AppLock) },
             )
             SettingsEntryRow(
                 title = tr("settings.extension"),
-                icon = { SettingsEntryIcon(SettingsAccents.Teal, iconExtension) },
                 selected = selectedRoot == StarroadRoute.Extension,
                 onClick = { onSelectRoot(StarroadRoute.Extension) },
             )
         }
     }
-    item(key = "card_data") {
-        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
-            SettingsEntryRow(
-                title = tr("settings.backup"),
-                icon = { SettingsEntryIcon(SettingsAccents.Blue, iconBackupData) },
-                selected = selectedRoot == StarroadRoute.Backup,
-                onClick = { onSelectRoot(StarroadRoute.Backup) },
-            )
-            SettingsEntryRow(
-                title = tr("settings.recycle"),
-                icon = { SettingsEntryIcon(SettingsAccents.Orange, iconDelete) },
-                selected = selectedRoot == StarroadRoute.RecycleBin,
-                onClick = { onSelectRoot(StarroadRoute.RecycleBin) },
-            )
+    if (showDataCard) {
+        item(key = "card_data") {
+            Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                SettingsEntryRow(
+                    title = tr("settings.backup"),
+                    selected = selectedRoot == StarroadRoute.Backup,
+                    onClick = { onSelectRoot(StarroadRoute.Backup) },
+                )
+            }
         }
     }
     item(key = "card_about") {
@@ -152,7 +141,6 @@ internal fun LazyListScope.settingsDirectoryItems(
             SettingsEntryRow(
                 title = tr("settings.about"),
                 summary = tr("settings.about_summary", BuildConfig.VERSION_NAME),
-                icon = { SettingsEntryIcon(SettingsAccents.Gray, iconAbout) },
                 selected = selectedRoot == StarroadRoute.About,
                 onClick = { onSelectRoot(StarroadRoute.About) },
             )
@@ -160,7 +148,6 @@ internal fun LazyListScope.settingsDirectoryItems(
                 SettingsEntryRow(
                     title = tr("settings.developer_options"),
                     modifier = Modifier.preferenceFlashTarget("settings.developer"),
-                    icon = { SettingsEntryIcon(SettingsAccents.Teal, iconExtension) },
                     selected = selectedRoot == StarroadRoute.DeveloperOptions,
                     onClick = { onSelectRoot(StarroadRoute.DeveloperOptions) },
                 )
@@ -290,12 +277,10 @@ internal fun SettingsSearchOverlay(
                             insideMargin = PaddingValues(0.dp),
                         ) {
                             Column(Modifier.fillMaxWidth()) {
-                                groupEntries.forEachIndexed { idx, entry ->
+                                groupEntries.forEach { entry ->
                                     SettingsSearchResultRow(
-                                        root = root,
                                         entry = entry,
                                         query = trimmed,
-                                        showIcon = idx == 0,
                                         onClick = {
                                             focusManager.clearFocus()
                                             keyboardController?.hide()
@@ -330,10 +315,8 @@ private fun SearchResultWidthSlot(
 
 @Composable
 private fun SettingsSearchResultRow(
-    root: StarroadRoute,
     entry: SettingsSearchEntry<StarroadRoute>,
     query: String,
-    showIcon: Boolean,
     onClick: () -> Unit,
 ) {
     Row(
@@ -343,12 +326,6 @@ private fun SettingsSearchResultRow(
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (showIcon) {
-            SettingsSearchGroupIcon(root)
-            Spacer(Modifier.width(14.dp))
-        } else {
-            Spacer(Modifier.width(42.dp))
-        }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 text = highlightedMatch(entry.title, query),
@@ -368,24 +345,6 @@ private fun SettingsSearchResultRow(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun SettingsSearchGroupIcon(root: StarroadRoute) {
-    when (root) {
-        StarroadRoute.BookData -> SettingsEntryIcon(SettingsAccents.Blue, iconBook)
-        StarroadRoute.ThemeSettings -> SettingsEntryIcon(SettingsAccents.Purple, iconTheme)
-        StarroadRoute.AccountingSettings -> SettingsEntryIcon(SettingsAccents.Orange, iconAccounting)
-        StarroadRoute.ChartSettings -> SettingsEntryIcon(SettingsAccents.Blue, iconChart)
-        StarroadRoute.Notifications -> SettingsEntryIcon(SettingsAccents.Red, iconNotifications)
-        StarroadRoute.AppLock -> SettingsEntryIcon(SettingsAccents.Green, iconSecurity)
-        StarroadRoute.Extension -> SettingsEntryIcon(SettingsAccents.Teal, iconExtension)
-        StarroadRoute.Backup -> SettingsEntryIcon(SettingsAccents.Blue, iconBackupData)
-        StarroadRoute.RecycleBin -> SettingsEntryIcon(SettingsAccents.Orange, iconDelete)
-        StarroadRoute.About -> SettingsEntryIcon(SettingsAccents.Gray, iconAbout)
-        StarroadRoute.DeveloperOptions -> SettingsEntryIcon(SettingsAccents.Teal, iconExtension)
-        else -> SettingsEntryIcon(SettingsAccents.Blue, iconSettings)
     }
 }
 
