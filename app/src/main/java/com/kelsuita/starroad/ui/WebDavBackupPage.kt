@@ -51,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
@@ -303,15 +304,22 @@ internal fun WebDavBackupPage(
                     }
 
                     item {
-                        Button(
-                            onClick = {
-                                if (!prefs.webDavBackupConfigured()) onShowNotice(tr("webdav.config_incomplete"))
-                                else showOptionsSheet = true
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                        ) {
-                            Text(tr("backup.backup_now"), color = MiuixTheme.colorScheme.onPrimary)
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = tr("backup.backup_now"),
+                                startAction = {
+                                    Icon(
+                                        imageVector = iconBackup,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 16.dp),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
+                                onClick = {
+                                    if (!prefs.webDavBackupConfigured()) onShowNotice(tr("webdav.config_incomplete"))
+                                    else showOptionsSheet = true
+                                },
+                            )
                         }
                     }
 

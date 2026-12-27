@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.auto.AutoAssetManager
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
@@ -275,25 +276,18 @@ internal fun BackupPage(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    item(key = "backup_import_lch") {
+                    item(key = "backup_hint") {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
                             cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(0.dp),
                         ) {
-                            ArrowPreference(
-                                title = tr("backup.import_lch_title"),
-                                modifier = Modifier.preferenceFlashTarget("backup.lch_import"),
-                                summary = tr("backup.import_lch_summary"),
-                                onClick = { filePicker.launch(arrayOf("*/*")) },
+                            Text(
+                                text = tr("backup.hint"),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                fontSize = 13.sp,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                             )
-                            if (database != null) {
-                                ArrowPreference(
-                                    title = tr("backup.import_bill_title"),
-                                    summary = tr("backup.import_bill_summary"),
-                                    onClick = { csvPicker.launch(arrayOf("text/*", "application/csv", "*/*")) },
-                                )
-                            }
                         }
                     }
 
@@ -307,14 +301,68 @@ internal fun BackupPage(
                                 title = tr("backup.local_title"),
                                 modifier = Modifier.preferenceFlashTarget("backup.local"),
                                 summary = tr("backup.local_summary"),
+                                startAction = {
+                                    Icon(
+                                        imageVector = iconBackup,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 16.dp),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
                                 onClick = onOpenLocalBackup,
                             )
                             ArrowPreference(
                                 title = tr("backup.cloud_title"),
                                 modifier = Modifier.preferenceFlashTarget("backup.webdav"),
                                 summary = tr("backup.cloud_summary"),
+                                startAction = {
+                                    Icon(
+                                        imageVector = iconBackup,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 16.dp),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
                                 onClick = onOpenWebDavBackup,
                             )
+                        }
+                    }
+
+                    item(key = "backup_import_lch") {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            cornerRadius = AppCardRadius,
+                            insideMargin = PaddingValues(0.dp),
+                        ) {
+                            ArrowPreference(
+                                title = tr("backup.import_lch_title"),
+                                modifier = Modifier.preferenceFlashTarget("backup.lch_import"),
+                                summary = tr("backup.import_lch_summary"),
+                                startAction = {
+                                    Icon(
+                                        imageVector = iconImport,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 16.dp),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
+                                onClick = { filePicker.launch(arrayOf("*/*")) },
+                            )
+                            if (database != null) {
+                                ArrowPreference(
+                                    title = tr("backup.import_bill_title"),
+                                    summary = tr("backup.import_bill_summary"),
+                                    startAction = {
+                                        Icon(
+                                            imageVector = iconImport,
+                                            contentDescription = null,
+                                            modifier = Modifier.padding(end = 16.dp),
+                                            tint = MiuixTheme.colorScheme.onSurface,
+                                        )
+                                    },
+                                    onClick = { csvPicker.launch(arrayOf("text/*", "application/csv", "*/*")) },
+                                )
+                            }
                         }
                     }
 

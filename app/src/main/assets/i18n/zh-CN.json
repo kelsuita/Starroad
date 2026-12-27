@@ -310,6 +310,7 @@
   "settings.about": "关于",
   "settings.about_summary": "星程 %1$s",
   "backup.title": "数据备份与恢复",
+  "backup.hint": "支持将全部数据备份到本机目录或坚果云 / WebDAV 云盘，并可从备份文件恢复；也可导入小星记账备份与微信、支付宝账单。",
   "backup.import_lch_title": "导入小星记账备份",
   "backup.import_lch_summary": "支持小星记账 4.0.8 的 .lch 完整备份（单事务覆盖恢复）",
   "backup.import_bill_title": "导入外部账单（关联账户）",

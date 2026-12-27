@@ -47,12 +47,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
-import top.yukonga.miuix.kmp.basic.Button
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -246,15 +243,22 @@ internal fun LocalBackupPage(
                     }
 
                     item {
-                        Button(
-                            onClick = {
-                                if (treeUriStr.isBlank()) onShowNotice(tr("backup.pick_folder_first"))
-                                else showOptionsSheet = true
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColorsPrimary(),
-                        ) {
-                            Text(tr("backup.backup_now"), color = MiuixTheme.colorScheme.onPrimary)
+                        Card(Modifier.fillMaxWidth(), cornerRadius = AppCardRadius, insideMargin = PaddingValues(0.dp)) {
+                            ArrowPreference(
+                                title = tr("backup.backup_now"),
+                                startAction = {
+                                    Icon(
+                                        imageVector = iconBackup,
+                                        contentDescription = null,
+                                        modifier = Modifier.padding(end = 16.dp),
+                                        tint = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                },
+                                onClick = {
+                                    if (treeUriStr.isBlank()) onShowNotice(tr("backup.pick_folder_first"))
+                                    else showOptionsSheet = true
+                                },
+                            )
                         }
                     }
 
