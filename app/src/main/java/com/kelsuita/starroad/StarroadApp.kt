@@ -1,5 +1,6 @@
 package com.kelsuita.starroad
 
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Box
@@ -130,9 +131,6 @@ import top.yukonga.miuix.kmp.basic.NavigationRail
 import top.yukonga.miuix.kmp.basic.NavigationRailItem
 import top.yukonga.miuix.kmp.basic.NavigationRailValue
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.SnackbarDuration
-import top.yukonga.miuix.kmp.basic.SnackbarHost
-import top.yukonga.miuix.kmp.basic.SnackbarHostState
 import top.yukonga.miuix.kmp.basic.rememberNavigationRailState
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -319,7 +317,6 @@ internal fun StarroadApp(
     val navBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val liquidNavBackdrop = rememberLiquidLayerBackdrop()
     val backInterceptor = remember { BackInterceptor() }
-    val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
     val backStack = rememberNavBackStack<StarroadRoute>(StarroadRoute.Root)
@@ -665,10 +662,7 @@ internal fun StarroadApp(
 
     fun showNotice(message: String) {
         scope.launch {
-            snackbarHostState.showSnackbar(
-                message = message,
-                duration = SnackbarDuration.Custom(durationMillis = 2500),
-            )
+            Toast.makeText(context.applicationContext, message, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -785,16 +779,6 @@ internal fun StarroadApp(
             modifier = Modifier.fillMaxSize(),
             containerColor = pageBackground,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            snackbarHost = {
-                SnackbarHost(
-                    state = snackbarHostState,
-                    modifier = Modifier
-                        .padding(
-                            bottom = com.kelsuita.starroad.ui.navBarBottomPadding() +
-                                if (topRoute == StarroadRoute.Root && !wideLayout) 72.dp else 8.dp,
-                        ),
-                )
-            },
         ) { _ ->
             Box(
                 modifier = Modifier
