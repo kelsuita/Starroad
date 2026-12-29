@@ -388,6 +388,10 @@ internal object TagColorPalette {
             else -> Color(colorValue)
         }
     }
+
+    /** Readable icon/text tint for a tag color badge, adapting to light pastel and dark ARGB colors. */
+    @Composable
+    fun onColor(colorValue: Int): Color = readableOnColor(resolve(colorValue))
 }
 
 /**

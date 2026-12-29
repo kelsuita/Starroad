@@ -746,7 +746,7 @@ internal fun DetailTagPickerSheet(
                     BasicComponent(
                         title = tag.name,
                         startAction = {
-                            ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 28, 15, 8)
+                            ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 28, 15, 8, tint = TagColorPalette.onColor(tag.color))
                         },
                         endActions = {
                             if (checked) {
