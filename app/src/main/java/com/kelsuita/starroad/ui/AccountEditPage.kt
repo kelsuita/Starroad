@@ -60,6 +60,41 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
+/** Normalized balance representation for unsaved-change detection (credit accounts display debt inverted). */
+private fun normalizedBalanceKey(raw: String, isCredit: Boolean, isEditMode: Boolean): String {
+    val trimmed = raw.trim()
+    if (trimmed.isEmpty()) return if (isEditMode) "" else "0"
+    val cents = Money.yuanStringToCents(trimmed) ?: return "expr:$trimmed"
+    return (if (isCredit) -cents else cents).toString()
+}
+
+private data class AccountEditFormSnapshot(
+    val name: String,
+    val balanceKey: String,
+    val type: Int,
+    val icon: String,
+    val iconRes: Int,
+    val currencyId: Int,
+    val recordNetAssets: Boolean,
+    val isHidden: Boolean,
+    val hideWhenZero: Boolean,
+    val isIncludeBill: Boolean,
+    val participateRanking: Boolean,
+    val showCreditFeeMark: Boolean,
+    val repayDayType: Int,
+    val notifyType: Int,
+    val expireDateMs: Long,
+    val shareId: Long,
+    val selectedBookIds: Set<Long>,
+    val creditLimit: String,
+    val maxLimit: String,
+    val billingDate: String,
+    val repayDate: String,
+    val cardNum: String,
+    val remark: String,
+    val otherInfo: String,
+)
+
 /**
  * Xiaoxing-aligned account creation & editing page (`AccountEditActivity`) styled with Miuix:
  * - Basic info: name, type (editable in edit mode except borrow type 7), icon picker, currency,
@@ -202,6 +237,39 @@ internal fun AccountEditPage(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showCurrencyConfirm by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+
+    fun formSnapshot() = AccountEditFormSnapshot(
+        name = nameState.text.toString(),
+        balanceKey = normalizedBalanceKey(balanceState.text.toString(), selectedType == 2, isEditMode),
+        type = selectedType,
+        icon = selectedIcon,
+        iconRes = selectedIconRes,
+        currencyId = curList.getOrNull(currencyIndex)?.id?.toInt() ?: 0,
+        recordNetAssets = recordNetAssets,
+        isHidden = isHidden,
+        hideWhenZero = hideWhenZero,
+        isIncludeBill = isIncludeBill,
+        participateRanking = participateRanking,
+        showCreditFeeMark = showCreditFeeMark,
+        repayDayType = repayDayType,
+        notifyType = notifyType,
+        expireDateMs = expireDateMs,
+        shareId = shareId,
+        selectedBookIds = selectedBookIds,
+        creditLimit = creditLimitState.text.toString().trim(),
+        maxLimit = maxLimitState.text.toString().trim(),
+        billingDate = billingState.text.toString().trim(),
+        repayDate = repayState.text.toString().trim(),
+        cardNum = cardNumState.text.toString().trim(),
+        remark = remarkState.text.toString().trim(),
+        otherInfo = otherInfoState.text.toString().trim(),
+    )
+    val initialFormSnapshot = remember(existing?.id) { formSnapshot() }
+    val hasUnsavedChanges = formSnapshot() != initialFormSnapshot
+    val requestExit = rememberUnsavedChangesExitGuard(
+        hasUnsavedChanges = hasUnsavedChanges && !saving,
+        onExit = { if (!saving) onBack() },
+    )
 
     val activeBooks = remember(books) { books.filter { it.isDeleted == 0 } }
     val booksDisplayLabel = remember(selectedBookIds, activeBooks, Languages.current) {
@@ -349,7 +417,7 @@ internal fun AccountEditPage(
                 isContentScrolled = scrollController.isScrolled,
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (existing != null) {

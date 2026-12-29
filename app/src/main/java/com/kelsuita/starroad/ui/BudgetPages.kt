@@ -616,6 +616,24 @@ private fun BudgetTransferSheet(
     }
 }
 
+private data class BudgetEditFormSnapshot(
+    val name: String,
+    val amount: String,
+    val detailType: Int,
+    val isRepeat: Boolean,
+    val periodType: Int,
+    val startDateMs: Long,
+    val endDateMs: Long,
+    val isCarryOver: Boolean,
+    val isDefault: Boolean,
+    val showHome: Boolean,
+    val selectedGroupId: Long,
+    val selectedSmallIds: Set<Long>,
+    val selectedAccountIds: Set<Long>,
+    val selectedTagIds: Set<Long>,
+    val selectedShopIds: Set<Long>,
+)
+
 @Composable
 internal fun BudgetEditPage(
     budgetId: Long?,
@@ -665,6 +683,27 @@ internal fun BudgetEditPage(
     var showEndPicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var filterSheetKind by remember { mutableStateOf<String?>(null) }
+
+    fun formSnapshot() = BudgetEditFormSnapshot(
+        name = nameState.text.toString(),
+        amount = amountState.text.toString(),
+        detailType = detailType,
+        isRepeat = isRepeat,
+        periodType = periodType,
+        startDateMs = startDateMs,
+        endDateMs = endDateMs,
+        isCarryOver = isCarryOver,
+        isDefault = isDefault,
+        showHome = showHome,
+        selectedGroupId = selectedGroupId,
+        selectedSmallIds = selectedSmallIds,
+        selectedAccountIds = selectedAccountIds,
+        selectedTagIds = selectedTagIds,
+        selectedShopIds = selectedShopIds,
+    )
+    val initialFormSnapshot = remember(budgetId) { formSnapshot() }
+    val hasUnsavedChanges = formSnapshot() != initialFormSnapshot
+    val requestExit = rememberUnsavedChangesExitGuard(hasUnsavedChanges, onBack)
 
     fun submit() {
         val name = nameState.text.toString().trim()
@@ -726,7 +765,7 @@ internal fun BudgetEditPage(
                 isContentScrolled = scrollController.isScrolled,
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     if (existing != null) {

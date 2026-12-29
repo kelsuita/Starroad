@@ -2071,5 +2071,8 @@
   "backup.import_lch_images_zip_summary": "从 zip 压缩包中读取图片文件",
   "backup.import_images_progress": "正在导入图片…",
   "backup.import_images_done": "已导入 %1$d 个文件，更新 %2$d 条明细、%3$d 个图标",
-  "backup.import_images_failed": "图片导入失败"
+  "backup.import_images_failed": "图片导入失败",
+  "common.unsaved_exit_title": "有未保存的修改",
+  "common.unsaved_exit_message": "当前修改尚未保存，退出后将不会保留。确定要退出吗？",
+  "common.unsaved_exit_confirm": "不保存退出"
 }

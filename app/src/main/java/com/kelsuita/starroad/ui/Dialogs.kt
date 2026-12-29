@@ -11,6 +11,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -194,6 +195,40 @@ internal fun AppConfirmDialog(
             confirmText = confirmText,
             destructive = destructive,
         )
+    }
+}
+
+/**
+ * Shared guard for form pages with unsaved edits. Intercepts system back while
+ * [hasUnsavedChanges] is true and returns a `requestExit` callback for top-bar back buttons
+ * that shows the same confirmation dialog instead of leaving without saving.
+ */
+@Composable
+internal fun rememberUnsavedChangesExitGuard(
+    hasUnsavedChanges: Boolean,
+    onExit: () -> Unit,
+): () -> Unit {
+    var showConfirm by remember { mutableStateOf(false) }
+    val latestHasChanges by rememberUpdatedState(hasUnsavedChanges)
+    val latestOnExit by rememberUpdatedState(onExit)
+    AppBackHandler(enabled = hasUnsavedChanges) { showConfirm = true }
+    AppConfirmDialog(
+        show = showConfirm,
+        title = tr("common.unsaved_exit_title"),
+        summary = tr("common.unsaved_exit_message"),
+        confirmText = tr("common.unsaved_exit_confirm"),
+        dismissText = tr("common.cancel"),
+        destructive = true,
+        onConfirm = {
+            showConfirm = false
+            latestOnExit()
+        },
+        onDismissRequest = { showConfirm = false },
+    )
+    return remember {
+        {
+            if (latestHasChanges) showConfirm = true else latestOnExit()
+        }
     }
 }
 

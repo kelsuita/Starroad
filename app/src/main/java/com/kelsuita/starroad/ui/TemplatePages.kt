@@ -23,6 +23,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -209,6 +210,29 @@ internal fun TemplateListPage(
     )
 }
 
+private data class TemplateEditFormSnapshot(
+    val name: String,
+    val amount: String,
+    val remark: String,
+    val fee: String,
+    val interest: String,
+    val detailType: Int,
+    val currencyId: Int,
+    val bigTypeId: Long,
+    val smallTypeId: Long,
+    val accountId: Long,
+    val account2Id: Long,
+    val tagId: Long,
+    val tagIdsCsv: String?,
+    val outIncludeHandlingFee: Boolean,
+    val shopId: Long,
+    val isAutoSave: Boolean,
+    val bx: Boolean,
+    val isPre: Boolean,
+    val isNotInclude: Boolean,
+    val isReimbursement: Boolean,
+)
+
 @Composable
 internal fun TemplateEditPage(
     templateId: Long?,
@@ -291,6 +315,39 @@ internal fun TemplateEditPage(
         }
     }
 
+    fun formSnapshot() = TemplateEditFormSnapshot(
+        name = nameState.text.toString(),
+        amount = amountState.text.toString(),
+        remark = remarkState.text.toString(),
+        fee = feeState.text.toString(),
+        interest = interestState.text.toString(),
+        detailType = detailType,
+        currencyId = currencyId,
+        bigTypeId = bigTypeId,
+        smallTypeId = smallTypeId,
+        accountId = accountId,
+        account2Id = account2Id,
+        tagId = tagId,
+        tagIdsCsv = tagIdsCsv,
+        outIncludeHandlingFee = outIncludeHandlingFee,
+        shopId = shopId,
+        isAutoSave = isAutoSave,
+        bx = bx,
+        isPre = isPre,
+        isNotInclude = isNotInclude,
+        isReimbursement = isReimbursement,
+    )
+    var initialFormSnapshot by remember(templateId) { mutableStateOf<TemplateEditFormSnapshot?>(null) }
+    LaunchedEffect(templateId) {
+        if (initialFormSnapshot == null) {
+            // Let the initial default seeding settle before taking the baseline snapshot.
+            withFrameNanos { }
+            initialFormSnapshot = formSnapshot()
+        }
+    }
+    val hasUnsavedChanges = initialFormSnapshot != null && formSnapshot() != initialFormSnapshot
+    val requestExit = rememberUnsavedChangesExitGuard(hasUnsavedChanges, onBack)
+
     fun submit() {
         val name = nameState.text.toString().trim()
         if (name.isEmpty()) {
@@ -369,7 +426,7 @@ internal fun TemplateEditPage(
                 isContentScrolled = scrollController.isScrolled,
                 scrollBehavior = scrollController.scrollBehavior,
                 navigationIcon = {
-                    TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
+                    TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
                     TopBarIconButton(
