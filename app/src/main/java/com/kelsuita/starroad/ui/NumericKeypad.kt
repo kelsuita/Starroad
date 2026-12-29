@@ -132,6 +132,8 @@ internal fun NumericKeypad(
     onSaveAgain: () -> Unit,
     onEquals: () -> Unit,
     onPrimaryAction: () -> Unit,
+    showSaveAgain: Boolean = true,
+    primaryActionLabel: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val haptic = LocalHapticFeedback.current
@@ -402,7 +404,7 @@ internal fun NumericKeypad(
                                     .weight(1f),
                                 onClick = { buzz(); onEquals() },
                             )
-                        } else {
+                        } else if (showSaveAgain) {
                             KeypadButton(
                                 label = tr("detail.create.keypad_again"),
                                 background = opBg,
@@ -429,7 +431,7 @@ internal fun NumericKeypad(
                             )
                         } else {
                             KeypadButton(
-                                label = tr("detail.create.keypad_save"),
+                                label = primaryActionLabel ?: tr("detail.create.keypad_save"),
                                 background = primaryBg,
                                 contentColor = onPrimary,
                                 fontSizeSp = 16,
