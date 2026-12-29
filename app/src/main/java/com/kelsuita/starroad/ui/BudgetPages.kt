@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -729,6 +730,7 @@ internal fun BudgetEditPage(
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
+                    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
                     if (existing != null) {
                         TopBarIconButton(
                             onClick = { showDeleteConfirm = true },
@@ -742,7 +744,7 @@ internal fun BudgetEditPage(
                         onClick = ::submit,
                         icon = iconOk,
                         contentDescription = tr("common.save"),
-                        tint = Color.Black,
+                        tint = if (isDark) MiuixTheme.colorScheme.onSurface else Color.Black,
                     )
                 },
             )
