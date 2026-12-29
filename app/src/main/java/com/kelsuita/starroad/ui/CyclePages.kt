@@ -919,7 +919,7 @@ internal fun CycleEditPage(
                     TopBarIconButton(onClick = onBack, icon = iconBack, contentDescription = tr("common.back"))
                 },
                 actions = {
-                    TopBarIconButton(onClick = ::submit, icon = iconOk, contentDescription = tr("common.save"), tint = MiuixTheme.colorScheme.primary)
+                    TopBarIconButton(onClick = ::submit, icon = iconOk, contentDescription = tr("common.save"), tint = topBarSaveTint())
                 },
             )
         },

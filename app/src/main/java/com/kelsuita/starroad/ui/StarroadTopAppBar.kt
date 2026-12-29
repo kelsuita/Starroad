@@ -10,6 +10,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -140,6 +141,16 @@ internal fun StarroadTopAppBar(
             )
         }
     }
+}
+
+/**
+ * Tint for top-bar save/confirm check actions: pure black in light theme,
+ * falling back to the theme's onSurface color in dark theme.
+ */
+@Composable
+internal fun topBarSaveTint(): Color {
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    return if (isDark) MiuixTheme.colorScheme.onSurface else Color.Black
 }
 
 /** Top-bar action: [GlassIconButton] on the OS4 glass bar, standard [IconButton] otherwise. */

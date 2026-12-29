@@ -376,7 +376,7 @@ internal fun TemplateEditPage(
                         onClick = ::submit,
                         icon = iconOk,
                         contentDescription = tr("common.save"),
-                        tint = MiuixTheme.colorScheme.primary,
+                        tint = topBarSaveTint(),
                     )
                 },
             )
