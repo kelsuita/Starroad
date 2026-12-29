@@ -1532,7 +1532,7 @@
   "budget.remaining": "剩 %1$s",
   "budget.overspent": "超支 %1$s",
   "budget.used_of_available": "已用 %1$s / 可用 %2$s",
-  "budget.daily_available": "日均可用 %1$s",
+  "budget.daily_available": "剩余日均 %1$s",
   "budget.transfer": "预算转移",
   "budget.transfer_from": "转出预算",
   "budget.transfer_to": "转入预算",
