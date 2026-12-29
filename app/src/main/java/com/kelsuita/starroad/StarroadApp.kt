@@ -987,6 +987,10 @@ internal fun StarroadApp(
                                         amountsHidden = appearance.amountsHidden,
                                         accountSortMode = accountingSettings.accountSortMode,
                                         creditCardAutoSort = accountingSettings.creditCardAutoSort,
+                                        accountListDisplay = accountingSettings.accountListDisplay,
+                                        onUpdateAccountListDisplay = { next ->
+                                            onUpdateAccountingSettings(accountingSettings.copy(accountListDisplay = next))
+                                        },
                                         pendingReimburseCents = pendingReimburseTotal,
                                         pendingReimburseCount = pendingReimburseItems.size,
                                         showReimburseEntry = accountingSettings.reimburseShowOnAccount,

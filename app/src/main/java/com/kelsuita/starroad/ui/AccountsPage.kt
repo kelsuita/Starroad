@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.data.AccountExtrasStore
+import com.kelsuita.starroad.data.AccountListDisplayOptions
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AccountGroupEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
@@ -87,6 +88,7 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
@@ -112,6 +114,8 @@ internal fun AccountsPage(
     amountsHidden: Boolean,
     accountSortMode: Int,
     creditCardAutoSort: Boolean = false,
+    accountListDisplay: AccountListDisplayOptions = AccountListDisplayOptions(),
+    onUpdateAccountListDisplay: (AccountListDisplayOptions) -> Unit = {},
     pendingReimburseCents: Long = 0L,
     pendingReimburseCount: Int = 0,
     showReimburseEntry: Boolean = true,
@@ -146,6 +150,7 @@ internal fun AccountsPage(
     var showMoreMenu by remember { mutableStateOf(false) }
     var showSearchSheet by remember { mutableStateOf(false) }
     var showHiddenSheet by remember { mutableStateOf(false) }
+    var showDisplaySheet by remember { mutableStateOf(false) }
     val searchState = rememberTextFieldState()
     val moreAnchor = rememberGlassPopupAnchor()
 
@@ -187,6 +192,7 @@ internal fun AccountsPage(
                         },
                     ),
                     DropdownItem(text = tr("accounts.menu.hidden"), onClick = { showHiddenSheet = true }),
+                    DropdownItem(text = tr("accounts.menu.display_items"), onClick = { showDisplaySheet = true }),
                     DropdownItem(text = tr("account.sort.title"), onClick = onOpenSortAccounts),
                     DropdownItem(text = tr("accounts.menu.expand_toggle"), onClick = ::toggleAllGroups),
                 ),
@@ -373,6 +379,7 @@ internal fun AccountsPage(
                                 balances = balances,
                                 currencies = currencies,
                                 creditShares = creditShares,
+                                display = accountListDisplay,
                                 onToggle = { toggle(!expanded) },
                                 onAccountClick = onOpenAccountDetail,
                             )
@@ -447,8 +454,8 @@ internal fun AccountsPage(
                         val code = currencies[acc.currencyId]?.code ?: "CNY"
                         val bal = balances[acc.id] ?: 0L
                         val summary = listOfNotNull(
-                            acc.remark?.takeIf { it.isNotBlank() },
-                            acc.cardNum?.takeIf { it.isNotBlank() },
+                            acc.remark?.takeIf { it.isNotBlank() && accountListDisplay.showRemark },
+                            acc.cardNum?.takeIf { it.isNotBlank() && accountListDisplay.showCardNum },
                         ).joinToString(" · ").ifEmpty { null }
                         Column(Modifier.fillMaxWidth()) {
                             BasicComponent(
@@ -508,8 +515,8 @@ internal fun AccountsPage(
                         val code = currencies[acc.currencyId]?.code ?: "CNY"
                         val bal = balances[acc.id] ?: 0L
                         val summary = listOfNotNull(
-                            acc.remark?.takeIf { it.isNotBlank() },
-                            acc.cardNum?.takeIf { it.isNotBlank() },
+                            acc.remark?.takeIf { it.isNotBlank() && accountListDisplay.showRemark },
+                            acc.cardNum?.takeIf { it.isNotBlank() && accountListDisplay.showCardNum },
                         ).joinToString(" · ").ifEmpty { null }
                         Column(Modifier.fillMaxWidth()) {
                             BasicComponent(
@@ -541,6 +548,46 @@ internal fun AccountsPage(
             }
         }
     }
+
+    AppBottomSheet(
+        show = showDisplaySheet,
+        title = tr("accounts.menu.display_items"),
+        onDismissRequest = { showDisplaySheet = false },
+    ) { sheetPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
+        ) {
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                SwitchPreference(
+                    title = tr("accounts.display.remark"),
+                    checked = accountListDisplay.showRemark,
+                    onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(showRemark = it)) },
+                )
+                SwitchPreference(
+                    title = tr("accounts.display.card_num"),
+                    checked = accountListDisplay.showCardNum,
+                    onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(showCardNum = it)) },
+                )
+                SwitchPreference(
+                    title = tr("accounts.display.credit_available"),
+                    checked = accountListDisplay.showCreditAvailable,
+                    onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(showCreditAvailable = it)) },
+                )
+                SwitchPreference(
+                    title = tr("accounts.display.not_in_net_assets"),
+                    checked = accountListDisplay.showNotInNetAssets,
+                    onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(showNotInNetAssets = it)) },
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -551,6 +598,7 @@ private fun AccountExpandableGroupCard(
     balances: Map<Long, Long>,
     currencies: Map<Int, CurrencyEntity>,
     creditShares: Map<Long, CreditShareSummary> = emptyMap(),
+    display: AccountListDisplayOptions = AccountListDisplayOptions(),
     onToggle: () -> Unit,
     onAccountClick: (Long) -> Unit,
 ) {
@@ -608,9 +656,9 @@ private fun AccountExpandableGroupCard(
                 val code = cur?.code ?: "CNY"
                 val bal = balances[account.id] ?: 0L
                 val summaryParts = buildList {
-                    if (!account.remark.isNullOrBlank()) add(account.remark)
-                    if (!account.cardNum.isNullOrBlank()) add(account.cardNum)
-                    if (account.type == 2) {
+                    if (display.showRemark && !account.remark.isNullOrBlank()) add(account.remark)
+                    if (display.showCardNum && !account.cardNum.isNullOrBlank()) add(account.cardNum)
+                    if (display.showCreditAvailable && account.type == 2) {
                         val share = creditShares[account.id]
                         val effLimit = share?.effectiveLimitCents ?: account.creditLimitCents
                         if (effLimit > 0L) {
@@ -619,7 +667,7 @@ private fun AccountExpandableGroupCard(
                             if (share?.isShared == true) add(tr("accounts.credit_shared_badge"))
                         }
                     }
-                    if (account.isRecordNetAssets == 0) add(tr("accounts.not_in_net_assets"))
+                    if (display.showNotInNetAssets && account.isRecordNetAssets == 0) add(tr("accounts.not_in_net_assets"))
                 }
                 val summaryText = summaryParts.joinToString(" · ").ifEmpty { null }
                 BasicComponent(

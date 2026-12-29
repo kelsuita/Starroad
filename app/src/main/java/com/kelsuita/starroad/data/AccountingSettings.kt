@@ -61,6 +61,17 @@ object RestartResetKeys {
 }
 
 /**
+ * 账户列表卡片中可自定义显示的附加信息项。
+ */
+@Serializable
+data class AccountListDisplayOptions(
+    val showRemark: Boolean = true,
+    val showCardNum: Boolean = true,
+    val showCreditAvailable: Boolean = true,
+    val showNotInNetAssets: Boolean = true,
+)
+
+/**
  * Full §5.6 Accounting Settings & §5.5 Account Sort settings with exact specified defaults.
  */
 @Serializable
@@ -93,4 +104,5 @@ data class AccountingSettings(
     val saveLocation: Boolean = false,
     val accountSortMode: Int = 0, // 0 custom, 1 balance desc, 2 balance asc
     val creditCardAutoSort: Boolean = false,
+    val accountListDisplay: AccountListDisplayOptions = AccountListDisplayOptions(),
 )
