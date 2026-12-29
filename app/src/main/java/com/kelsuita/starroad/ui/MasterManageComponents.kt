@@ -230,7 +230,14 @@ internal fun MasterCopyBookPickerSheet(
                         BasicComponent(
                             title = book.name,
                             startAction = {
-                                ColoredSymbolBadge(iconBook, MiuixTheme.colorScheme.primary, sizeDp = 30, iconSizeDp = 16, cornerDp = 8)
+                                ColoredSymbolBadge(
+                                    iconBook,
+                                    MiuixTheme.colorScheme.primary,
+                                    sizeDp = 30,
+                                    iconSizeDp = 16,
+                                    cornerDp = 8,
+                                    tint = MiuixTheme.colorScheme.onPrimary,
+                                )
                             },
                             onClick = {
                                 onSelectBook(book)
