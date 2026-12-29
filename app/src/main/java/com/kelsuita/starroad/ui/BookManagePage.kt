@@ -235,13 +235,21 @@ internal fun BookManagePage(
                                     title = book.name,
                                     summary = summaryText,
                                     startAction = {
-                                        val badgeTint = if (book.theme > 0) {
+                                        val keyColor = if (book.theme > 0) {
                                             KEY_COLOR_VALUES.getOrNull(book.theme - 1)?.let { Color(it) }
-                                                ?: MiuixTheme.colorScheme.primary
-                                        } else if (isCurrent) {
+                                        } else {
+                                            null
+                                        }
+                                        val usesPrimary = keyColor == null && (book.theme > 0 || isCurrent)
+                                        val badgeTint = keyColor ?: if (usesPrimary) {
                                             MiuixTheme.colorScheme.primary
                                         } else {
                                             SettingsAccents.Gray
+                                        }
+                                        val badgeFg = when {
+                                            keyColor != null -> readableOnColor(keyColor)
+                                            usesPrimary -> MiuixTheme.colorScheme.onPrimary
+                                            else -> Color.White
                                         }
                                         ColoredSymbolBadge(
                                             icon = iconBook,
@@ -249,6 +257,7 @@ internal fun BookManagePage(
                                             sizeDp = 34,
                                             iconSizeDp = 18,
                                             cornerDp = 10,
+                                            tint = badgeFg,
                                         )
                                     },
                                     endActions = {
