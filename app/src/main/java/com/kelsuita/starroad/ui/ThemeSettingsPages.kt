@@ -1060,6 +1060,13 @@ internal fun DividerSettingsPage(
                         checked = dividers.otherOptionDividers,
                         onCheckedChange = { updateDividers { copy(otherOptionDividers = it) } },
                     )
+                    SwitchPreference(
+                        title = tr("divider_settings.full_width"),
+                        modifier = Modifier.preferenceFlashTarget("divider_settings.full_width"),
+                        summary = tr("divider_settings.full_width_summary"),
+                        checked = dividers.fullWidth,
+                        onCheckedChange = { updateDividers { copy(fullWidth = it) } },
+                    )
                 }
             }
         }

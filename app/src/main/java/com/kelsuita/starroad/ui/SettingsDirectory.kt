@@ -449,6 +449,12 @@ internal val SETTINGS_DIRECTORY_ROOTS: List<SettingsNode> = listOf(
                         keywords = listOf("其他选项分隔线", "设置分隔线", "选项分隔线", "分隔线"),
                         flashKey = "divider_settings.other_options",
                     ),
+                    SettingsItemSpec(
+                        key = "divider_settings.full_width",
+                        titleKey = "divider_settings.full_width",
+                        keywords = listOf("分割线占满宽度", "分隔线占满宽度", "占满宽度", "满宽", "通栏", "full width", "divider"),
+                        flashKey = "divider_settings.full_width",
+                    ),
                 ),
             ),
             SettingsNode(

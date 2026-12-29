@@ -73,7 +73,8 @@ internal fun <T : Any> DragReorderCard(
     val activeDividers = showDividers ?: LocalOptionCardDividers.current
     val dividerColor = DividerDefaults.DividerColor
     val density = LocalDensity.current
-    val dividerInsetPx = with(density) { 16.dp.toPx() }
+    val dividerInset = if (LocalDividerConfig.current.fullWidth) 0.dp else 16.dp
+    val dividerInsetPx = with(density) { dividerInset.toPx() }
     val dividerThicknessPx = with(density) { DividerDefaults.Thickness.toPx() }
     val dividerYsHolder = remember { object { var ys = FloatArray(0) } }
     val haptic = LocalHapticFeedback.current

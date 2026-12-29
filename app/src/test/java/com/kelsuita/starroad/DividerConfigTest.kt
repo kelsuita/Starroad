@@ -25,6 +25,7 @@ class DividerConfigTest {
         assertFalse(cfg.accountDividers)
         assertFalse(cfg.reportDividers)
         assertFalse(cfg.otherOptionDividers)
+        assertFalse(cfg.fullWidth)
         assertFalse(cfg.showDetail)
         assertFalse(cfg.showBudget)
         assertFalse(cfg.showAccount)
@@ -78,6 +79,7 @@ class DividerConfigTest {
                     accountDividers = true,
                     reportDividers = true,
                     otherOptionDividers = true,
+                    fullWidth = true,
                 ),
             ),
         )

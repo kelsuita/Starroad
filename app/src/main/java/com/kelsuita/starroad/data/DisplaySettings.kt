@@ -97,6 +97,8 @@ data class DividerConfig(
     val accountDividers: Boolean = false,
     val reportDividers: Boolean = false,
     val otherOptionDividers: Boolean = false,
+    /** When true, horizontal dividers span the full container width instead of inset 16.dp on both sides. */
+    val fullWidth: Boolean = false,
 ) {
     val showDetail: Boolean get() = enabled && detailDividers
     val showBudget: Boolean get() = enabled && budgetDividers

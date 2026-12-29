@@ -92,14 +92,18 @@ private class DividerYsHolder {
     var ys: FloatArray = FloatArray(0)
 }
 
-/** Official Miuix 0.9.5-rc07 [HorizontalDivider] with 16.dp horizontal inset. */
+/**
+ * Official Miuix 0.9.5-rc07 [HorizontalDivider] with 16.dp horizontal inset, or edge-to-edge when
+ * [DividerConfig.fullWidth] is enabled.
+ */
 @Composable
 internal fun ItemDivider(
     modifier: Modifier = Modifier,
     horizontalInset: Dp = 16.dp,
 ) {
+    val effectiveInset = if (LocalDividerConfig.current.fullWidth) 0.dp else horizontalInset
     HorizontalDivider(
-        modifier = modifier.padding(horizontal = horizontalInset),
+        modifier = modifier.padding(horizontal = effectiveInset),
         thickness = DividerDefaults.Thickness,
         color = DividerDefaults.DividerColor,
     )
@@ -121,7 +125,8 @@ internal fun DividedVerticalLayout(
 ) {
     val holder = remember { DividerYsHolder() }
     val density = LocalDensity.current
-    val insetPx = with(density) { horizontalInset.toPx() }
+    val effectiveInset = if (LocalDividerConfig.current.fullWidth) 0.dp else horizontalInset
+    val insetPx = with(density) { effectiveInset.toPx() }
     val thicknessPx = with(density) { thickness.toPx() }
     val thicknessInt = thicknessPx.roundToInt().coerceAtLeast(1)
     Layout(
