@@ -46,6 +46,7 @@ class SelectToSpeakService : AccessibilityService() {
     private val ruleCooldownMap = ConcurrentHashMap<String, Long>()
     private val windowLogCooldownMap = ConcurrentHashMap<String, Long>()
     private val globalThrottle = AutoDedupPipeline.GlobalThrottle(500L)
+    private val weChatSession = WeChatFlowSession()
 
     private lateinit var overlayHost: AutoOverlayHost
     private var keepAlivePixelView: View? = null
@@ -113,6 +114,7 @@ class SelectToSpeakService : AccessibilityService() {
                             pendingScanFirstEventMs = 0L
                             lastScreenFingerprint = ""
                             lastResultSignature = ""
+                            weChatSession.reset()
                             if (::overlayHost.isInitialized && overlayHost.isShowing) {
                                 overlayHost.dismiss()
                             }
@@ -205,6 +207,9 @@ class SelectToSpeakService : AccessibilityService() {
                 lastPackageName = pkg
                 lastScreenFingerprint = ""
                 lastResultSignature = ""
+                if (AutoPackageBridge.normalizePackage(this, pkg) != AutoPackageBridge.WECHAT_PACKAGE) {
+                    weChatSession.reset()
+                }
             }
         }
 
@@ -372,6 +377,9 @@ class SelectToSpeakService : AccessibilityService() {
             lastPackageName = rawPkg
             lastScreenFingerprint = ""
             lastResultSignature = ""
+            if (pkg != AutoPackageBridge.WECHAT_PACKAGE) {
+                weChatSession.reset()
+            }
         }
 
         // Layer 1: Noise-resistant screen text fingerprint & >=50% common-prefix stability check.
@@ -418,11 +426,33 @@ class SelectToSpeakService : AccessibilityService() {
             }
         }
 
+        val weChatEnabled = allPkgRules.isEmpty() || enabledRules.isNotEmpty()
+        val weChatMatch = {
+            if (weChatEnabled) {
+                val prevCachedMethod = weChatSession.cachedPaymentMethod
+                val parsed = WeChatFallbackParser.parse(snapshot, weChatSession)
+                val newCachedMethod = weChatSession.cachedPaymentMethod
+                if (parsed == null && logEnabled && !newCachedMethod.isNullOrBlank() && newCachedMethod != prevCachedMethod) {
+                    AutoTrackLogManager.log(this, "WeChat", "已缓存支付方式=$newCachedMethod，等待支付成功页")
+                }
+                parsed?.takeIf { fb ->
+                    val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
+                    val last = ruleCooldownMap[key]
+                    val blocked = last != null && (now - last) < (fb.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
+                    if (blocked) {
+                        AutoTrackLogManager.log(this, "Cooldown", "微信规则冷却跳过「${fb.rule.name}」 ¥${"%.2f".format(fb.amount)}")
+                    }
+                    !blocked
+                }
+            } else {
+                null
+            }
+        }
+
         val fallbackMatch = {
             if (allowFallback) {
                 (
                     AlipayFallbackParser.parse(snapshot)
-                        ?: WeChatFallbackParser.parse(snapshot)
                         ?: OtherAppsFallbackParser.parse(snapshot)
                     )?.takeIf { fb ->
                     val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
@@ -438,14 +468,18 @@ class SelectToSpeakService : AccessibilityService() {
             }
         }
 
-        // Align with Tally: custom rules always run first; for packages with dedicated parsers
-        // (WeChat/Alipay/etc., excluding Douyin whose pay-success is built-in), run dedicated
-        // parser before generic built-in templates so WeChat bill/confirm/desc pages are parsed accurately.
-        val preferDedicatedParser = allowFallback && pkg in SUPPORTED_FALLBACK_PACKAGES && pkg != "com.ss.android.ugc.aweme"
-        val match = if (preferDedicatedParser) {
-            matchRules(customRules) ?: fallbackMatch() ?: matchRules(builtInRules)
+        // WeChat: custom rules keep highest priority, followed directly by the stateful WeChat
+        // parser (legacy built-in WeChat rules are bypassed so payment-confirm popups never fire early).
+        // Other apps retain Tally precedence.
+        val match = if (pkg == AutoPackageBridge.WECHAT_PACKAGE) {
+            matchRules(customRules) ?: weChatMatch()
         } else {
-            matchRules(enabledRules) ?: fallbackMatch()
+            val preferDedicatedParser = allowFallback && pkg in SUPPORTED_FALLBACK_PACKAGES && pkg != "com.ss.android.ugc.aweme"
+            if (preferDedicatedParser) {
+                matchRules(customRules) ?: fallbackMatch() ?: matchRules(builtInRules)
+            } else {
+                matchRules(enabledRules) ?: fallbackMatch()
+            }
         }
         if (match == null) {
             return
@@ -467,11 +501,14 @@ class SelectToSpeakService : AccessibilityService() {
         }
 
         // Layer 2: Same-screen result signature check — silently skip repeated scans of the same result.
+        // For WeChat flow-1 pay success, omit cached assetText from the same-screen signature so
+        // resetting WeChatFlowSession after the first match cannot cause a re-popup on the next frame.
+        val sigAssetText = if (match.rule.id == WeChatFallbackParser.RULE_ID_PAY) "" else match.assetText
         val resultSig = AutoDedupPipeline.buildResultSignature(
             pkg = pkg,
             detailType = detailType,
             amountCents = amountCents,
-            assetText = match.assetText,
+            assetText = sigAssetText,
             remark = match.remark,
             timeRaw = match.timeRaw,
         )
@@ -522,7 +559,7 @@ class SelectToSpeakService : AccessibilityService() {
     ) {
         val db = StarroadDatabase.getInstance(applicationContext)
         val accounts = db.accountDao().getActiveAccounts()
-        val rawAssetText = match.assetText.ifBlank { match.remark }
+        val rawAssetText = if (initialDetailType == 2) match.assetText else match.assetText.ifBlank { match.remark }
         val preMatchedAccountId = AutoAssetManager.matchAccountId(applicationContext, pkg, rawAssetText, accounts)
         val transferEnhanced = AutoTransferEnhancer.enhance(
             context = applicationContext,
@@ -575,6 +612,8 @@ class SelectToSpeakService : AccessibilityService() {
         }
 
         val memory = AutoMemoryStore.find(applicationContext, match.remark, detailType)
+            ?: match.shopName.takeIf { it.isNotBlank() && it != match.remark }
+                ?.let { AutoMemoryStore.find(applicationContext, it, detailType) }
         val activeBooks = db.bookDao().getActive()
         val bookId = memory?.bookId?.takeIf { id -> id > 0L && activeBooks.any { it.id == id } }
             ?: db.appConfigDao().get("current_book_id")?.toLongOrNull()?.takeIf { it > 0L }
@@ -687,7 +726,12 @@ class SelectToSpeakService : AccessibilityService() {
         val resolvedMemberId = memory?.memberId?.takeIf { id -> id > 0L && members.any { it.id == id } }
             ?: members.firstOrNull { it.isDefault != 0 }?.id
             ?: 0L
-        val resolvedShopId = memory?.shopId?.takeIf { id -> id > 0L && shops.any { it.id == id } } ?: 0L
+        val resolvedShopId = memory?.shopId?.takeIf { id -> id > 0L && shops.any { it.id == id } }
+            ?: match.shopName.takeIf { it.isNotBlank() }?.let { shopKey ->
+                shops.firstOrNull { it.name == shopKey }?.id
+                    ?: shops.firstOrNull { it.name.equals(shopKey, ignoreCase = true) }?.id
+            }
+            ?: 0L
         val activeTagIds = tags.mapTo(HashSet()) { it.id }
         val resolvedTagIds = (memory?.effectiveTagIds.orEmpty().filter { it in activeTagIds }).toMutableList()
         var channelTagId = 0L
@@ -748,6 +792,9 @@ class SelectToSpeakService : AccessibilityService() {
                 tagIds = resolvedTagIds,
                 shopId = resolvedShopId,
                 memberId = resolvedMemberId,
+                preferentialCents = if (detailType == 0) match.preferentialCents else 0L,
+                handlingFeeCents = if (detailType == 2) match.handlingFeeCents else 0L,
+                outIncludeHandlingFee = match.outIncludeHandlingFee,
                 remark = match.remark,
             )
             when (val res = DetailRepository(db).saveDetail(form)) {
@@ -790,6 +837,9 @@ class SelectToSpeakService : AccessibilityService() {
                     channelTagId = channelTagId,
                     shopId = resolvedShopId,
                     memberId = resolvedMemberId,
+                    preferentialCents = if (detailType == 0) match.preferentialCents else 0L,
+                    handlingFeeCents = if (detailType == 2) match.handlingFeeCents else 0L,
+                    outIncludeHandlingFee = match.outIncludeHandlingFee,
                     remark = match.remark,
                     ruleName = match.rule.name,
                     existingDetailId = duplicateExistingId,
@@ -808,6 +858,7 @@ class SelectToSpeakService : AccessibilityService() {
 
     override fun onDestroy() {
         runningInstance = null
+        weChatSession.reset()
         keepAliveReceiver?.let { r -> runCatching { unregisterReceiver(r) } }
         keepAliveReceiver = null
         mainHandler.removeCallbacks(scanRunnable)
