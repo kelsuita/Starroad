@@ -14,6 +14,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
+import com.google.android.accessibility.selecttospeak.SelectToSpeakService
 import com.kelsuita.starroad.MainActivity
 import com.kelsuita.starroad.R
 import com.kelsuita.starroad.data.PreferencesStore
@@ -37,7 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Isolated keep-alive & dynamic package-filter helper for [StarroadAccessibilityService].
+ * Isolated keep-alive & dynamic package-filter helper for [SelectToSpeakService].
  * Kept completely separate from Tally-ported rule engine files so upstream rule sync stays conflict-free.
  *
  * Foreground notification mirrors Xiaoxing's persistent auto-accounting bar using the standard
@@ -338,7 +339,7 @@ object AutoKeepAliveHelper {
 
     /**
      * Aligns with Tally's `SelectToSpeakService`: keeps `serviceInfo.packageNames = null` (from XML)
-     * and relies on O(1) package filtering in [StarroadAccessibilityService.onAccessibilityEvent].
+     * and relies on O(1) package filtering in [SelectToSpeakService.onAccessibilityEvent].
      * Mutating `service.serviceInfo` dynamically at runtime can drop events on ColorOS when toggling
      * log capture or updating rules.
      */

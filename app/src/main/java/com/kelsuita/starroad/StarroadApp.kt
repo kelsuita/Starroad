@@ -735,7 +735,7 @@ internal fun StarroadApp(
         )
     }
     LaunchedEffect(allDetails, accounts, currentBook?.id, netAssets) {
-        com.kelsuita.starroad.auto.StarroadAccessibilityService.refreshRunningInstance()
+        com.google.android.accessibility.selecttospeak.SelectToSpeakService.refreshRunningInstance()
     }
 
     val tabOrder = remember(displaySettings.dataDisplay.navOrderPreset) {

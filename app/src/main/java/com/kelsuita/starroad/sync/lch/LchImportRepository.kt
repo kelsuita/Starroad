@@ -3,7 +3,7 @@ package com.kelsuita.starroad.sync.lch
 import android.content.Context
 import androidx.room.withTransaction
 import com.kelsuita.starroad.auto.AutoTrackConfig
-import com.kelsuita.starroad.auto.StarroadAccessibilityService
+import com.google.android.accessibility.selecttospeak.SelectToSpeakService
 import com.kelsuita.starroad.data.AccountExtrasStore
 import com.kelsuita.starroad.data.DetailMediaAndFilterStore
 import com.kelsuita.starroad.data.ImageStorageCleaner
@@ -65,7 +65,7 @@ class LchImportRepository(
                 prefs?.let { store ->
                     runCatching { ReminderScheduler.sync(ctx, store.reminderSettings()) }
                 }
-                runCatching { StarroadAccessibilityService.refreshRunningInstance() }
+                runCatching { SelectToSpeakService.refreshRunningInstance() }
                 runCatching { AccountExtrasStore.clearAll(ctx) }
                 runCatching { DetailMediaAndFilterStore.clearFilterPresets(ctx) }
                 runCatching { ExternalAccountMapStore.clearMappings(ctx) }

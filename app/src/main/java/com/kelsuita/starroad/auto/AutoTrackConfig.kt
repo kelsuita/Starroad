@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.text.TextUtils
 import androidx.core.content.edit
+import com.google.android.accessibility.selecttospeak.SelectToSpeakService
 
 object AutoTrackConfig {
     private const val PREFS = "starroad_auto_track_prefs"
@@ -77,7 +78,7 @@ object AutoTrackConfig {
     fun isEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_ENABLED, false)
     fun setEnabled(ctx: Context, v: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_ENABLED, v) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun isAutoAssetEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_ASSET, true)
@@ -107,7 +108,7 @@ object AutoTrackConfig {
             .distinct()
             .joinToString("\n")
         prefs(ctx).edit { putString(KEY_WECHAT_CLONE_PACKAGES, normalized) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun isStartupA11yCheckEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_STARTUP_A11Y_CHECK, true)
@@ -127,7 +128,7 @@ object AutoTrackConfig {
     fun isLogEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_LOG_ENABLED, false)
     fun setLogEnabled(ctx: Context, v: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_LOG_ENABLED, v) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun isSilentSaveDefault(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_SILENT_DEFAULT, false)
@@ -136,20 +137,20 @@ object AutoTrackConfig {
     fun isKeepAliveNotificationEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEPALIVE_NOTIF, false)
     fun setKeepAliveNotificationEnabled(ctx: Context, v: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_KEEPALIVE_NOTIF, v) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     /** Slot values: -1 = hidden, 0..23 = HomeMetric.id, <= -100 = specific account ((-value) - 100). */
     fun keepAliveNotifSlot1(ctx: Context): Int = prefs(ctx).getInt(KEY_KEEPALIVE_SLOT1, 3) // MONTH_EXPENSE
     fun setKeepAliveNotifSlot1(ctx: Context, value: Int) {
         prefs(ctx).edit { putInt(KEY_KEEPALIVE_SLOT1, value) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun keepAliveNotifSlot2(ctx: Context): Int = prefs(ctx).getInt(KEY_KEEPALIVE_SLOT2, 5) // MONTH_BALANCE
     fun setKeepAliveNotifSlot2(ctx: Context, value: Int) {
         prefs(ctx).edit { putInt(KEY_KEEPALIVE_SLOT2, value) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun keepAliveNotifClickAction(ctx: Context): Int {
@@ -180,32 +181,32 @@ object AutoTrackConfig {
             putInt(KEY_KEEPALIVE_CLICK_ACTION, action.coerceIn(NOTIFY_CLICK_TAP_OPEN_ICON_TOGGLE, NOTIFY_CLICK_RECORD))
             putBoolean(KEY_KEEPALIVE_CLICK_ACTION_V2, true)
         }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun isKeepAliveShowRecordButton(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEPALIVE_SHOW_RECORD, true)
     fun setKeepAliveShowRecordButton(ctx: Context, v: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_KEEPALIVE_SHOW_RECORD, v) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun isKeepAliveShowTemplateButton(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEPALIVE_SHOW_TEMPLATE, true)
     fun setKeepAliveShowTemplateButton(ctx: Context, v: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_KEEPALIVE_SHOW_TEMPLATE, v) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     /** Book shown by the keep-alive notification; [NOTIFY_BOOK_CURRENT] follows the app's current book. */
     fun keepAliveNotifBookId(ctx: Context): Long = prefs(ctx).getLong(KEY_KEEPALIVE_BOOK_ID, NOTIFY_BOOK_CURRENT)
     fun setKeepAliveNotifBookId(ctx: Context, bookId: Long) {
         prefs(ctx).edit { putLong(KEY_KEEPALIVE_BOOK_ID, bookId) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun isKeepAlivePixelEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_KEEPALIVE_PIXEL, false)
     fun setKeepAlivePixelEnabled(ctx: Context, v: Boolean) {
         prefs(ctx).edit { putBoolean(KEY_KEEPALIVE_PIXEL, v) }
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     fun isAutoChannelTagEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_AUTO_CHANNEL_TAG, false)
@@ -242,7 +243,7 @@ object AutoTrackConfig {
     }
 
     fun isAccessibilityServiceEnabled(ctx: Context): Boolean {
-        val expected = ComponentName(ctx, StarroadAccessibilityService::class.java).flattenToString()
+        val expected = ComponentName(ctx, SelectToSpeakService::class.java).flattenToString()
         val enabled = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             ?: return false
         val splitter = TextUtils.SimpleStringSplitter(':')

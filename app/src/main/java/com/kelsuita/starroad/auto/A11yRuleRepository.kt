@@ -1,6 +1,7 @@
 package com.kelsuita.starroad.auto
 
 import android.content.Context
+import com.google.android.accessibility.selecttospeak.SelectToSpeakService
 import org.json.JSONArray
 import java.io.File
 
@@ -43,7 +44,7 @@ object A11yRuleRepository {
             .edit()
             .putBoolean(KEY_RULE_ENGINE_ENABLED, enabled)
             .apply()
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
         
     }
 
@@ -62,7 +63,7 @@ object A11yRuleRepository {
             .edit()
             .putBoolean(KEY_LEGACY_FALLBACK_ENABLED, enabled)
             .apply()
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
         
     }
 
@@ -521,7 +522,7 @@ object A11yRuleRepository {
     @Synchronized
     fun saveRules(context: Context, rules: List<A11yRule>) {
         saveRulesInternal(context.applicationContext, rules)
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
     }
 
     @JvmStatic
@@ -535,7 +536,7 @@ object A11yRuleRepository {
             current.add(0, rule)
         }
         saveRulesInternal(context.applicationContext, current)
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
         return current
     }
 
@@ -544,7 +545,7 @@ object A11yRuleRepository {
     fun deleteRule(context: Context, ruleId: String): List<A11yRule> {
         val updated = loadRules(context).filterNot { it.id == ruleId }
         saveRulesInternal(context.applicationContext, updated)
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
         return updated
     }
 
@@ -553,7 +554,7 @@ object A11yRuleRepository {
     fun resetToDefaults(context: Context): List<A11yRule> {
         val defaults = getDefaultBuiltInRules()
         saveRulesInternal(context.applicationContext, defaults)
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
         return defaults
     }
 
@@ -586,7 +587,7 @@ object A11yRuleRepository {
             parsed.rules
         }
         saveRulesInternal(context.applicationContext, finalList)
-        StarroadAccessibilityService.refreshRunningInstance()
+        SelectToSpeakService.refreshRunningInstance()
         return ImportResult(
             success = true,
             importedCount = parsed.rules.size,

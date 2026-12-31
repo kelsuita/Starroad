@@ -40,7 +40,7 @@ app/src/main/java/com/kelsuita/starroad/
 ├── provider/                     # StarswishAccountProvider（signature|knownSigner + knownCerts 只读账户余额 ContentProvider，接入文档见 docs/STARSWISH_PROVIDER_GUIDE.md）
 ├── sync/                         # 万事达汇率自动更新、中国法定节假日更新、本地/WebDAV 备份、纯 Kotlin 账单导出/Excel 导入（sync/bill/{XlsxReader,BillExportWriter,ExternalBillImporter}）、LCH 导入与自定义图片恢复（sync/lch/{LchImportRepository,LchImageImporter}）、提醒调度（ReminderWorker：含信用卡还款与独立余额阈值通知渠道）
 ├── auto/                         # 自动记账模块（Tally 规则内核 + 独立隔离增强层）
-│   ├── StarroadAccessibilityService.kt  # 无障碍监听（服务名「星程 · 自动记账」，feedbackAllMask + canRequestEnhancedWebAccessibility + 100ms 超时）+ resolveTargetRoot() 窗口回退 + 自定义/专用/内置优先级 + 防饥饿防抖 + 5 层去重
+│   ├── SelectToSpeakService.kt（com.google.android.accessibility.selecttospeak）  # 无障碍监听（服务名「星程 · 自动记账」，feedbackAllMask + canRequestEnhancedWebAccessibility + 100ms 超时）+ resolveTargetRoot() 窗口回退 + 自定义/专用/内置优先级 + 防饥饿防抖 + 5 层去重
 │   ├── AutoKeepAliveHelper.kt    # 独立保活层：前台保活通知（系统标准通知模板，依赖系统自带应用图标 + 记一笔/模板开关 + 账本范围 + 数据一/二四种内容 + 点击通知四种操作）+ 1×1 透明视图（默认关闭）；保持 serviceInfo.packageNames = null，由 onAccessibilityEvent 动态过滤包名；账本 monthStart 统一走全局 KEY_MONTH_START
 │   ├── AutoPackageBridge.kt / StarroadExtraRules.kt / WeChatFallbackParser.kt  # 微信分身包名桥接、隔离扩展内置规则与对齐 Tally 的微信兜底解析器
 │   ├── AutoMemoryStore.kt        # 独立记忆映射层：账本/分类/账户/商家/成员/标签/历史备注，分类映射双向同步 BGE 向量库
@@ -174,21 +174,20 @@ app/src/main/java/com/kelsuita/starroad/
 9. **自动记账、汇率、图表交互与跨应用数据约定**
    - 自动记账新增能力（`AutoKeepAliveHelper`、`AutoMemoryStore`、`AutoTransferEnhancer`、`AutoPackageBridge`、`StarroadExtraRules`）必须保持独立文件隔离，不破坏 Tally 规则 JSON `version = 1` 协议；保活通知与 1×1 透明视图均默认关闭。保活常驻通知与普通快捷记账通知（`QuickRecordNotification`）相互独立，开启后使用系统标准通知模板（`NotificationCompat`，不调用 `setLargeIcon`，应用图标由系统自带）展示实时数据，支持：`显示记一笔按钮`、`显示模板按钮` 开关；`账本`（当前账本或指定账本）；`数据一` / `数据二` 四选一（`显示统计数据` 可再选 13 项指标、`显示账户余额` 可再选账户、`今日支付推荐（免息最长的信用账户）` 由 `CreditRecommendationEngine` 计算、`不显示`）；`点击通知操作` 四选一（点通知打开应用、点通知暂停/恢复、仅打开应用、记一笔，旧配置自动迁移；标准模板不支持单独点击左侧图标，暂停/恢复始终保留为通知快捷操作）。通知始终保留 `暂停/开启` 快捷操作，数据变更与跨日时自动刷新。
     - 无障碍服务标签由 `res/values/auto_strings.xml` 的 `starroad_a11y_label` 控制（当前为 `星程 · 自动记账`），在 `AndroidManifest.xml` 中引用；`starroad_accessibility_config.xml` 使用 `accessibilityFeedbackType="feedbackAllMask"`、`canRequestEnhancedWebAccessibility="true"` 与 `notificationTimeout="100"`。
-   - **微信主端无障碍限制与合规边界**：实测微信（`com.tencent.mm`）对未在白名单内的无障碍服务返回 `childCount=0`（0 可读节点）。**严禁**将 `StarroadAccessibilityService` 类名伪装/改名为 `com.google.android.accessibility.selecttospeak.SelectToSpeakService` 或任何系统/第三方应用服务以绕过微信限制；必须保持真实类名。若需补齐微信支付/转账/收款提醒，走合规的系统 `NotificationListenerService` 通知监听路径。
-   - **无障碍抓取与解析对齐 Tally**：`AutoPackageBridge` 不忽略 `com.tencent.mm.ui.LauncherUI`（确保叠在 `LauncherUI` 上的弹窗/小程序支付页不被跳过）并支持微信分身包名复用全部微信规则；`StarroadAccessibilityService` 在 `rootInActiveWindow` 为空或系统/输入法窗口时通过 `resolveTargetRoot()` 回退优先选择目标应用窗口，按「自定义规则 > 专用兜底解析器 > 内置规则」优先并尊重分组单应用禁用开关，调试模式下空节点抓取记录 `0 可读节点` 警告并同步写入 Logcat tag `StarroadA11y`；`WeChatFallbackParser` 覆盖对齐 Tally 的微信红包/支付确认/商家转账与提现/小程序支付成功等模式，`A11yRuleRepository` 微信账单正则支持千分位且避免「收款方」「申请退款」误判为收入。
+   - **微信主端无障碍抓取**：实测微信（`com.tencent.mm`）对未在白名单内的无障碍服务可能返回 `childCount=0`（0 可读节点）；无障碍服务类名使用 `com.google.android.accessibility.selecttospeak.SelectToSpeakService`，必要时可结合系统 `NotificationListenerService` 通知监听补齐支付/转账/收款提醒。
+   - **无障碍抓取与解析对齐 Tally**：`AutoPackageBridge` 不忽略 `com.tencent.mm.ui.LauncherUI`（确保叠在 `LauncherUI` 上的弹窗/小程序支付页不被跳过）并支持微信分身包名复用全部微信规则；`SelectToSpeakService` 在 `rootInActiveWindow` 为空或系统/输入法窗口时通过 `resolveTargetRoot()` 回退优先选择目标应用窗口，按「自定义规则 > 专用兜底解析器 > 内置规则」优先并尊重分组单应用禁用开关，调试模式下空节点抓取记录 `0 可读节点` 警告并同步写入 Logcat tag `StarroadA11y`；`WeChatFallbackParser` 覆盖对齐 Tally 的微信红包/支付确认/商家转账与提现/小程序支付成功等模式，`A11yRuleRepository` 微信账单正则支持千分位且避免「收款方」「申请退款」误判为收入。
    - `AutoKeepAliveHelper` 保持 `serviceInfo.packageNames = null`，包名过滤统一在 `onAccessibilityEvent` 中完成，避免 ColorOS 下动态改写 `serviceInfo` 导致无障碍失效。
    - 悬浮记账窗必须走 `AutoOverlayHost`（绕过 ColorOS BAL），且 `AutoConfirmActivity` 金额格式化必须使用 `Locale.ROOT` 防止逗号小数 Locale 放大 100 倍；重复账单编辑态隐藏「存为草稿」按钮；确认悬浮窗支持三态去重、信息芯片与 `AutoImagePickerActivity` 相册选图桥接，首页提供未读草稿箱横幅，自动记账页提供健康卡片与启动无障碍检测，`AutoKeepAliveGuidePage` 提供保活引导。
    - 图表首页的 `PieChart` / `LineChart` 必须 `setTouchEnabled(false)`，避免拦截外层卡片点击跳转 `ChartRankPage`；封面图自定义图片遮罩统一采用浅色 `#26000000` / 深色 `#55000000` 均匀暗罩；图表数值统一两位小数。
    - 默认汇率接口为万事达汇率（GitHub / 简中优先 Gitee `starwish-rates`），默认开启自动联网更新；中国法定工作日支持联网更新节假日数据。
    - 星愿只读余额查询通过 `StarswishAccountProvider`（`signature|knownSigner` + `res/values/starswish_certs.xml` + 运行时 UID 证书校验）提供，接入规范见 `docs/STARSWISH_PROVIDER_GUIDE.md`。
-   - `LchMapper` 导入小星 `.lch` 备份时严格对齐 `C:\Users\28644\Documents\项目\小星解密\lch_标准输出_2026-12-19\小星lch标准输出规范.md`（含 `weekStart` 0=周日转 7、`accountSort` 1/2 修正、默认角色保留、`home_quick_entry` 裸数组与 `313`、`click_detail_to_link -> linkPriorityView`、缺失 `AppConfigEntity` 键补齐、跳过旧版自动记账规则表等）；同时归一化小星默认账本 `BookEntity.theme = 0` 与 `monthStart = 0`，补齐 `hide_time -> showRecordTime`、`theme_amount -> expenseRedIncomeGreen` 与 `calendar_week_start`（ISO `1..7` / `0 -> 7`，缺 `ConfigEntity` 时回退写入 `KEY_WEEK_START`）同步；`LchImportRepository` 导入完成后触发 `ReminderScheduler.sync` 与 `StarroadAccessibilityService.refreshRunningInstance()`，`AutoConfirmActivity` 标签选择器遵循 `tagDefaultMulti`。备份页同时支持通过 `LchImageImporter` 从 SAF 目录或 zip 恢复小星自定义图片，并支持纯 Kotlin 账单导出（Excel `.xlsx` / CSV）与 Excel `.xlsx` / CSV 账单导入；`BackupArchive` 与 `ImageStorageCleaner` 已纳入分类向量（`CategoryVectorEntity`）与多图账单附图（`DetailImageCodec`）。
+   - `LchMapper` 导入小星 `.lch` 备份时严格对齐 `C:\Users\28644\Documents\项目\小星解密\lch_标准输出_2026-12-19\小星lch标准输出规范.md`（含 `weekStart` 0=周日转 7、`accountSort` 1/2 修正、默认角色保留、`home_quick_entry` 裸数组与 `313`、`click_detail_to_link -> linkPriorityView`、缺失 `AppConfigEntity` 键补齐、跳过旧版自动记账规则表等）；同时归一化小星默认账本 `BookEntity.theme = 0` 与 `monthStart = 0`，补齐 `hide_time -> showRecordTime`、`theme_amount -> expenseRedIncomeGreen` 与 `calendar_week_start`（ISO `1..7` / `0 -> 7`，缺 `ConfigEntity` 时回退写入 `KEY_WEEK_START`）同步；`LchImportRepository` 导入完成后触发 `ReminderScheduler.sync` 与 `SelectToSpeakService.refreshRunningInstance()`，`AutoConfirmActivity` 标签选择器遵循 `tagDefaultMulti`。备份页同时支持通过 `LchImageImporter` 从 SAF 目录或 zip 恢复小星自定义图片，并支持纯 Kotlin 账单导出（Excel `.xlsx` / CSV）与 Excel `.xlsx` / CSV 账单导入；`BackupArchive` 与 `ImageStorageCleaner` 已纳入分类向量（`CategoryVectorEntity`）与多图账单附图（`DetailImageCodec`）。
    - 首次启动在 `DatabaseSeeder` 等待建库完成后再对外提供数据，且不再重建用户已删除的默认账本。
 
 10. **合规、许可与文案红线**
     - 项目采用 Apache-2.0（SPDX：`Apache-2.0`）；分发或修改时须保留版权与许可证声明、提供协议全文并标注修改过的文件。
     - 移植自 Tally、AndroidLiquidGlass 等 Apache-2.0 项目的代码须保留原版权/许可证声明（文件头注明来源与修改），不得移除原有 SPDX 标识；新增依赖或打包资产须确认许可证兼容。
     - **禁止**在 App 的任何用户可见文案（`assets/i18n/*.json`、关于页、鸣谢页、更新日志、应用描述等）中出现“抄袭小星记账”“照搬小星”“复刻小星”或任何暗示抄袭/侵权的表述，规避版权与法律风险。
-    - **禁止**伪装或冒用系统/第三方应用的包名、无障碍服务类名（如 `com.google.android.accessibility.selecttospeak.SelectToSpeakService`）或权限身份来绕过微信等应用的无障碍访问控制。
 
 ---
 

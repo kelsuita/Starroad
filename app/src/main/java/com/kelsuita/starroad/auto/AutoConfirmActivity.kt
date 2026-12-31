@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowInsetsControllerCompat
+import com.google.android.accessibility.selecttospeak.SelectToSpeakService
 import com.kelsuita.starroad.MainActivity
 import com.kelsuita.starroad.data.DetailMediaAndFilterStore
 import com.kelsuita.starroad.data.PreferencesStore
@@ -784,7 +785,7 @@ internal fun AutoConfirmSheetHost(
                             AutoDraftManager.remove(context, draftId)
                         }
                         savedMessage = tr("common.saved")
-                        StarroadAccessibilityService.refreshRunningInstance()
+                        SelectToSpeakService.refreshRunningInstance()
                         dismissAction = SheetDismissAction.SAVED
                         showSheet = false
                     }
@@ -1037,7 +1038,7 @@ internal fun AutoConfirmSheetHost(
                                 runCatching {
                                     DetailRepository(database).softDeleteDetails(listOf(existingDetailId))
                                 }.onSuccess {
-                                    StarroadAccessibilityService.refreshRunningInstance()
+                                    SelectToSpeakService.refreshRunningInstance()
                                     Toast.makeText(context, tr("auto.duplicate_deleted_old"), Toast.LENGTH_SHORT).show()
                                     duplicateGateActive = false
                                 }.onFailure {

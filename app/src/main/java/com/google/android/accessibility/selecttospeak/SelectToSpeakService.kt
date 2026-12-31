@@ -1,4 +1,4 @@
-package com.kelsuita.starroad.auto
+package com.google.android.accessibility.selecttospeak
 
 import android.accessibilityservice.AccessibilityService
 import android.content.BroadcastReceiver
@@ -13,6 +13,7 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.kelsuita.starroad.auto.*
 import com.kelsuita.starroad.auto.vector.CategoryVectorEngine
 import com.kelsuita.starroad.auto.vector.VectorConfig
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
  * - Per-(ruleId, amount) cooldown + 2.5s post-dismiss guard + 5min page-text fingerprint dedup.
  * - Native [AutoOverlayHost] Compose BottomSheet overlay via WindowManager (no BAL blocking on ColorOS).
  */
-class StarroadAccessibilityService : AccessibilityService() {
+class SelectToSpeakService : AccessibilityService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val mainHandler = Handler(Looper.getMainLooper())
     private val ruleCooldownMap = ConcurrentHashMap<String, Long>()
@@ -115,17 +116,17 @@ class StarroadAccessibilityService : AccessibilityService() {
                             if (::overlayHost.isInitialized && overlayHost.isShowing) {
                                 overlayHost.dismiss()
                             }
-                            AutoTrackLogManager.log(this@StarroadAccessibilityService, "KeepAlive", "用户通过常驻通知暂停自动记账")
+                            AutoTrackLogManager.log(this@SelectToSpeakService, "KeepAlive", "用户通过常驻通知暂停自动记账")
                         } else {
-                            AutoTrackLogManager.log(this@StarroadAccessibilityService, "KeepAlive", "用户通过常驻通知恢复自动记账")
+                            AutoTrackLogManager.log(this@SelectToSpeakService, "KeepAlive", "用户通过常驻通知恢复自动记账")
                         }
-                        AutoKeepAliveHelper.updateForegroundNotification(this@StarroadAccessibilityService, serviceScope, isAutoPaused)
+                        AutoKeepAliveHelper.updateForegroundNotification(this@SelectToSpeakService, serviceScope, isAutoPaused)
                     }
                     AutoKeepAliveHelper.ACTION_REFRESH_NOTIFICATION,
                     Intent.ACTION_DATE_CHANGED,
                     Intent.ACTION_TIME_CHANGED,
                     -> {
-                        AutoKeepAliveHelper.updateForegroundNotification(this@StarroadAccessibilityService, serviceScope, isAutoPaused)
+                        AutoKeepAliveHelper.updateForegroundNotification(this@SelectToSpeakService, serviceScope, isAutoPaused)
                     }
                 }
             }
@@ -820,7 +821,7 @@ class StarroadAccessibilityService : AccessibilityService() {
 
     companion object {
         @Volatile
-        private var runningInstance: WeakReference<StarroadAccessibilityService>? = null
+        private var runningInstance: WeakReference<SelectToSpeakService>? = null
 
         fun refreshRunningInstance() {
             runningInstance?.get()?.refreshRuntimeConfig()

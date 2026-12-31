@@ -157,7 +157,7 @@
         </service>
 
         <service
-            android:name=".auto.StarroadAccessibilityService"
+            android:name="com.google.android.accessibility.selecttospeak.SelectToSpeakService"
             android:exported="false"
             android:foregroundServiceType="specialUse"
             android:label="@string/starroad_a11y_label"

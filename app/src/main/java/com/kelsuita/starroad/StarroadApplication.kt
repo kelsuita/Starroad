@@ -85,7 +85,7 @@ class StarroadApplication : Application() {
                 }
                 runCatching {
                     QuickRecordNotification.sync(ctx, database, prefs.reminderSettings())
-                    com.kelsuita.starroad.auto.StarroadAccessibilityService.refreshRunningInstance()
+                    com.google.android.accessibility.selecttospeak.SelectToSpeakService.refreshRunningInstance()
                 }
                 runCatching { ChinaHolidayService.syncIfNeeded(ctx, force = false) }
                 runCatching { CurrencyRateService.syncDatabaseRates(ctx, database, force = false) }
