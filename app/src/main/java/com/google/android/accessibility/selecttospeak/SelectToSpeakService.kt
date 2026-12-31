@@ -48,6 +48,9 @@ class SelectToSpeakService : AccessibilityService() {
     private val globalThrottle = AutoDedupPipeline.GlobalThrottle(500L)
     private val weChatSession = WeChatFlowSession()
 
+    @Volatile
+    private var pendingEvent: AccessibilityEvent? = null
+
     private lateinit var overlayHost: AutoOverlayHost
     private var keepAlivePixelView: View? = null
     private var keepAliveReceiver: BroadcastReceiver? = null
@@ -241,6 +244,11 @@ class SelectToSpeakService : AccessibilityService() {
 
         if (::overlayHost.isInitialized && overlayHost.isShowing) return
 
+        // Keep a copy of the latest event so WeChat WebView pages (MMWebViewUI) can be read
+        // through event.source even when rootInActiveWindow / window roots report childCount=0.
+        pendingEvent?.recycle()
+        pendingEvent = AccessibilityEvent.obtain(event)
+
         // Tally's anti-starvation debounce: 300ms delay, capped at 900ms window, 1500ms self-heal.
         val now = System.currentTimeMillis()
         if (pendingScanFirstEventMs == 0L || (now - pendingScanFirstEventMs) > 1500L) {
@@ -273,14 +281,35 @@ class SelectToSpeakService : AccessibilityService() {
         return fallbackOn && normalizedPkg in SUPPORTED_FALLBACK_PACKAGES
     }
 
+    private fun hasReadableContent(node: AccessibilityNodeInfo): Boolean =
+        node.childCount > 0 ||
+            !node.text.isNullOrBlank() ||
+            !node.contentDescription.isNullOrBlank()
+
     private fun resolveTargetRoot(): AccessibilityNodeInfo? {
+        // Align with Xiaoxing: for WeChat (including clones) prefer the event source node.
+        // WeChat Pay bill pages run in MMWebViewUI where the window root can have childCount=0,
+        // while event.source exposes the WebView node subtree.
+        val event = pendingEvent
+        if (event != null) {
+            val eventPkg = event.packageName?.toString().orEmpty()
+            if (AutoPackageBridge.normalizePackage(this, eventPkg) == AutoPackageBridge.WECHAT_PACKAGE) {
+                val source = runCatching { event.source }.getOrNull()
+                if (source != null) {
+                    val sourcePkg = source.packageName?.toString().orEmpty()
+                    if (sourcePkg == eventPkg &&
+                        !isIgnoredSystemPackage(sourcePkg) &&
+                        hasReadableContent(source)
+                    ) {
+                        return source
+                    }
+                }
+            }
+        }
         val active = rootInActiveWindow
         if (active != null) {
             val activePkg = active.packageName?.toString().orEmpty()
-            val hasContent = active.childCount > 0 ||
-                !active.text.isNullOrBlank() ||
-                !active.contentDescription.isNullOrBlank()
-            if (!isIgnoredSystemPackage(activePkg) && hasContent) {
+            if (!isIgnoredSystemPackage(activePkg) && hasReadableContent(active)) {
                 return active
             }
         }
@@ -296,7 +325,7 @@ class SelectToSpeakService : AccessibilityService() {
         for (w in candidateWindows) {
             val r = w.root ?: continue
             val p = r.packageName?.toString().orEmpty()
-            if (!isIgnoredSystemPackage(p) && (r.childCount > 0 || !r.text.isNullOrBlank() || !r.contentDescription.isNullOrBlank())) {
+            if (!isIgnoredSystemPackage(p) && hasReadableContent(r)) {
                 return r
             }
         }
@@ -858,6 +887,8 @@ class SelectToSpeakService : AccessibilityService() {
 
     override fun onDestroy() {
         runningInstance = null
+        pendingEvent?.recycle()
+        pendingEvent = null
         weChatSession.reset()
         keepAliveReceiver?.let { r -> runCatching { unregisterReceiver(r) } }
         keepAliveReceiver = null
