@@ -2,7 +2,7 @@
 
 > 清晰、克制、本地优先的 Android 个人记账应用。
 
-一个使用 Kotlin + Jetpack Compose 独立重写的 Android 记账应用。界面基于 **Miuix 0.9.5-rc06**，采用 HyperOS 风格的大标题折叠、G2 连续圆角、莫奈取色、毛玻璃与液态玻璃底栏，并支持大屏/平板双栏自适应布局。
+一个使用 Kotlin + Jetpack Compose 独立重写的 Android 记账应用。界面基于 **Miuix 0.9.5-rc08**，采用 HyperOS 风格的大标题折叠、G2 连续圆角、莫奈取色、毛玻璃与液态玻璃底栏，并支持大屏/平板双栏自适应布局。
 
 [下载安装](https://github.com/kelsuita/Starroad/releases/latest) · [反馈问题](https://github.com/kelsuita/Starroad/issues) · [Gitee 镜像](https://gitee.com/kelsuita/Starroad)
 
@@ -45,7 +45,7 @@
 
 ### 本地离线自动记账与外部集成
 
-- **无障碍识别与规则引擎**：支持微信、支付宝、云闪付、美团、京东等常见消费场景的内置与自定义无障碍规则、动态限定监听包名、可选前台保活通知与 1×1 透明保活视图（均默认关闭）、账户资产映射、转账/还款双账户识别与 5 层去重管道
+- **无障碍识别与规则引擎**：支持微信、支付宝、云闪付、美团、京东等常见消费场景的内置与自定义无障碍规则、微信分身包名配置、事件级动态包名过滤、可选前台保活通知与 1×1 透明保活视图（均默认关闭）、账户资产映射、转账/还款双账户识别与 5 层去重管道
 - **记忆映射与离线向量分类**：内置量化版 `BGE-small-zh-v1.5`（ONNX Runtime 本地推理）+ 预设分类头 + 商户/文本记忆映射（账本、分类、账户、商家、成员、标签与默认项），分类记忆与向量模型双向同步学习，全程离线不上传账单文本
 - **悬浮确认窗与草稿箱**：基于 `WindowManager` Compose 悬浮窗（绕过后台启动限制），支持收起/展开胶囊、顶部账本切换、账户余额不足提醒、历史备注快选与附账单图片；草稿箱支持未读提醒与已保存自动记账明细查看
 - **URL Scheme 与星愿生态**：支持 `starroad://api/create` 直接记账与 `starroad://api/dialog` 拉起确认弹窗（同时兼容 `xxjz://`）；提供受 `signature|knownSigner` 保护的只读 `ContentProvider` 供星愿直接读取实时账户余额（详见 [星愿接入文档](docs/STARSWISH_PROVIDER_GUIDE.md)）
@@ -59,7 +59,7 @@
 
 ### 主题、字体与交互
 
-- **Miuix 0.9.5-rc06 视觉体系**：浅色 / 深色 / 跟随系统、莫奈取色（含 7 种自定义种子色、Material 3 调色板风格与 2021/2025 色彩规范、深色模式纯黑背景）、顶栏与底栏实时毛玻璃 / 液态玻璃效果
+- **Miuix 0.9.5-rc08 视觉体系**：浅色 / 深色 / 跟随系统、莫奈取色（含 7 种自定义种子色、Material 3 调色板风格与 2021/2025 色彩规范、深色模式纯黑背景）、顶栏与底栏实时毛玻璃 / 液态玻璃效果
 - **自定义字体**：内置「跟随系统 / 梦源宋体 Full VF（按需约 60 MB 前台服务下载，支持后台进度通知与长按删除）/ 本地导入 TTF·OTF」，自动解析 OpenType `fvar`/`name` 表提供可变字重与实例磁吸滑块，全局生效
 - **大屏与系统体验**：支持平板/折叠屏双栏设置与侧边导航栏、首页模块排序与快捷入口自定义、预测性返回手势与横移返回、桌面快捷方式与控制中心磁贴
 
@@ -131,7 +131,7 @@ keyPassword=YOUR_KEY_PASSWORD
 ## 技术栈与项目结构
 
 - **语言与框架**：Kotlin、Jetpack Compose `1.13.1`、Room `2.8.5`（Schema v6）、WorkManager、OkHttp 5、Zip4j
-- **UI 组件**：[Miuix](https://github.com/compose-miuix-ui/miuix) `0.9.5-rc06`、[COUI](https://github.com/suqi8/coui) `2.3.0`、[AndroidLiquidGlass / backdrop](https://github.com/Kyant0/AndroidLiquidGlass)、[MPAndroidChart](https://github.com/PhilJay/MPAndroidChart) `v3.1.0`
+- **UI 组件**：[Miuix](https://github.com/compose-miuix-ui/miuix) `0.9.5-rc08`、[COUI](https://github.com/suqi8/coui) `2.3.0`、[AndroidLiquidGlass / backdrop](https://github.com/Kyant0/AndroidLiquidGlass)、[MPAndroidChart](https://github.com/PhilJay/MPAndroidChart) `v3.1.0`
 - **本地推理**：ONNX Runtime Android `1.32.0` + `BGE-small-zh-v1.5` int8
 
 ```text
