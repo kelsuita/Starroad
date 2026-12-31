@@ -129,6 +129,27 @@ object AutoAssetManager {
         for (acc in sortedByNameLen) {
             if (acc.name.length >= 2 && clean.contains(acc.name, ignoreCase = true)) return acc.id
         }
+        // Wallet alias fallback (e.g. WeChat parser outputs "微信钱包", while Starroad account may be "微信零钱")
+        val aliases = walletAliasesFor(clean)
+        if (aliases.isNotEmpty()) {
+            for (alias in aliases) {
+                active.firstOrNull { it.name.equals(alias, ignoreCase = true) }?.let { return it.id }
+            }
+            for (acc in sortedByNameLen) {
+                if (acc.name.length >= 2 && aliases.any { acc.name.contains(it, ignoreCase = true) }) {
+                    return acc.id
+                }
+            }
+        }
         return 0L
+    }
+
+    private fun walletAliasesFor(clean: String): List<String> = when (clean) {
+        "微信钱包", "零钱", "微信零钱" -> listOf("微信钱包", "微信零钱", "零钱", "微信")
+        "微信商家账户" -> listOf("微信商家账户", "微信商家", "微信收款", "微信钱包", "微信零钱")
+        "零钱通" -> listOf("零钱通", "微信零钱通")
+        "理财通" -> listOf("理财通", "腾讯理财通")
+        "QQ钱包" -> listOf("QQ钱包", "QQ零钱")
+        else -> emptyList()
     }
 }

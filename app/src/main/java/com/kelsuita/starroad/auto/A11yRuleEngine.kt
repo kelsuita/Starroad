@@ -16,6 +16,8 @@ import kotlin.math.max
 object A11yRuleEngine {
 
     private const val MAX_CAPTURED_NODES = 260
+    private const val MAX_LEAF_TEXTS = 200
+    private const val MAX_LEAF_VISITS = 2000
     private val AMOUNT_CLEAN_REGEX = Pattern.compile("([0-9][0-9,]*(?:\\.[0-9]{1,2})?)")
     private val TWO_DECIMAL_PATTERN = Pattern.compile(".*\\.[0-9]{2}$")
     private val REGEX_CACHE = ConcurrentHashMap<String, Pattern>()
@@ -37,7 +39,11 @@ object A11yRuleEngine {
         val targetAssetText: String = "",
         val timeMillis: Long,
         val timeRaw: String,
-        val fixedCategory: String
+        val fixedCategory: String,
+        val shopName: String = "",
+        val preferentialCents: Long = 0L,
+        val handlingFeeCents: Long = 0L,
+        val outIncludeHandlingFee: Boolean = true
     )
 
     data class TestResult(
@@ -57,27 +63,41 @@ object A11yRuleEngine {
         activityName: String
     ): A11yNodeSnapshot {
         val list = ArrayList<CapturedNode>(64)
+        val leafTexts = ArrayList<String>(64)
+        val visitCounter = IntArray(1)
         if (root != null) {
-            traverse(root, 0, list)
+            traverse(root, 0, list, leafTexts, visitCounter)
         }
         return A11yNodeSnapshot(
             timestamp = System.currentTimeMillis(),
             packageName = packageName,
             appName = appName,
             activityName = activityName,
-            nodes = list
+            nodes = list,
+            leafTexts = leafTexts
         )
     }
 
-    private fun traverse(node: AccessibilityNodeInfo?, depth: Int, out: MutableList<CapturedNode>) {
-        if (node == null || out.size >= MAX_CAPTURED_NODES || depth > 32) return
+    private fun traverse(
+        node: AccessibilityNodeInfo?,
+        depth: Int,
+        out: MutableList<CapturedNode>,
+        leafTexts: MutableList<String>,
+        visitCounter: IntArray
+    ) {
+        if (node == null || depth > 32) return
+        val captureNodes = out.size < MAX_CAPTURED_NODES
+        val captureLeaves = leafTexts.size < MAX_LEAF_TEXTS && visitCounter[0] < MAX_LEAF_VISITS
+        if (!captureNodes && !captureLeaves) return
+        visitCounter[0]++
+
         val text = node.text?.toString()?.trim().orEmpty()
         val desc = node.contentDescription?.toString()?.trim().orEmpty()
         val viewId = node.viewIdResourceName?.trim().orEmpty()
         val cls = node.className?.toString()?.substringAfterLast('.') ?: ""
 
         // 仅保留含可读文本或无障碍描述的有效节点，过滤纯空布局容器（防止占用配额和干扰点选）
-        if (text.isNotEmpty() || desc.isNotEmpty()) {
+        if (captureNodes && (text.isNotEmpty() || desc.isNotEmpty())) {
             val rect = Rect()
             try {
                 node.getBoundsInScreen(rect)
@@ -99,15 +119,33 @@ object A11yRuleEngine {
             )
         }
         val childCount = node.childCount
+        val leavesBefore = leafTexts.size
+        if (childCount == 0) {
+            if (leafTexts.size < MAX_LEAF_TEXTS) {
+                val leaf = text.ifEmpty { desc }
+                if (leaf.isNotEmpty()) {
+                    leafTexts.add(leaf)
+                }
+            }
+            return
+        }
         for (i in 0 until childCount) {
-            if (out.size >= MAX_CAPTURED_NODES) break
+            if (out.size >= MAX_CAPTURED_NODES && (leafTexts.size >= MAX_LEAF_TEXTS || visitCounter[0] >= MAX_LEAF_VISITS)) break
             val child = try {
                 node.getChild(i)
             } catch (_: Throwable) {
                 null
             }
             if (child != null) {
-                traverse(child, depth + 1, out)
+                traverse(child, depth + 1, out, leafTexts, visitCounter)
+            }
+        }
+        // Preserve accessible opaque containers (e.g. WeChat payment-method button whose
+        // children are icon/empty Views while the container itself carries contentDescription).
+        if (leafTexts.size == leavesBefore && leafTexts.size < MAX_LEAF_TEXTS) {
+            val fallbackLeaf = text.ifEmpty { desc }
+            if (fallbackLeaf.isNotEmpty()) {
+                leafTexts.add(fallbackLeaf)
             }
         }
     }

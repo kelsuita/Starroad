@@ -304,8 +304,21 @@ data class A11yNodeSnapshot(
     val packageName: String = "",
     val appName: String = "",
     val activityName: String = "",
-    val nodes: List<CapturedNode> = emptyList()
+    val nodes: List<CapturedNode> = emptyList(),
+    val leafTexts: List<String> = emptyList()
 ) {
+    /**
+     * Leaf-only ordered screen text list matching Xiaoxing's `AutoService.k()` traversal;
+     * falls back to [nodes] display texts when snapshots are synthesized in tests or restored
+     * from legacy JSON without `leaf`.
+     */
+    fun effectiveLeafTexts(): List<String> =
+        if (leafTexts.isNotEmpty()) {
+            leafTexts
+        } else {
+            nodes.mapNotNull { it.displayText.trim().takeIf(String::isNotEmpty) }
+        }
+
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
         put("ts", timestamp)
@@ -315,6 +328,9 @@ data class A11yNodeSnapshot(
         val arr = JSONArray()
         for (n in nodes) arr.put(n.toJson())
         put("nodes", arr)
+        if (leafTexts.isNotEmpty()) {
+            put("leaf", JSONArray(leafTexts))
+        }
     }
 
     companion object {
@@ -326,13 +342,22 @@ data class A11yNodeSnapshot(
                     arr.optJSONObject(i)?.let { list.add(CapturedNode.fromJson(it)) }
                 }
             }
+            val leafArr = obj.optJSONArray("leaf")
+            val leaves = ArrayList<String>(leafArr?.length() ?: 0)
+            if (leafArr != null) {
+                for (i in 0 until leafArr.length()) {
+                    val s = leafArr.optString(i, "").trim()
+                    if (s.isNotEmpty()) leaves.add(s)
+                }
+            }
             return A11yNodeSnapshot(
                 id = obj.optString("id").ifBlank { UUID.randomUUID().toString() },
                 timestamp = obj.optLong("ts", System.currentTimeMillis()),
                 packageName = obj.optString("pkg", ""),
                 appName = obj.optString("app", ""),
                 activityName = obj.optString("act", ""),
-                nodes = list
+                nodes = list,
+                leafTexts = leaves
             )
         }
     }
