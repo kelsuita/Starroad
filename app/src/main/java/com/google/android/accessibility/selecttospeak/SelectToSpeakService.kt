@@ -47,6 +47,20 @@ class SelectToSpeakService : AccessibilityService() {
     private val windowLogCooldownMap = ConcurrentHashMap<String, Long>()
     private val globalThrottle = AutoDedupPipeline.GlobalThrottle(500L)
     private val weChatSession = WeChatFlowSession()
+    private val alipaySession = AlipayFlowSession()
+    private val taobaoSession = TaobaoFlowSession()
+
+    private fun resetStatefulSessions(keepNormalizedPkg: String? = null) {
+        if (keepNormalizedPkg != AutoPackageBridge.WECHAT_PACKAGE) {
+            weChatSession.reset()
+        }
+        if (keepNormalizedPkg == null || !AlipayFallbackParser.isSupportedPackage(keepNormalizedPkg)) {
+            alipaySession.reset()
+        }
+        if (keepNormalizedPkg == null || keepNormalizedPkg !in OtherAppsFallbackParser.TAOBAO_PACKAGES) {
+            taobaoSession.reset()
+        }
+    }
 
     @Volatile
     private var pendingEvent: AccessibilityEvent? = null
@@ -117,7 +131,7 @@ class SelectToSpeakService : AccessibilityService() {
                             pendingScanFirstEventMs = 0L
                             lastScreenFingerprint = ""
                             lastResultSignature = ""
-                            weChatSession.reset()
+                            resetStatefulSessions()
                             if (::overlayHost.isInitialized && overlayHost.isShowing) {
                                 overlayHost.dismiss()
                             }
@@ -210,9 +224,7 @@ class SelectToSpeakService : AccessibilityService() {
                 lastPackageName = pkg
                 lastScreenFingerprint = ""
                 lastResultSignature = ""
-                if (AutoPackageBridge.normalizePackage(this, pkg) != AutoPackageBridge.WECHAT_PACKAGE) {
-                    weChatSession.reset()
-                }
+                resetStatefulSessions(AutoPackageBridge.normalizePackage(this, pkg))
             }
         }
 
@@ -406,9 +418,7 @@ class SelectToSpeakService : AccessibilityService() {
             lastPackageName = rawPkg
             lastScreenFingerprint = ""
             lastResultSignature = ""
-            if (pkg != AutoPackageBridge.WECHAT_PACKAGE) {
-                weChatSession.reset()
-            }
+            resetStatefulSessions(pkg)
         }
 
         // Layer 1: Noise-resistant screen text fingerprint & >=50% common-prefix stability check.
@@ -455,60 +465,76 @@ class SelectToSpeakService : AccessibilityService() {
             }
         }
 
-        val weChatEnabled = allPkgRules.isEmpty() || enabledRules.isNotEmpty()
-        val weChatMatch = {
-            if (weChatEnabled) {
-                val prevCachedMethod = weChatSession.cachedPaymentMethod
-                val parsed = WeChatFallbackParser.parse(snapshot, weChatSession)
-                val newCachedMethod = weChatSession.cachedPaymentMethod
-                if (parsed == null && logEnabled && !newCachedMethod.isNullOrBlank() && newCachedMethod != prevCachedMethod) {
-                    AutoTrackLogManager.log(this, "WeChat", "已缓存支付方式=$newCachedMethod，等待支付成功页")
+        val appEnabled = allPkgRules.isEmpty() || enabledRules.isNotEmpty()
+        fun filterCooldown(fb: A11yRuleEngine.MatchResult?, label: String): A11yRuleEngine.MatchResult? =
+            fb?.takeIf { item ->
+                val key = "${item.rule.id}|${(item.amount * 100.0).roundToLong()}"
+                val last = ruleCooldownMap[key]
+                val blocked = last != null && (now - last) < (item.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
+                if (blocked) {
+                    AutoTrackLogManager.log(this, "Cooldown", "${label}冷却跳过「${item.rule.name}」 ¥${"%.2f".format(item.amount)}")
                 }
-                parsed?.takeIf { fb ->
-                    val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
-                    val last = ruleCooldownMap[key]
-                    val blocked = last != null && (now - last) < (fb.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
-                    if (blocked) {
-                        AutoTrackLogManager.log(this, "Cooldown", "微信规则冷却跳过「${fb.rule.name}」 ¥${"%.2f".format(fb.amount)}")
+                !blocked
+            }
+
+        val xiaoxingMatch = {
+            if (appEnabled) {
+                val parsed: A11yRuleEngine.MatchResult? = when {
+                    pkg == AutoPackageBridge.WECHAT_PACKAGE -> {
+                        val prev = weChatSession.cachedPaymentMethod
+                        val res = WeChatFallbackParser.parse(snapshot, weChatSession)
+                        val next = weChatSession.cachedPaymentMethod
+                        if (res == null && logEnabled && !next.isNullOrBlank() && next != prev) {
+                            AutoTrackLogManager.log(this, "WeChat", "已缓存支付方式=$next，等待支付成功页")
+                        }
+                        res
                     }
-                    !blocked
+
+                    AlipayFallbackParser.isSupportedPackage(pkg) -> {
+                        val prev = alipaySession.cachedPaymentMethod
+                        val res = AlipayFallbackParser.parse(snapshot, alipaySession)
+                        val next = alipaySession.cachedPaymentMethod
+                        if (res == null && logEnabled && !next.isNullOrBlank() && next != prev) {
+                            AutoTrackLogManager.log(this, "Alipay", "已缓存支付方式=$next，等待支付成功页")
+                        }
+                        res
+                    }
+
+                    pkg == UnionPayFallbackParser.UNIONPAY_PACKAGE -> {
+                        UnionPayFallbackParser.parse(snapshot)
+                    }
+
+                    else -> {
+                        val prevTb = taobaoSession.cachedTotalAmount
+                        val res = OtherAppsFallbackParser.parse(snapshot, taobaoSession)
+                        val nextTb = taobaoSession.cachedTotalAmount
+                        if (res == null && logEnabled && !nextTb.isNullOrBlank() && nextTb != prevTb) {
+                            AutoTrackLogManager.log(this, "Taobao", "已缓存确认页快照 (合计=$nextTb)，等待支付完成")
+                        }
+                        res
+                    }
                 }
+                filterCooldown(parsed, "规则")
             } else {
                 null
             }
         }
 
-        val fallbackMatch = {
+        val legacyFallbackMatch = {
             if (allowFallback) {
-                (
-                    AlipayFallbackParser.parse(snapshot)
-                        ?: OtherAppsFallbackParser.parse(snapshot)
-                    )?.takeIf { fb ->
-                    val key = "${fb.rule.id}|${(fb.amount * 100.0).roundToLong()}"
-                    val last = ruleCooldownMap[key]
-                    val blocked = last != null && (now - last) < (fb.rule.cooldownSeconds.coerceAtLeast(2) * 1000L)
-                    if (blocked) {
-                        AutoTrackLogManager.log(this, "Cooldown", "兜底冷却跳过「${fb.rule.name}」 ¥${"%.2f".format(fb.amount)}")
-                    }
-                    !blocked
-                }
+                filterCooldown(OtherAppsFallbackParser.parse(snapshot, taobaoSession), "兜底")
             } else {
                 null
             }
         }
 
-        // WeChat: custom rules keep highest priority, followed directly by the stateful WeChat
-        // parser (legacy built-in WeChat rules are bypassed so payment-confirm popups never fire early).
-        // Other apps retain Tally precedence.
-        val match = if (pkg == AutoPackageBridge.WECHAT_PACKAGE) {
-            matchRules(customRules) ?: weChatMatch()
+        // All migrated Xiaoxing apps: user custom rules keep highest priority, followed directly by
+        // the dedicated branch-by-branch parser (bypassing legacy built-in rules so confirm sheets
+        // never fire prematurely). Non-migrated apps keep legacy precedence.
+        val match = if (pkg in XIAOXING_MIGRATED_PACKAGES) {
+            matchRules(customRules) ?: xiaoxingMatch()
         } else {
-            val preferDedicatedParser = allowFallback && pkg in SUPPORTED_FALLBACK_PACKAGES && pkg != "com.ss.android.ugc.aweme"
-            if (preferDedicatedParser) {
-                matchRules(customRules) ?: fallbackMatch() ?: matchRules(builtInRules)
-            } else {
-                matchRules(enabledRules) ?: fallbackMatch()
-            }
+            matchRules(enabledRules) ?: legacyFallbackMatch()
         }
         if (match == null) {
             return
@@ -526,13 +552,21 @@ class SelectToSpeakService : AccessibilityService() {
         val detailType = when (match.txType) {
             A11yRule.TX_TYPE_INCOME -> 1
             2, A11yRule.TX_TYPE_TRANSFER -> 2
+            A11yRule.TX_TYPE_BORROW -> 3
             else -> 0
         }
 
         // Layer 2: Same-screen result signature check — silently skip repeated scans of the same result.
-        // For WeChat flow-1 pay success, omit cached assetText from the same-screen signature so
-        // resetting WeChatFlowSession after the first match cannot cause a re-popup on the next frame.
-        val sigAssetText = if (match.rule.id == WeChatFallbackParser.RULE_ID_PAY) "" else match.assetText
+        // For stateful pay-success flows (WeChat flow-1 / Alipay flow-2), omit cached assetText from
+        // the same-screen signature so resetting session state cannot cause a re-popup on the next frame.
+        val sigAssetText = if (
+            match.rule.id == WeChatFallbackParser.RULE_ID_PAY ||
+            match.rule.id == AlipayFallbackParser.RULE_ID_PAY
+        ) {
+            ""
+        } else {
+            match.assetText
+        }
         val resultSig = AutoDedupPipeline.buildResultSignature(
             pkg = pkg,
             detailType = detailType,
@@ -588,7 +622,7 @@ class SelectToSpeakService : AccessibilityService() {
     ) {
         val db = StarroadDatabase.getInstance(applicationContext)
         val accounts = db.accountDao().getActiveAccounts()
-        val rawAssetText = if (initialDetailType == 2) match.assetText else match.assetText.ifBlank { match.remark }
+        val rawAssetText = if (initialDetailType == 2 || initialDetailType == 3) match.assetText else match.assetText.ifBlank { match.remark }
         val preMatchedAccountId = AutoAssetManager.matchAccountId(applicationContext, pkg, rawAssetText, accounts)
         val transferEnhanced = AutoTransferEnhancer.enhance(
             context = applicationContext,
@@ -660,7 +694,7 @@ class SelectToSpeakService : AccessibilityService() {
             ?: accounts.firstOrNull { it.isHidden == 0 }?.id
             ?: 0L
 
-        val matchedTargetAccountId = if (detailType == 2) {
+        val matchedTargetAccountId = if (detailType == 2 || detailType == 3) {
             transferEnhanced.matchedTargetAccountId.takeIf { it > 0L && it != matchedAccountId } ?: 0L
         } else {
             0L
@@ -824,6 +858,7 @@ class SelectToSpeakService : AccessibilityService() {
                 preferentialCents = if (detailType == 0) match.preferentialCents else 0L,
                 handlingFeeCents = if (detailType == 2) match.handlingFeeCents else 0L,
                 outIncludeHandlingFee = match.outIncludeHandlingFee,
+                interestCents = if (detailType == 3) match.interestCents else 0L,
                 remark = match.remark,
             )
             when (val res = DetailRepository(db).saveDetail(form)) {
@@ -869,6 +904,7 @@ class SelectToSpeakService : AccessibilityService() {
                     preferentialCents = if (detailType == 0) match.preferentialCents else 0L,
                     handlingFeeCents = if (detailType == 2) match.handlingFeeCents else 0L,
                     outIncludeHandlingFee = match.outIncludeHandlingFee,
+                    interestCents = if (detailType == 3) match.interestCents else 0L,
                     remark = match.remark,
                     ruleName = match.rule.name,
                     existingDetailId = duplicateExistingId,
@@ -889,7 +925,7 @@ class SelectToSpeakService : AccessibilityService() {
         runningInstance = null
         pendingEvent?.recycle()
         pendingEvent = null
-        weChatSession.reset()
+        resetStatefulSessions()
         keepAliveReceiver?.let { r -> runCatching { unregisterReceiver(r) } }
         keepAliveReceiver = null
         mainHandler.removeCallbacks(scanRunnable)
@@ -909,16 +945,20 @@ class SelectToSpeakService : AccessibilityService() {
             runningInstance?.get()?.refreshRuntimeConfig()
         }
 
-        private val SUPPORTED_FALLBACK_PACKAGES = setOf(
-            "com.tencent.mm",
-            "com.eg.android.AlipayGphone",
-            "com.xunmeng.pinduoduo",
-            "com.jingdong.app.mall",
-            "com.sankuai.meituan",
-            "com.ss.android.ugc.aweme",
-            "com.ss.android.ugc.lifeservices",
-            "com.unionpay",
-            "com.aliyun.tongyi",
-        )
+        private val XIAOXING_MIGRATED_PACKAGES: Set<String> = buildSet {
+            add(AutoPackageBridge.WECHAT_PACKAGE)
+            add(AlipayFallbackParser.ALIPAY_PACKAGE)
+            add(AlipayFallbackParser.MYBANK_PACKAGE)
+            add(UnionPayFallbackParser.UNIONPAY_PACKAGE)
+            addAll(OtherAppsFallbackParser.DOUYIN_PACKAGES)
+            addAll(OtherAppsFallbackParser.JD_PACKAGES)
+            addAll(OtherAppsFallbackParser.MEITUAN_PACKAGES)
+            add(OtherAppsFallbackParser.PDD_PACKAGE)
+            add(OtherAppsFallbackParser.ECNY_PACKAGE)
+            addAll(OtherAppsFallbackParser.TAOBAO_PACKAGES)
+        }
+
+        private val SUPPORTED_FALLBACK_PACKAGES: Set<String> =
+            XIAOXING_MIGRATED_PACKAGES + OtherAppsFallbackParser.QWEN_PACKAGE
     }
 }

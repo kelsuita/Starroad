@@ -44,7 +44,8 @@ class AutoFallbackParsersTest {
         assertNotNull(res)
         assertEquals(32.50, res!!.amount, 0.001)
         assertEquals(A11yRule.TX_TYPE_EXPENSE, res.txType)
-        assertEquals("拿铁大杯", res.remark)
+        assertEquals("拿铁大杯-星巴克咖啡", res.remark)
+        assertEquals("星巴克咖啡", res.shopName)
         assertEquals("招商银行信用卡(1234)", res.assetText)
     }
 
