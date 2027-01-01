@@ -362,7 +362,7 @@ class SelectToSpeakService : AccessibilityService() {
                         !isIgnoredSystemPackage(sourcePkg) &&
                         hasReadableContent(source)
                     ) {
-                        var top = source
+                        var top: AccessibilityNodeInfo = source
                         var steps = 0
                         while (steps < 24) {
                             val parent = runCatching { top.parent }.getOrNull() ?: break
