@@ -2,6 +2,7 @@ package com.kelsuita.starroad.auto
 
 import android.content.Context
 import androidx.core.content.edit
+import com.kelsuita.starroad.domain.AccountAllocation
 import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
@@ -16,6 +17,7 @@ data class AutoDraftEntry(
     val smallId: Long,
     val accountId: Long,
     val account2Id: Long,
+    val multiAccounts: List<AccountAllocation> = emptyList(),
     val tagId: Long = 0L,
     val tagIds: List<Long> = emptyList(),
     val shopId: Long,
@@ -68,6 +70,19 @@ object AutoDraftManager {
                     }
                     if (isEmpty() && legacyTagId > 0L) add(legacyTagId)
                 }.distinct()
+                val parsedMultiAccounts = buildList {
+                    val mArr = o.optJSONArray("multiAccounts")
+                    if (mArr != null) {
+                        for (j in 0 until mArr.length()) {
+                            val mo = mArr.optJSONObject(j) ?: continue
+                            val aid = mo.optLong("accountId", 0L)
+                            val cents = mo.optLong("amountCents", 0L)
+                            if (aid > 0L && cents > 0L) {
+                                add(AccountAllocation(accountId = aid, amountCents = cents))
+                            }
+                        }
+                    }
+                }
                 add(
                     AutoDraftEntry(
                         id = o.optString("id").ifBlank { UUID.randomUUID().toString() },
@@ -79,6 +94,7 @@ object AutoDraftManager {
                         smallId = o.optLong("smallId", 0L),
                         accountId = o.optLong("accountId", 0L),
                         account2Id = o.optLong("account2Id", 0L),
+                        multiAccounts = parsedMultiAccounts,
                         tagId = parsedTagIds.firstOrNull() ?: legacyTagId,
                         tagIds = parsedTagIds,
                         shopId = o.optLong("shopId", 0L),
@@ -148,6 +164,21 @@ object AutoDraftManager {
                     put("smallId", d.smallId)
                     put("accountId", d.accountId)
                     put("account2Id", d.account2Id)
+                    if (d.multiAccounts.size >= 2) {
+                        put(
+                            "multiAccounts",
+                            JSONArray().apply {
+                                d.multiAccounts.forEach { alloc ->
+                                    put(
+                                        JSONObject().apply {
+                                            put("accountId", alloc.accountId)
+                                            put("amountCents", alloc.amountCents)
+                                        },
+                                    )
+                                }
+                            },
+                        )
+                    }
                     val effTags = d.effectiveTagIds
                     put("tagId", effTags.firstOrNull() ?: 0L)
                     put("tagIds", JSONArray().apply { effTags.forEach { put(it) } })

@@ -1830,6 +1830,16 @@ private fun launchAutoDraftConfirm(context: android.content.Context, d: AutoDraf
             putExtra(AutoConfirmActivity.EXTRA_SMALL_ID, d.smallId)
             putExtra(AutoConfirmActivity.EXTRA_ACCOUNT_ID, d.accountId)
             putExtra(AutoConfirmActivity.EXTRA_ACCOUNT2_ID, d.account2Id)
+            if (d.multiAccounts.size >= 2) {
+                putExtra(
+                    AutoConfirmActivity.EXTRA_MULTI_ACCOUNT_IDS,
+                    d.multiAccounts.map { it.accountId }.toLongArray(),
+                )
+                putExtra(
+                    AutoConfirmActivity.EXTRA_MULTI_ACCOUNT_AMOUNTS,
+                    d.multiAccounts.map { it.amountCents }.toLongArray(),
+                )
+            }
             val effTags = d.effectiveTagIds
             putExtra(AutoConfirmActivity.EXTRA_TAG_ID, effTags.firstOrNull() ?: 0L)
             putExtra(AutoConfirmActivity.EXTRA_TAG_IDS, effTags.toLongArray())

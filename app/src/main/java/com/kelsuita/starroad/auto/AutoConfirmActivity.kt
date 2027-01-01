@@ -179,6 +179,19 @@ class AutoConfirmActivity : ComponentActivity() {
         val initSmallId = intent.getLongExtra(EXTRA_SMALL_ID, 0L)
         val initAccountId = intent.getLongExtra(EXTRA_ACCOUNT_ID, 0L)
         val initAccount2Id = intent.getLongExtra(EXTRA_ACCOUNT2_ID, 0L)
+        val initMultiAccounts = run {
+            val ids = intent.getLongArrayExtra(EXTRA_MULTI_ACCOUNT_IDS)
+            val amts = intent.getLongArrayExtra(EXTRA_MULTI_ACCOUNT_AMOUNTS)
+            if (ids != null && amts != null && ids.size == amts.size && ids.size >= 2) {
+                ids.indices.mapNotNull { idx ->
+                    val aid = ids[idx]
+                    val cents = amts[idx]
+                    if (aid > 0L && cents > 0L) AccountAllocation(aid, cents) else null
+                }
+            } else {
+                emptyList()
+            }
+        }
         val initTagId = intent.getLongExtra(EXTRA_TAG_ID, 0L)
         val initTagIds = intent.getLongArrayExtra(EXTRA_TAG_IDS)?.toList().orEmpty()
             .filter { it > 0L }
@@ -235,6 +248,7 @@ class AutoConfirmActivity : ComponentActivity() {
                             initSmallId = initSmallId,
                             initAccountId = initAccountId,
                             initAccount2Id = initAccount2Id,
+                            initMultiAccounts = initMultiAccounts,
                             initTagId = initTagId,
                             initTagIds = initTagIds,
                             initShopId = initShopId,
@@ -283,6 +297,8 @@ class AutoConfirmActivity : ComponentActivity() {
         const val EXTRA_SMALL_ID = "small_id"
         const val EXTRA_ACCOUNT_ID = "account_id"
         const val EXTRA_ACCOUNT2_ID = "account2_id"
+        const val EXTRA_MULTI_ACCOUNT_IDS = "multi_account_ids"
+        const val EXTRA_MULTI_ACCOUNT_AMOUNTS = "multi_account_amounts"
         const val EXTRA_TAG_ID = "tag_id"
         const val EXTRA_TAG_IDS = "tag_ids"
         const val EXTRA_SHOP_ID = "shop_id"
@@ -818,6 +834,7 @@ internal fun AutoConfirmSheetHost(
                 smallId = if (detailType in 0..1) (currentSmall?.id ?: 0L) else 0L,
                 accountId = currentAcc?.id ?: 0L,
                 account2Id = if (detailType in 2..3) (currentAcc2?.id ?: 0L) else 0L,
+                multiAccounts = if (detailType in 0..1 && multiAccounts.size >= 2) multiAccounts else emptyList(),
                 tagId = cleanTagIds.firstOrNull() ?: 0L,
                 tagIds = cleanTagIds,
                 shopId = selectedShopId,
