@@ -1305,6 +1305,7 @@ private fun detailTagsFitBesideCategory(
         fontWeight = FontWeight.Medium,
     )
     return remember(
+        textMeasurer,
         columnWidthPx,
         title,
         tagNames,
