@@ -107,16 +107,16 @@ internal object AlipayFallbackParser {
         if (rawList.isEmpty()) return null
         val act = snapshot.activityName
 
-        // 1. Flow detection
+        // 1. Flow detection (bill detail checked before pay so non-"账单详情" bills are never hijacked)
         when {
-            isPayScene(pkg, act, rawList) -> {
-                session.active = true
-                session.flow = 2
-            }
-
             isBillDetailScene(pkg, rawList) -> {
                 session.active = true
                 session.flow = 6
+            }
+
+            isPayScene(pkg, act, rawList) -> {
+                session.active = true
+                session.flow = 2
             }
 
             isExitScene(pkg, act, rawList) -> {
@@ -172,7 +172,8 @@ internal object AlipayFallbackParser {
             val isTransferSuccess = rawList.w("转账成功")
             val isReceiptFallback = rawList.q("你已收款") || rawList.w("已收款") || rawList.w("资金待入账")
             val isAliRedPacket = (rawList.w("支付宝红包") || (session.flow == 2 && rawList.q("红包编号"))) &&
-                (rawList.q("红包金额") || rawList.q("个红包共") || rawList.q("人已领取") || rawList.q("领取成功"))
+                (rawList.q("红包金额") || rawList.q("个红包共") || rawList.q("个，共") ||
+                    rawList.q("人已领取") || rawList.q("领取成功") || rawList.w("元"))
 
             when {
                 isTransferSuccess -> parseTransfer(rawList)?.let {
@@ -242,7 +243,7 @@ internal object AlipayFallbackParser {
         if (list.w("支付宝红包") && (list.q("红包金额") || list.q("个红包共") || list.q("人已领取") || list.q("领取成功") || list.w("元"))) {
             return true
         }
-        if (list.w("支付成功") && !list.w("账单详情") && list.D("订单支付成功通知")) return true
+        if (list.w("支付成功") && !isBillDetailScene(pkg, list) && list.D("订单支付成功通知")) return true
         return false
     }
 
@@ -329,6 +330,7 @@ internal object AlipayFallbackParser {
             model.account = "支付宝"
         }
         var transferFlag = false
+        var accountFromReceiveLabel = false
 
         var i = 0
         while (i < list.size) {
@@ -501,7 +503,9 @@ internal object AlipayFallbackParser {
             }
 
             // 1.5 行内金额 (!hasAmount && contains ¥/￥ or startsWith -/+)
+            val isPrefixDiscountToken = (s.startsWith("-￥") || s.startsWith("-¥")) && i > 1 && model.detailType == 0
             if (!model.hasAmount &&
+                !isPrefixDiscountToken &&
                 (s.contains("￥") || s.contains("¥") || s.startsWith("-") || s.startsWith("+"))
             ) {
                 var raw = s
@@ -591,12 +595,20 @@ internal object AlipayFallbackParser {
 
                     // '+' sign / remark epilogue
                     if (raw.contains("+")) {
-                        if ((model.remark == "充值" || clean == "余额充值") && list.q("本服务由")) {
+                        if ((model.remark == "充值" || prev == "余额充值") && list.q("本服务由")) {
                             model.detailType = 2
                             model.account2 = "支付宝"
                             model.account = ""
                         } else {
-                            model.remark = "支付宝收款"
+                            if (model.remark.isNullOrBlank()) {
+                                val counterparty = prev?.takeIf {
+                                    it != "账单详情" && it != "返回" && it != "收款金额" && !it.contains(":")
+                                }
+                                model.remark = counterparty ?: "支付宝收款"
+                                if (counterparty != null && model.shop.isNullOrBlank()) {
+                                    model.shop = counterparty
+                                }
+                            }
                             model.detailType = 1
                         }
                     } else if (model.remark.isNullOrBlank()) {
@@ -688,10 +700,23 @@ internal object AlipayFallbackParser {
                         continue
                     }
                 }
-                if (s == "收款方式" && model.account != null) {
-                    model.account2 = list[idx].trim()
+                val accVal = list[idx].trim()
+                if (s == "收款方式") {
+                    if (model.detailType == 1) {
+                        model.account = accVal
+                        accountFromReceiveLabel = true
+                    } else if (model.account != null || model.detailType == 2) {
+                        model.account2 = accVal
+                    } else {
+                        model.account = accVal
+                        accountFromReceiveLabel = true
+                    }
                 } else {
-                    model.account = list[idx].trim()
+                    if (accountFromReceiveLabel && !model.account.isNullOrBlank() && model.account2.isNullOrBlank()) {
+                        model.account2 = model.account
+                        accountFromReceiveLabel = false
+                    }
+                    model.account = accVal
                 }
                 if (s.contains("付款") && model.detailType == 1) {
                     model.detailType = 0
