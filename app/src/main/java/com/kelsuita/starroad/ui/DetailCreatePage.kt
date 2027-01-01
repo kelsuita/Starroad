@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -110,8 +111,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -236,6 +240,46 @@ internal fun DetailCreatePage(
     var loadedSystemDetail by remember { mutableStateOf<DetailEntity?>(null) }
     var isEditingLoaded by remember { mutableStateOf(editDetailId == null) }
 
+    var selectedBookId by rememberSaveable(editDetailId) {
+        mutableLongStateOf(currentBook?.id ?: books.firstOrNull()?.id ?: 1L)
+    }
+    val activeBook = remember(books, selectedBookId, currentBook) {
+        books.firstOrNull { it.id == selectedBookId } ?: currentBook ?: books.firstOrNull()
+    }
+    val activeBookId = activeBook?.id ?: selectedBookId.takeIf { it > 0L } ?: 1L
+    val activeBookName = activeBook?.name ?: tr("common.default_book")
+    val db = remember(appContext) { StarroadDatabase.getInstance(appContext) }
+    val usesExternalBookStreams = activeBookId == (currentBook?.id ?: 0L)
+    val localBigCategories by remember(db, activeBookId, usesExternalBookStreams) {
+        if (usesExternalBookStreams) flowOf(emptyList()) else db.categoryDao().observeBig(activeBookId)
+    }.collectAsState(emptyList())
+    val localSmallCategories by remember(db, activeBookId, usesExternalBookStreams) {
+        if (usesExternalBookStreams) flowOf(emptyList()) else db.categoryDao().observeSmall(activeBookId)
+    }.collectAsState(emptyList())
+    val localTags by remember(db, activeBookId, usesExternalBookStreams) {
+        if (usesExternalBookStreams) flowOf(emptyList()) else db.tagDao().observeActive(activeBookId)
+    }.collectAsState(emptyList())
+    val localTagGroups by remember(db, activeBookId, usesExternalBookStreams) {
+        if (usesExternalBookStreams) flowOf(emptyList()) else db.tagDao().observeActiveGroups(activeBookId)
+    }.collectAsState(emptyList())
+    val localShops by remember(db, activeBookId, usesExternalBookStreams) {
+        if (usesExternalBookStreams) flowOf(emptyList()) else db.shopDao().observeActive(activeBookId)
+    }.collectAsState(emptyList())
+    val localMembers by remember(db, activeBookId, usesExternalBookStreams) {
+        if (usesExternalBookStreams) flowOf(emptyList()) else db.memberDao().observeActive(activeBookId)
+    }.collectAsState(emptyList())
+    val localTemplates by remember(db, activeBookId, usesExternalBookStreams) {
+        if (usesExternalBookStreams) flowOf(emptyList()) else db.templateDao().observeByBook(activeBookId)
+    }.collectAsState(emptyList())
+
+    val activeBigCategories = if (usesExternalBookStreams) bigCategories else localBigCategories
+    val activeSmallCategories = if (usesExternalBookStreams) smallCategories else localSmallCategories
+    val activeTags = if (usesExternalBookStreams) tags else localTags
+    val activeTagGroups = if (usesExternalBookStreams) tagGroups else localTagGroups
+    val activeShops = if (usesExternalBookStreams) shops else localShops
+    val activeMembers = if (usesExternalBookStreams) members else localMembers
+    val activeTemplates = if (usesExternalBookStreams) templates else localTemplates
+
     var detailType by rememberSaveable {
         mutableIntStateOf(
             if (editDetailId == null) (initialDetailType ?: accountingSettings.initialDetailType).coerceIn(0, 3) else 0,
@@ -255,7 +299,7 @@ internal fun DetailCreatePage(
     var selectedAccountId by rememberSaveable { mutableLongStateOf(0L) }
     var selectedAccount2Id by rememberSaveable { mutableLongStateOf(0L) }
     var multiAccounts by remember { mutableStateOf<List<AccountAllocation>>(emptyList()) }
-    var currencyId by rememberSaveable { mutableIntStateOf(currentBook?.currencyId ?: 0) }
+    var currencyId by rememberSaveable { mutableIntStateOf(activeBook?.currencyId ?: 0) }
     var overrideBookAmountCents by remember { mutableStateOf<Long?>(null) }
     var overrideAccountAmountCents by remember { mutableStateOf<Long?>(null) }
     var overrideAccount2AmountCents by remember { mutableStateOf<Long?>(null) }
@@ -348,34 +392,6 @@ internal fun DetailCreatePage(
     var isNotInclude by rememberSaveable { mutableStateOf(false) }
     var refunds by remember { mutableStateOf<List<RefundDraft>>(emptyList()) }
     val remarkState = rememberTextFieldState()
-    var lastBookId by rememberSaveable { mutableLongStateOf(currentBook?.id ?: 0L) }
-    LaunchedEffect(currentBook?.id) {
-        val newId = currentBook?.id ?: return@LaunchedEffect
-        if (lastBookId == 0L) {
-            lastBookId = newId
-            return@LaunchedEffect
-        }
-        if (newId == lastBookId) return@LaunchedEffect
-        lastBookId = newId
-        if (editDetailId == null) {
-            selectedBigId = 0L
-            selectedSmallId = 0L
-            selectedTagIds = emptyList()
-            selectedShopId = 0L
-            selectedMemberId = 0L
-            memberSplits = emptyList()
-            multiAccounts = emptyList()
-            refunds = emptyList()
-            selectedAccount2Id = 0L
-            currencyId = currentBook?.currencyId ?: 0
-            overrideBookAmountCents = null
-            overrideAccountAmountCents = null
-            overrideAccount2AmountCents = null
-            preferentialCents = 0L
-            handlingFeeCents = 0L
-            interestCents = 0L
-        }
-    }
 
     // Picker dialog states
     var showBookPicker by remember { mutableStateOf(false) }
@@ -413,7 +429,7 @@ internal fun DetailCreatePage(
         if (tpl.accountId > 0L) selectedAccountId = tpl.accountId
         if (tpl.account2Id > 0L) selectedAccount2Id = tpl.account2Id
         selectedTagIds = TagCodec.parseTagIds(tpl.tagIds, tpl.tagId).ifEmpty {
-            TagCodec.splitTagNames(tpl.tagName).mapNotNull { n -> tags.firstOrNull { it.name == n }?.id }
+            TagCodec.splitTagNames(tpl.tagName).mapNotNull { n -> activeTags.firstOrNull { it.name == n }?.id }
         }
         if (tpl.shopId > 0L) selectedShopId = tpl.shopId
         if (tpl.memberId > 0L) selectedMemberId = tpl.memberId
@@ -429,9 +445,9 @@ internal fun DetailCreatePage(
     }
 
     var appliedInitialTemplate by remember(templateId) { mutableStateOf(false) }
-    LaunchedEffect(templateId, templates) {
+    LaunchedEffect(templateId, activeTemplates) {
         if (!appliedInitialTemplate && editDetailId == null && templateId != null) {
-            val tpl = templates.firstOrNull { it.id == templateId }
+            val tpl = activeTemplates.firstOrNull { it.id == templateId }
             if (tpl != null) {
                 appliedInitialTemplate = true
                 applyTemplate(tpl)
@@ -445,6 +461,9 @@ internal fun DetailCreatePage(
             val loaded = detailRepository.loadDetailWithRefunds(editDetailId)
             if (loaded != null) {
                 val (d, children) = loaded
+                if (d.bookId > 0L) {
+                    selectedBookId = d.bookId
+                }
                 if (d.detailType == 4) {
                     loadedSystemDetail = d
                 } else {
@@ -498,8 +517,9 @@ internal fun DetailCreatePage(
                     selectedTagIds = if (!d.tagIds.isNullOrBlank() && parsedTagIds.isNotEmpty()) {
                         parsedTagIds
                     } else {
+                        val bookTags = withContext(Dispatchers.IO) { db.tagDao().getActiveByBook(d.bookId) }
                         val nameMatchedIds = TagCodec.splitTagNames(d.tagName)
-                            .mapNotNull { n -> tags.firstOrNull { it.name == n }?.id }
+                            .mapNotNull { n -> bookTags.firstOrNull { it.name == n }?.id }
                         if (nameMatchedIds.size > parsedTagIds.size) {
                             (parsedTagIds + nameMatchedIds).distinct()
                         } else {
@@ -515,8 +535,9 @@ internal fun DetailCreatePage(
                         selectedMemberId = parsedMembers.first().first
                         memberSplits = emptyList()
                     } else {
-                        selectedMemberId = members.firstOrNull { it.isDefault != 0 }?.id
-                            ?: members.firstOrNull()?.id
+                        val bookMembers = withContext(Dispatchers.IO) { db.memberDao().getActiveByBook(d.bookId) }
+                        selectedMemberId = bookMembers.firstOrNull { it.isDefault != 0 }?.id
+                            ?: bookMembers.firstOrNull()?.id
                             ?: 0L
                         memberSplits = emptyList()
                     }
@@ -552,11 +573,11 @@ internal fun DetailCreatePage(
     }
 
     // Seed sensible defaults for new records
-    val typedBigs = remember(bigCategories, detailType) {
-        bigCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
+    val typedBigs = remember(activeBigCategories, detailType) {
+        activeBigCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
     }
-    val typedSmalls = remember(smallCategories, detailType) {
-        smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
+    val typedSmalls = remember(activeSmallCategories, detailType) {
+        activeSmallCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
     }
     val quickSmalls = remember(typedSmalls, accountingSettings.commonCategoryCount) {
         val cap = accountingSettings.commonCategoryCount.coerceIn(4, 16)
@@ -577,8 +598,8 @@ internal fun DetailCreatePage(
         }
     }
 
-    val bookAccounts = remember(accounts, currentBook?.id) {
-        AccountLinkRules.filterForBook(accounts, currentBook?.id)
+    val bookAccounts = remember(accounts, activeBookId) {
+        AccountLinkRules.filterForBook(accounts, activeBookId)
     }
 
     val categoryDefaults = remember(categoryDefaultsJson) {
@@ -592,10 +613,10 @@ internal fun DetailCreatePage(
             selectedAccountId = def.accountId
             multiAccounts = emptyList()
         }
-        if (accountingSettings.autoRememberMember && def.memberId > 0L && members.any { it.id == def.memberId }) {
+        if (accountingSettings.autoRememberMember && def.memberId > 0L && activeMembers.any { it.id == def.memberId }) {
             selectedMemberId = def.memberId
         }
-        if (def.shopId > 0L && selectedShopId == 0L && shops.any { it.id == def.shopId }) {
+        if (def.shopId > 0L && selectedShopId == 0L && activeShops.any { it.id == def.shopId }) {
             selectedShopId = def.shopId
         }
     }
@@ -619,9 +640,9 @@ internal fun DetailCreatePage(
             }
         }
     }
-    val defaultMemberId = remember(members) {
-        members.firstOrNull { it.isDeleted == 0 && it.isDefault != 0 }?.id
-            ?: members.firstOrNull { it.isDeleted == 0 }?.id
+    val defaultMemberId = remember(activeMembers) {
+        activeMembers.firstOrNull { it.isDeleted == 0 && it.isDefault != 0 }?.id
+            ?: activeMembers.firstOrNull { it.isDeleted == 0 }?.id
             ?: 0L
     }
     LaunchedEffect(defaultMemberId, editDetailId) {
@@ -650,8 +671,8 @@ internal fun DetailCreatePage(
         }
     }
 
-    val selectedSmall = smallCategories.firstOrNull { it.id == selectedSmallId }
-    val selectedBig = bigCategories.firstOrNull { it.id == selectedBigId }
+    val selectedSmall = activeSmallCategories.firstOrNull { it.id == selectedSmallId }
+    val selectedBig = activeBigCategories.firstOrNull { it.id == selectedBigId }
     val selectedAcc1 = accounts.firstOrNull { it.id == selectedAccountId }
     val selectedAcc2 = accounts.firstOrNull { it.id == selectedAccount2Id }
     val selectedCurrency = currencies[currencyId]
@@ -663,7 +684,7 @@ internal fun DetailCreatePage(
         }
     }
     fun netInputAmountCents(): Long = ((calcState.amountCentsOrNull() ?: 0L) - refundInInputCents()).coerceAtLeast(0L)
-    val baseCurrency = currencies[currentBook?.currencyId ?: 0]
+    val baseCurrency = currencies[activeBook?.currencyId ?: 0]
     val dateFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
     val dateOnlyFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
     val timeOnlyFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
@@ -699,7 +720,7 @@ internal fun DetailCreatePage(
         val cents = calcState.amountCentsOrNull() ?: 0L
         val form = DetailForm(
             editId = editDetailId,
-            bookId = currentBook?.id ?: 1L,
+            bookId = activeBookId,
             detailType = detailType,
             amountCents = cents,
             currencyId = currencyId,
@@ -743,9 +764,9 @@ internal fun DetailCreatePage(
                 is SaveDetailResult.Success -> {
                     onShowNotice(tr("common.saved"))
                     if (VectorConfig.isEnabled(appContext) && VectorConfig.learnLocalTx(appContext) && detailType in 0..1) {
-                        val bigName = bigCategories.firstOrNull { it.id == selectedBigId }?.name.orEmpty()
-                        val smallName = smallCategories.firstOrNull { it.id == selectedSmallId }?.name.orEmpty()
-                        val shopName = shops.firstOrNull { it.id == selectedShopId }?.name.orEmpty()
+                        val bigName = activeBigCategories.firstOrNull { it.id == selectedBigId }?.name.orEmpty()
+                        val smallName = activeSmallCategories.firstOrNull { it.id == selectedSmallId }?.name.orEmpty()
+                        val shopName = activeShops.firstOrNull { it.id == selectedShopId }?.name.orEmpty()
                         val learnText = listOf(shopName, form.remark).filter { it.isNotBlank() }.joinToString(" ")
                         if (learnText.isNotBlank() && bigName.isNotBlank()) {
                             val learnScope = (appContext as? com.kelsuita.starroad.StarroadApplication)?.appScope
@@ -816,7 +837,7 @@ internal fun DetailCreatePage(
     }
 
     fun formSnapshot() = DetailCreateFormSnapshot(
-        bookId = currentBook?.id ?: 0L,
+        bookId = activeBookId,
         detailType = detailType,
         amountExpression = calcState.expression,
         selectedBigId = selectedBigId,
@@ -964,59 +985,118 @@ internal fun DetailCreatePage(
         tr("detail.type.borrow"),
     )
 
-    val currentBookId = currentBook?.id ?: 0L
-    val currentBookName = currentBook?.name ?: tr("common.default_book")
-    val canSwitchBook = books.size > 1
-    var lastBookSmallName by remember { mutableStateOf<String?>(null) }
-    var pendingBookReconcileId by remember { mutableStateOf<Long?>(null) }
-    LaunchedEffect(selectedSmallId, smallCategories) {
-        val currentName = smallCategories.firstOrNull { it.id == selectedSmallId }?.name
-        if (!currentName.isNullOrBlank()) lastBookSmallName = currentName
-    }
-    LaunchedEffect(pendingBookReconcileId, currentBookId, smallCategories, tags, shops, isEditingLoaded) {
-        val targetBookId = pendingBookReconcileId ?: return@LaunchedEffect
-        if (!isEditingLoaded || currentBookId != targetBookId) return@LaunchedEffect
-        if (smallCategories.isNotEmpty() && smallCategories.any { it.bookId != targetBookId }) return@LaunchedEffect
-        if (detailType in 0..3 && selectedSmallId > 0L && smallCategories.none { it.id == selectedSmallId }) {
-            val candidates = smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 }
-            val matched = lastBookSmallName?.let { prev -> candidates.firstOrNull { it.name == prev } }
-                ?: candidates.firstOrNull()
-            selectedSmallId = matched?.id ?: 0L
-            selectedBigId = matched?.bigTypeId ?: 0L
-        }
-        val activeTagIdSet = tags.mapTo(HashSet()) { it.id }
-        if (selectedTagIds.any { it !in activeTagIdSet }) {
-            selectedTagIds = selectedTagIds.filter { it in activeTagIdSet }
-        }
-        if (selectedShopId > 0L && shops.none { it.id == selectedShopId }) {
-            selectedShopId = 0L
-        }
-        pendingBookReconcileId = null
-    }
+    val canSwitchBook = books.isNotEmpty()
 
     val triggerBookPicker: () -> Unit = {
         if (books.size > HOME_BOOK_POPUP_LIMIT) {
             showBookPicker = true
         } else {
-            showBookPopup = !showBookPopup
+            showBookPopup = true
         }
     }
     val confirmBookPick: (BookEntity) -> Unit = { target ->
         if (pendingBookId == null) {
-            if (target.id == currentBookId) {
+            if (target.id == activeBookId) {
                 showBookPopup = false
                 showBookPicker = false
             } else {
+                val prevSmallName = activeSmallCategories.firstOrNull { it.id == selectedSmallId }?.name
+                val prevTagNames = selectedTagIds.mapNotNull { id -> activeTags.firstOrNull { it.id == id }?.name }
+                val prevShopName = activeShops.firstOrNull { it.id == selectedShopId }?.name
+                val prevMemberNames = activeMembers.associate { it.id to it.name }
                 pendingBookId = target.id
                 scope.launch {
                     delay(180L)
                     showBookPopup = false
                     showBookPicker = false
                     pendingBookId = null
-                    if (editDetailId != null) {
-                        pendingBookReconcileId = target.id
+                    selectedBookId = target.id
+                    if (editDetailId == null) {
+                        selectedBigId = 0L
+                        selectedSmallId = 0L
+                        selectedTagIds = emptyList()
+                        selectedShopId = 0L
+                        selectedMemberId = 0L
+                        memberSplits = emptyList()
+                        multiAccounts = emptyList()
+                        refunds = emptyList()
+                        selectedAccount2Id = 0L
+                        currencyId = target.currencyId
+                        overrideBookAmountCents = null
+                        overrideAccountAmountCents = null
+                        overrideAccount2AmountCents = null
+                        preferentialCents = 0L
+                        handlingFeeCents = 0L
+                        interestCents = 0L
+                    } else {
+                        overrideBookAmountCents = null
+                        val targetBookId = target.id
+                        val targetSmalls = withContext(Dispatchers.IO) {
+                            db.categoryDao().getActiveSmallByBookAndType(targetBookId, detailType)
+                        }
+                        val targetTags = withContext(Dispatchers.IO) {
+                            db.tagDao().getActiveByBook(targetBookId)
+                        }
+                        val targetShops = withContext(Dispatchers.IO) {
+                            db.shopDao().getActiveByBook(targetBookId)
+                        }
+                        val targetMembers = withContext(Dispatchers.IO) {
+                            db.memberDao().getActiveByBook(targetBookId)
+                        }
+                        if (detailType in 0..3 && targetSmalls.none { it.id == selectedSmallId }) {
+                            val matched = prevSmallName?.let { prev -> targetSmalls.firstOrNull { it.name == prev } }
+                                ?: targetSmalls.firstOrNull()
+                            selectedSmallId = matched?.id ?: 0L
+                            selectedBigId = matched?.bigTypeId ?: 0L
+                        }
+                        selectedTagIds = prevTagNames
+                            .mapNotNull { name -> targetTags.firstOrNull { it.name == name }?.id }
+                            .distinct()
+                        selectedShopId = prevShopName
+                            ?.let { name -> targetShops.firstOrNull { it.name == name }?.id }
+                            ?: 0L
+                        val targetDefaultMemberId = targetMembers.firstOrNull { it.isDefault != 0 }?.id
+                            ?: targetMembers.firstOrNull()?.id
+                            ?: 0L
+                        if (memberSplits.size >= 2) {
+                            val remapped = memberSplits.mapNotNull { (mid, cents) ->
+                                val name = prevMemberNames[mid] ?: return@mapNotNull null
+                                val mappedId = targetMembers.firstOrNull { it.name == name }?.id ?: return@mapNotNull null
+                                mappedId to cents
+                            }
+                            if (remapped.size == memberSplits.size && remapped.map { it.first }.distinct().size == remapped.size) {
+                                memberSplits = remapped
+                                selectedMemberId = 0L
+                            } else {
+                                memberSplits = emptyList()
+                                selectedMemberId = targetDefaultMemberId
+                            }
+                        } else if (selectedMemberId > 0L && targetMembers.none { it.id == selectedMemberId }) {
+                            val prevName = prevMemberNames[selectedMemberId]
+                            selectedMemberId = prevName?.let { n -> targetMembers.firstOrNull { it.name == n }?.id }
+                                ?: targetDefaultMemberId
+                        }
+                        val targetAccounts = AccountLinkRules.filterForBook(accounts, targetBookId)
+                        if (multiAccounts.size >= 2 && multiAccounts.any { alloc -> targetAccounts.none { it.id == alloc.accountId } }) {
+                            multiAccounts = emptyList()
+                            selectedAccountId = targetAccounts.firstOrNull { it.id == defaultAccountId }?.id
+                                ?: targetAccounts.firstOrNull { it.isHidden == 0 }?.id
+                                ?: targetAccounts.firstOrNull()?.id
+                                ?: selectedAccountId
+                        } else if (selectedAccountId > 0L && targetAccounts.none { it.id == selectedAccountId }) {
+                            val avoidId = if (detailType in 2..3) selectedAccount2Id else 0L
+                            selectedAccountId = targetAccounts.firstOrNull { it.id == defaultAccountId && it.id != avoidId }?.id
+                                ?: targetAccounts.firstOrNull { it.isHidden == 0 && it.id != avoidId }?.id
+                                ?: targetAccounts.firstOrNull { it.id != avoidId }?.id
+                                ?: targetAccounts.firstOrNull()?.id
+                                ?: selectedAccountId
+                        }
+                        if (detailType in 2..3 && selectedAccount2Id > 0L && targetAccounts.none { it.id == selectedAccount2Id }) {
+                            selectedAccount2Id = targetAccounts.firstOrNull { it.isHidden == 0 && it.id != selectedAccountId }?.id
+                                ?: targetAccounts.firstOrNull { it.id != selectedAccountId }?.id
+                                ?: 0L
+                        }
                     }
-                    onSwitchBook(target.id)
                 }
             }
         }
@@ -1046,7 +1126,7 @@ internal fun DetailCreatePage(
         containerColor = pageBackground,
         topBar = {
             StarroadTopAppBar(
-                title = if (canSwitchBook) "" else currentBookName,
+                title = if (canSwitchBook) "" else activeBookName,
                 expandable = false,
                 glass = blurActive,
                 pageBackground = pageBackground,
@@ -1061,7 +1141,7 @@ internal fun DetailCreatePage(
                         ) {
                             TopBarIconButton(onClick = requestExit, icon = iconBack, contentDescription = tr("common.back"))
                             if (blurActive) {
-                                val pillWidth = rememberHomeBookPillWidth(currentBookName, maxTextWidth = 156.dp)
+                                val pillWidth = rememberHomeBookPillWidth(activeBookName, maxTextWidth = 156.dp)
                                 GlassIconButton(
                                     onClick = triggerBookPicker,
                                     modifier = Modifier
@@ -1076,7 +1156,7 @@ internal fun DetailCreatePage(
                                     shape = GlassCapsule,
                                     content = {
                                         HomeBookPillContent(
-                                            name = currentBookName,
+                                            name = activeBookName,
                                             maxTextWidth = 156.dp,
                                             modifier = Modifier.glassPopupAnchorContent(bookPopupAnchor),
                                         )
@@ -1094,11 +1174,11 @@ internal fun DetailCreatePage(
                                         )
                                         .semantics { contentDescription = tr("picker.book.title") },
                                 ) {
-                                    HomeBookPill(name = currentBookName, maxTextWidth = 156.dp)
+                                    HomeBookPill(name = activeBookName, maxTextWidth = 156.dp)
                                     HomeBookDropdownPopup(
                                         show = showBookPopup,
                                         books = books,
-                                        currentBookId = currentBookId,
+                                        currentBookId = activeBookId,
                                         pendingBookId = pendingBookId,
                                         onDismiss = { showBookPopup = false },
                                         onSelect = confirmBookPick,
@@ -1270,7 +1350,7 @@ internal fun DetailCreatePage(
                                     color = amountColor,
                                     maxLines = 1,
                                 )
-                                val baseId = currentBook?.currencyId ?: 0
+                                val baseId = activeBook?.currencyId ?: 0
                                 if (currencyId != baseId) {
                                     val c = calcState.amountCentsOrNull() ?: 0L
                                     val converted = Money.convert(c, selectedCurrency?.rate ?: 1.0, baseCurrency?.rate ?: 1.0)
@@ -1470,11 +1550,11 @@ internal fun DetailCreatePage(
                                     DetailActionIds.CURRENCY -> ActionCapsule(
                                         label = selectedCurrency?.code ?: "CNY",
                                         icon = iconCurrency,
-                                        selected = currencyId != (currentBook?.currencyId ?: 0),
+                                        selected = currencyId != (activeBook?.currencyId ?: 0),
                                         onClick = { showCurrencyPicker = true },
                                     )
                                     DetailActionIds.TAG -> {
-                                        val tagNames = selectedTagIds.mapNotNull { id -> tags.firstOrNull { it.id == id }?.name }
+                                        val tagNames = selectedTagIds.mapNotNull { id -> activeTags.firstOrNull { it.id == id }?.name }
                                         ActionCapsule(
                                             label = if (tagNames.isNotEmpty()) tagNames.joinToString(",") else tr("detail.create.chip_tag"),
                                             icon = iconTags,
@@ -1483,7 +1563,7 @@ internal fun DetailCreatePage(
                                         )
                                     }
                                     DetailActionIds.SHOP -> ActionCapsule(
-                                        label = shops.firstOrNull { it.id == selectedShopId }?.name ?: tr("detail.create.chip_shop"),
+                                        label = activeShops.firstOrNull { it.id == selectedShopId }?.name ?: tr("detail.create.chip_shop"),
                                         icon = iconStore,
                                         selected = selectedShopId != 0L,
                                         onClick = { showShopPicker = true },
@@ -1492,7 +1572,7 @@ internal fun DetailCreatePage(
                                         val memberLabel = if (memberSplits.size >= 2) {
                                             tr("detail.create.member_split_label", memberSplits.size)
                                         } else {
-                                            members.firstOrNull { it.id == selectedMemberId }?.name ?: tr("detail.create.chip_member")
+                                            activeMembers.firstOrNull { it.id == selectedMemberId }?.name ?: tr("detail.create.chip_member")
                                         }
                                         ActionCapsule(
                                             label = memberLabel,
@@ -1832,12 +1912,12 @@ internal fun DetailCreatePage(
     HomeBookPopup(
         show = showBookPopup && canSwitchBook && blurActive,
         books = books,
-        currentBookId = currentBookId,
+        currentBookId = activeBookId,
         pendingBookId = pendingBookId,
         anchor = bookPopupAnchor,
         backdrop = pageBackdrop,
         anchorContent = {
-            HomeBookPillContent(name = currentBookName, maxTextWidth = 156.dp)
+            HomeBookPillContent(name = activeBookName, maxTextWidth = 156.dp)
         },
         onDismiss = { showBookPopup = false },
         onSelect = confirmBookPick,
@@ -1848,7 +1928,7 @@ internal fun DetailCreatePage(
     BookPickerSheet(
         show = showBookPicker,
         books = books,
-        currentBookId = currentBook?.id ?: 1L,
+        currentBookId = activeBookId,
         onSelect = confirmBookPick,
         onDismiss = { showBookPicker = false },
     )
@@ -1858,7 +1938,7 @@ internal fun DetailCreatePage(
         smallCategories = typedSmalls,
         selectedSmallId = selectedSmallId,
         detailType = detailType,
-        bookId = currentBook?.id ?: 1L,
+        bookId = activeBookId,
         masterRepo = masterRepo,
         heightFraction = 0.80f,
         onSelect = { big, small ->
@@ -1874,7 +1954,7 @@ internal fun DetailCreatePage(
         show = showAccountPicker,
         accounts = AccountLinkRules.filterForBook(
             accounts = accounts,
-            bookId = currentBook?.id,
+            bookId = activeBookId,
             includeAccountId = (if (pickingAccount2) selectedAccount2Id else selectedAccountId).takeIf { it > 0L },
         ),
         accountGroups = accountGroups,
@@ -1904,8 +1984,8 @@ internal fun DetailCreatePage(
             }
         },
         masterRepo = masterRepo,
-        bookId = currentBook?.id ?: 1L,
-        defaultCurrencyId = currentBook?.currencyId ?: 0,
+        bookId = activeBookId,
+        defaultCurrencyId = activeBook?.currencyId ?: 0,
         onAccountCreated = { acc ->
             if (pickingAccount2) {
                 selectedAccount2Id = acc.id
@@ -1932,7 +2012,7 @@ internal fun DetailCreatePage(
         detailType = detailType,
         currentCurrencyId = currencyId,
         currentAmountCents = calcState.amountCentsOrNull() ?: 0L,
-        bookCurrencyId = currentBook?.currencyId ?: 0,
+        bookCurrencyId = activeBook?.currencyId ?: 0,
         account1CurrencyId = selectedAcc1?.currencyId ?: 0,
         account2CurrencyId = selectedAcc2?.currencyId ?: 0,
         currencies = currencies,
@@ -1953,12 +2033,12 @@ internal fun DetailCreatePage(
     )
     DetailTagPickerSheet(
         show = showTagPicker,
-        tags = tags,
-        tagGroups = tagGroups,
+        tags = activeTags,
+        tagGroups = activeTagGroups,
         selectedIds = selectedTagIds,
         multiSelect = accountingSettings.tagDefaultMulti,
         masterRepo = masterRepo,
-        bookId = currentBook?.id ?: 1L,
+        bookId = activeBookId,
         onOpenTagManage = onOpenTagManage,
         onShowNotice = onShowNotice,
         onConfirm = { selectedTagIds = it },
@@ -1967,13 +2047,13 @@ internal fun DetailCreatePage(
     SimpleItemPickerSheet(
         show = showShopPicker,
         title = tr("picker.shop.title"),
-        items = shops.map { Triple(it.id, it.name, null) },
+        items = activeShops.map { Triple(it.id, it.name, null) },
         selectedId = selectedShopId,
         addNewLabel = tr("picker.shop.add_new"),
         onAddNew = { name ->
             val repo = masterRepo ?: return@SimpleItemPickerSheet
             scope.launch {
-                val id = repo.saveShop(ShopEntity(bookId = currentBook?.id ?: 1L, name = name))
+                val id = repo.saveShop(ShopEntity(bookId = activeBookId, name = name))
                 if (id > 0L) {
                     selectedShopId = id
                     onShowNotice(tr("common.saved"))
@@ -1985,7 +2065,7 @@ internal fun DetailCreatePage(
     )
     DetailMemberPickerSheet(
         show = showMemberPicker,
-        members = members,
+        members = activeMembers,
         selectedMemberId = selectedMemberId,
         memberSplits = memberSplits,
         totalCents = netInputAmountCents(),
@@ -2003,7 +2083,7 @@ internal fun DetailCreatePage(
             scope.launch {
                 val id = repo.saveMember(
                     MemberEntity(
-                        bookId = currentBook?.id ?: 1L,
+                        bookId = activeBookId,
                         name = name,
                         icon = MemberAvatarRegistry.randomCode(),
                     ),
@@ -2075,7 +2155,7 @@ internal fun DetailCreatePage(
         amountsHidden = amountsHidden,
         onToggleAmountsHidden = onToggleAmountsHidden,
         masterRepo = masterRepo,
-        bookId = currentBook?.id ?: 1L,
+        bookId = activeBookId,
         isEditMode = editingRefundIndex in refunds.indices,
         onSave = { draft, rememberAccount ->
             val isNewRefund = editingRefundIndex !in refunds.indices
@@ -2481,8 +2561,8 @@ internal fun DetailCreatePage(
                     showSaveTemplateDialog = true
                 },
             )
-            if (templates.isNotEmpty()) {
-                templates.forEachIndexed { idx, tpl ->
+            if (activeTemplates.isNotEmpty()) {
+                activeTemplates.forEachIndexed { idx, tpl ->
                     BasicComponent(
                         title = tpl.name,
                         summary = listOfNotNull(
@@ -2523,22 +2603,22 @@ internal fun DetailCreatePage(
                 } else if (repo != null) {
                     showSaveTemplateDialog = false
                     val tpl = TemplateEntity(
-                        bookId = currentBook?.id ?: 1L,
+                        bookId = activeBookId,
                         name = name,
                         detailType = detailType,
                         amountCents = calcState.amountCentsOrNull() ?: 0L,
                         currencyId = currencyId,
                         bigTypeId = if (detailType in 0..1) selectedBigId else 0L,
-                        bigTypeName = bigCategories.firstOrNull { it.id == selectedBigId }?.name,
+                        bigTypeName = activeBigCategories.firstOrNull { it.id == selectedBigId }?.name,
                         smallTypeId = if (detailType in 0..1) selectedSmallId else 0L,
                         smallTypeName = selectedSmall?.name,
                         accountId = selectedAccountId,
                         account2Id = if (detailType in 2..3) selectedAccount2Id else 0L,
                         tagId = selectedTagIds.firstOrNull() ?: 0L,
-                        tagName = selectedTagIds.mapNotNull { id -> tags.firstOrNull { it.id == id }?.name }.joinToString(",").ifEmpty { null },
+                        tagName = selectedTagIds.mapNotNull { id -> activeTags.firstOrNull { it.id == id }?.name }.joinToString(",").ifEmpty { null },
                         tagIds = TagCodec.encodeTagIds(selectedTagIds),
                         shopId = selectedShopId,
-                        shopName = shops.firstOrNull { it.id == selectedShopId }?.name,
+                        shopName = activeShops.firstOrNull { it.id == selectedShopId }?.name,
                         memberId = selectedMemberId,
                         remark = remarkState.text.toString().trim().ifEmpty { null },
                         preferentialCents = preferentialCents,
@@ -2628,11 +2708,11 @@ internal fun DetailCreatePage(
                         return@Button
                     }
                     val resolvedTagName = selectedTagIds
-                        .mapNotNull { id -> tags.firstOrNull { it.id == id }?.name }
+                        .mapNotNull { id -> activeTags.firstOrNull { it.id == id }?.name }
                         .joinToString(",")
                         .ifEmpty { null }
                     val plan = CyclePlanEntity(
-                        bookId = currentBook?.id ?: 1L,
+                        bookId = activeBookId,
                         cycleType = if (instBillType) {
                             CycleEngine.CYCLE_BILL_INSTALLMENT
                         } else {
