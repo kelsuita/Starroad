@@ -4,10 +4,15 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.withTransaction
+import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.AppConfigEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.domain.DetailImageCodec
+import com.kelsuita.starroad.sync.SyncError
+import com.kelsuita.starroad.sync.WebDavBackup
+import com.kelsuita.starroad.sync.WebDavClient
+import com.kelsuita.starroad.sync.WebDavSettings
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -31,6 +36,7 @@ private data class SourceImage(
 /** Imports user's Xiaoxing custom images (bill photos / icons) from a zip or SAF folder tree. */
 object LchImageImporter {
     private val IMAGE_EXTS = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp")
+    const val XIAOXING_IMAGES_FOLDER = "小星记账备份/账单图片/"
     private const val MAX_FILE_BYTES = 30 * 1024 * 1024
     private const val MAX_ZIP_ENTRIES = 10_000
 
@@ -273,6 +279,128 @@ object LchImageImporter {
         }.getOrNull()
         if (rootDocId != null) walk(rootDocId, 0)
         importSources(context, database, sources)
+    }
+
+    /**
+     * Pulls missing referenced Xiaoxing images on demand from WebDAV `小星记账备份/账单图片/`
+     * (mirroring Xiaoxing's `g4/i.java` + `g4/d.java` selective download flow).
+     */
+    suspend fun importFromWebDav(
+        context: Context,
+        database: StarroadDatabase,
+        prefs: PreferencesStore,
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): LchImageImportResult = withContext(Dispatchers.IO) {
+        if (!prefs.webDavBackupConfigured()) {
+            throw SyncError("backup.webdav_error_not_configured")
+        }
+        val neededDirsByBase = collectNeededDirsByBase(database)
+        val extractedPaths = HashMap<String, String>()
+        val pendingByBase = LinkedHashMap<String, List<String>>()
+
+        for ((lowerBase, dirs) in neededDirsByBase) {
+            val missingDirs = ArrayList<String>()
+            for (dirName in dirs) {
+                val existingDir = File(context.filesDir, dirName)
+                val existingFile = existingDir.listFiles()
+                    ?.firstOrNull { it.isFile && it.length() > 0L && it.name.equals(lowerBase, ignoreCase = true) }
+                if (existingFile != null) {
+                    extractedPaths["$dirName/$lowerBase"] = "$dirName/${existingFile.name}"
+                } else {
+                    missingDirs += dirName
+                }
+            }
+            if (missingDirs.isNotEmpty()) {
+                pendingByBase[lowerBase] = missingDirs
+            }
+        }
+
+        var copied = 0
+        if (pendingByBase.isNotEmpty()) {
+            val password = WebDavSettings.decryptPassword(prefs.encryptedWebDavBackupPassword())
+            val client = WebDavClient(
+                root = prefs.webDavBackupUrl(),
+                username = prefs.webDavBackupAccount(),
+                password = password,
+            )
+            try {
+                val remoteFiles = try {
+                    client.listFiles(XIAOXING_IMAGES_FOLDER) { isImageName(it) }
+                } catch (e: SyncError) {
+                    if (e.key == "webdav.error_http" && e.arg == "404") emptyList() else throw e
+                }
+                val toDownload = LinkedHashMap<String, WebDavBackup>()
+                for (remote in remoteFiles) {
+                    val base = sanitizeFileName(basename(remote.name))
+                    val lower = base.lowercase()
+                    if (lower in pendingByBase && lower !in toDownload) {
+                        toDownload[lower] = remote
+                    }
+                }
+                val total = toDownload.size
+                var idx = 0
+                for ((lower, remote) in toDownload) {
+                    idx++
+                    onProgress(idx, total)
+                    val targetDirs = pendingByBase[lower].orEmpty()
+                    if (targetDirs.isEmpty()) continue
+                    val base = sanitizeFileName(basename(remote.name))
+                    if (base.isEmpty()) continue
+                    val primaryDirName = targetDirs.first()
+                    val primaryDir = File(context.filesDir, primaryDirName).apply { mkdirs() }
+                    val primaryOut = File(primaryDir, base)
+                    val tmpFile = File(primaryDir, ".tmp_${System.nanoTime()}_$base")
+                    try {
+                        client.download(remote, tmpFile, MAX_FILE_BYTES.toLong())
+                        if (tmpFile.isFile && tmpFile.length() > 0L) {
+                            if (primaryOut.exists()) primaryOut.delete()
+                            val moved = tmpFile.renameTo(primaryOut) || run {
+                                tmpFile.copyTo(primaryOut, overwrite = true)
+                                tmpFile.delete()
+                                true
+                            }
+                            if (moved) {
+                                copied++
+                                extractedPaths["$primaryDirName/$lower"] = "$primaryDirName/$base"
+                                for (extraDirName in targetDirs.drop(1)) {
+                                    val extraDir = File(context.filesDir, extraDirName).apply { mkdirs() }
+                                    val extraOut = File(extraDir, base)
+                                    primaryOut.copyTo(extraOut, overwrite = true)
+                                    copied++
+                                    extractedPaths["$extraDirName/$lower"] = "$extraDirName/$base"
+                                }
+                            }
+                        }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: SyncError) {
+                        if (e.key == "webdav.error_auth" || e.key == "webdav.error_host") throw e
+                    } catch (_: Exception) {
+                        // Skip single corrupted/unreachable image so remaining files continue importing.
+                    } finally {
+                        if (tmpFile.exists()) tmpFile.delete()
+                    }
+                }
+            } finally {
+                client.close()
+            }
+        }
+
+        fun resolveExtracted(dirName: String, token: String): String? {
+            val base = sanitizeFileName(basename(token))
+            if (base.isEmpty()) return null
+            val key = "$dirName/${base.lowercase()}"
+            extractedPaths[key]?.let { return it }
+            val existing = File(File(context.filesDir, dirName), base)
+            if (existing.isFile && existing.length() > 0L) {
+                val rel = "$dirName/$base"
+                extractedPaths[key] = rel
+                return rel
+            }
+            return null
+        }
+
+        updateDatabaseReferences(database, copied, ::resolveExtracted)
     }
 
     private suspend fun importSources(

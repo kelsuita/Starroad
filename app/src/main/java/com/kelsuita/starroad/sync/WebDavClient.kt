@@ -5,12 +5,14 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.InputStream
 import java.net.URL
+import java.net.URLEncoder
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Base64
 import java.util.concurrent.TimeUnit
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -28,6 +30,22 @@ internal fun davModifiedTime(value: String?): Long = runCatching {
     ZonedDateTime.parse(value.orEmpty().trim(), DateTimeFormatter.RFC_1123_DATE_TIME).toInstant().toEpochMilli()
 }.getOrDefault(0L)
 
+internal fun encodeWebDavPathSegments(path: String): String {
+    if (path.isEmpty()) return ""
+    val hasLeadingSlash = path.startsWith('/')
+    val hasTrailingSlash = path.endsWith('/')
+    val encoded = path.split('/')
+        .filter { it.isNotEmpty() }
+        .joinToString("/") { seg ->
+            URLEncoder.encode(seg, "UTF-8").replace("+", "%20")
+        }
+    return buildString {
+        if (hasLeadingSlash) append('/')
+        append(encoded)
+        if (hasTrailingSlash && encoded.isNotEmpty()) append('/')
+    }
+}
+
 internal class WebDavClient(
     private val root: String,
     private val username: String,
@@ -35,16 +53,23 @@ internal class WebDavClient(
 ) {
     private val http = sharedHttp
 
-    suspend fun listBackups(folder: String, extension: String): List<WebDavBackup> = withContext(Dispatchers.IO) {
+    suspend fun listBackups(folder: String, extension: String): List<WebDavBackup> =
+        listFiles(folder) { it.endsWith(extension, ignoreCase = true) }
+
+    suspend fun listFiles(
+        folder: String,
+        acceptName: (String) -> Boolean,
+    ): List<WebDavBackup> = withContext(Dispatchers.IO) {
         val base = URL(normalizeRoot(root))
-        var directory = resolve(base, folder)
+        var directory = resolve(base, encodeWebDavPathSegments(folder))
         val backups = ArrayList<WebDavBackup>()
         val visited = LinkedHashSet<String>()
         while (visited.add(directory.toString())) {
             ensureActive()
             if (visited.size > MAX_PAGES) throw SyncError("webdav.error_http", "pages")
+            if (visited.size > 1) delay(200L)
             val page = request(directory, "PROPFIND", ALL_PROP, "1")
-            backups += parseBackups(page.body, extension)
+            backups += parseBackups(page.body, acceptName)
             directory = page.next?.let {
                 URL(directory.toURI().resolve(it).toString()).also { next ->
                     requireSameOrigin(base, next)
@@ -128,7 +153,7 @@ internal class WebDavClient(
         if (code == 401 || code == 403) SyncError("webdav.error_auth")
         else SyncError("webdav.error_http", code.toString())
 
-    private fun parseBackups(xml: String, extension: String): List<WebDavBackup> {
+    private fun parseBackups(xml: String, acceptName: (String) -> Boolean): List<WebDavBackup> {
         if (xml.contains("<!DOCTYPE", ignoreCase = true)) throw SyncError("webdav.error_http", "doctype")
         val factory = DocumentBuilderFactory.newInstance()
         factory.isNamespaceAware = true
@@ -148,7 +173,7 @@ internal class WebDavClient(
             fun property(key: String) = properties.firstNotNullOfOrNull { it.child(key) }
             if (property("resourcetype")?.child("collection") != null) return@mapNotNull null
             val name = Uri.decode(href.substringAfterLast('/'))
-            if (!name.endsWith(extension, ignoreCase = true)) return@mapNotNull null
+            if (name.isBlank() || !acceptName(name)) return@mapNotNull null
             val length = property("getcontentlength")?.textContent?.trim()?.toLongOrNull() ?: 0L
             val timestamp = davModifiedTime(property("getlastmodified")?.textContent)
             WebDavBackup(name, timestamp, length, href)
@@ -208,7 +233,12 @@ internal class WebDavClient(
     }
 
     private fun resolve(base: URL, relative: String): URL {
-        val url = base.toURI().resolve(relative).toURL()
+        val uri = try {
+            base.toURI().resolve(relative)
+        } catch (_: IllegalArgumentException) {
+            base.toURI().resolve(encodeWebDavPathSegments(relative))
+        }
+        val url = uri.toURL()
         requireSameOrigin(base, url)
         return url
     }

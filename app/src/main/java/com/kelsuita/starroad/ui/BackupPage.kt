@@ -32,12 +32,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kelsuita.starroad.auto.AutoAssetManager
+import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CurrencyEntity
 import com.kelsuita.starroad.data.db.ImportLogEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.sync.SyncError
 import com.kelsuita.starroad.sync.bill.BillExportWriter
 import com.kelsuita.starroad.sync.bill.ExternalAccountMapStore
 import com.kelsuita.starroad.sync.bill.ExternalBillImporter
@@ -784,6 +786,46 @@ internal fun BackupPage(
                     onClick = {
                         showImageSourceSheet = false
                         imageZipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                    },
+                )
+                BasicComponent(
+                    title = tr("backup.import_lch_images_webdav_title"),
+                    summary = tr("backup.import_lch_images_webdav_summary"),
+                    onClick = {
+                        showImageSourceSheet = false
+                        val db = database ?: return@BasicComponent
+                        val prefs = PreferencesStore(context)
+                        if (!prefs.webDavBackupConfigured()) {
+                            onShowNotice(tr("backup.import_lch_images_webdav_unconfigured"))
+                            onOpenWebDavBackup()
+                            return@BasicComponent
+                        }
+                        scope.launch {
+                            importing = true
+                            progressText = tr("backup.import_lch_images_webdav_listing")
+                            try {
+                                val res = LchImageImporter.importFromWebDav(
+                                    context = context,
+                                    database = db,
+                                    prefs = prefs,
+                                    onProgress = { done, total ->
+                                        scope.launch(Dispatchers.Main) {
+                                            progressText = tr("backup.import_lch_images_webdav_progress", done, total)
+                                        }
+                                    },
+                                )
+                                clearPrivateImageCache()
+                                onImported()
+                                onShowNotice(tr("backup.import_images_done", res.copiedFiles, res.updatedDetails, res.updatedIcons))
+                            } catch (e: SyncError) {
+                                val msg = if (e.arg != null) tr(e.key, e.arg) else tr(e.key)
+                                onShowNotice(msg)
+                            } catch (_: Exception) {
+                                onShowNotice(tr("backup.import_images_failed"))
+                            } finally {
+                                importing = false
+                            }
+                        }
                     },
                 )
             }
