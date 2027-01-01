@@ -196,7 +196,7 @@ class DetailRepository(private val database: StarroadDatabase) {
                     val prev = byAccount[alloc.accountId]
                     val row = DetailEntity(
                         id = prev?.id ?: 0L,
-                        bookId = prev?.bookId ?: form.bookId,
+                        bookId = form.bookId,
                         timeMs = form.timeMs,
                         detailType = form.detailType,
                         source = prev?.source ?: form.source,
@@ -268,6 +268,9 @@ class DetailRepository(private val database: StarroadDatabase) {
                     database.detailDao().softDeleteByIds(listOf(existing.id), nowMs)
                     database.detailDao().softDeleteRefundChildrenForParents(listOf(existing.id), nowMs)
                     database.detailDao().softDeleteRefundDiffChildrenForParents(listOf(existing.id), nowMs)
+                }
+                if (existing != null && existing.bookId != form.bookId) {
+                    ensureSingleBookLink(linkId, nowMs)
                 }
                 if (form.smallTypeId > 0L) database.categoryDao().incrementUseCount(form.smallTypeId)
                 return@withTransaction SaveDetailResult.Success(firstId)
@@ -399,7 +402,7 @@ class DetailRepository(private val database: StarroadDatabase) {
 
             val entity = DetailEntity(
                 id = existing?.id ?: 0L,
-                bookId = existing?.bookId ?: form.bookId,
+                bookId = form.bookId,
                 timeMs = form.timeMs,
                 detailType = form.detailType,
                 source = existing?.source ?: form.source,
@@ -532,6 +535,9 @@ class DetailRepository(private val database: StarroadDatabase) {
             existing?.linkId?.takeIf { it > 0L }?.let { linkCleanupCandidates += it }
             existingCompanion?.linkId?.takeIf { it > 0L }?.let { linkCleanupCandidates += it }
             collapsedOldLinkId.takeIf { it > 0L }?.let { linkCleanupCandidates += it }
+            if (existing != null && existing.bookId != form.bookId && parentLinkId > 0L) {
+                ensureSingleBookLink(parentLinkId, nowMs)
+            }
             for (lid in linkCleanupCandidates) {
                 if (lid == parentLinkId && needsCompanion) continue
                 val active = database.detailDao().getActiveByLinkId(lid)
@@ -589,6 +595,38 @@ class DetailRepository(private val database: StarroadDatabase) {
             if (form.accountId > 0L) database.accountDao().updateRecentUse(form.accountId, nowMs)
             if (form.smallTypeId > 0L) database.categoryDao().incrementUseCount(form.smallTypeId)
             SaveDetailResult.Success(savedId)
+        }
+    }
+
+    private suspend fun ensureSingleBookLink(linkId: Long, nowMs: Long) {
+        if (linkId <= 0L) return
+        val active = database.detailDao().getActiveByLinkId(linkId)
+        val groups = active.groupBy { it.bookId }
+        if (groups.size <= 1) {
+            if (active.size < 2) {
+                if (active.isNotEmpty()) {
+                    database.detailDao().clearLinkIdForIds(active.map { it.id }, nowMs)
+                }
+                database.detailDao().deleteLinkById(linkId)
+            }
+            return
+        }
+        val linkName = database.detailDao().getAllLinks().firstOrNull { it.id == linkId }?.name
+        val ordered = groups.entries.sortedWith(
+            compareByDescending<Map.Entry<Long, List<DetailEntity>>> { it.value.size }
+                .thenBy { it.key },
+        )
+        for ((_, rows) in ordered.drop(1)) {
+            if (rows.size >= 2) {
+                val newLinkId = database.detailDao().insertLink(DetailLinkEntity(name = linkName))
+                rows.forEach { row ->
+                    database.detailDao().updateDetail(row.copy(linkId = newLinkId, lastUpdateTimeMs = nowMs))
+                }
+            } else {
+                rows.forEach { row ->
+                    database.detailDao().updateDetail(row.copy(linkId = 0L, lastUpdateTimeMs = nowMs))
+                }
+            }
         }
     }
 
