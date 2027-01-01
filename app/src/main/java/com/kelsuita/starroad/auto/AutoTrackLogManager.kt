@@ -169,7 +169,7 @@ object AutoDedupEngine {
         if (candidateLinkIds.isNotEmpty()) {
             val linksById = dao.getAllLinks().associateBy { it.id }
             val groupedMembers = dao.getAllActive()
-                .filter { it.linkId in candidateLinkIds }
+                .filter { it.linkId in candidateLinkIds && it.detailType == detailType }
                 .groupBy { it.linkId }
             for (linkId in candidateLinkIds) {
                 val link = linksById[linkId]
