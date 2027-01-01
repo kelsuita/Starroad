@@ -321,16 +321,18 @@ object BackupArchive {
             fun addCustomIcon(dir: String, raw: String?) {
                 val clean = raw?.trim().orEmpty()
                 val lower = clean.lowercase()
-                if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp")) {
+                if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif") || lower.endsWith(".bmp")) {
                     val rel = if (clean.startsWith("$dir/")) clean else "$dir/$clean"
                     relPaths += rel
                 }
             }
+            snapshot.books.forEach { addCustomIcon("covers", it.icon) }
             snapshot.accounts.forEach { addCustomIcon("account_icons", it.icon) }
             snapshot.members.forEach { addCustomIcon("member_avatars", it.icon) }
             snapshot.shops.forEach { addCustomIcon("shop_icons", it.icon) }
             snapshot.categoryBig.forEach { addCustomIcon("category_icons", it.icon) }
             snapshot.categorySmall.forEach { addCustomIcon("category_icons", it.icon) }
+            snapshot.budgetItems.forEach { addCustomIcon("budget_icons", it.icon) }
 
             for (rel in relPaths.take(MAX_IMAGES)) {
                 if (!isSafeRelativePath(rel)) continue
@@ -607,7 +609,8 @@ object BackupArchive {
             rel.startsWith("account_icons/") ||
             rel.startsWith("member_avatars/") ||
             rel.startsWith("shop_icons/") ||
-            rel.startsWith("category_icons/")
+            rel.startsWith("category_icons/") ||
+            rel.startsWith("budget_icons/")
     }
 
     private fun sha256Hex(value: String): String =

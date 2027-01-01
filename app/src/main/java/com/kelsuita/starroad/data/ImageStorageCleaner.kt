@@ -3,6 +3,8 @@ package com.kelsuita.starroad.data
 import android.content.Context
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.AppConfigEntity
+import com.kelsuita.starroad.data.db.BookEntity
+import com.kelsuita.starroad.data.db.BudgetItemEntity
 import com.kelsuita.starroad.data.db.CategoryBigEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.DetailEntity
@@ -18,7 +20,16 @@ import kotlinx.coroutines.withContext
  * Pure path-matching helpers are kept JVM-testable with zero Android dependencies.
  */
 internal object ImageStorageCleaner {
-    private val MANAGED_DIRS = listOf("covers", "images", "bill_images", "account_icons", "member_avatars", "shop_icons", "category_icons")
+    private val MANAGED_DIRS = listOf(
+        "covers",
+        "images",
+        "bill_images",
+        "account_icons",
+        "member_avatars",
+        "shop_icons",
+        "category_icons",
+        "budget_icons",
+    )
 
     fun isManagedImagePath(relPath: String): Boolean {
         if (relPath.isBlank() || relPath.startsWith("/") || relPath.contains("..") || relPath.contains("\\")) {
@@ -41,6 +52,8 @@ internal object ImageStorageCleaner {
         shops: List<ShopEntity> = emptyList(),
         bigCategories: List<CategoryBigEntity> = emptyList(),
         smallCategories: List<CategorySmallEntity> = emptyList(),
+        books: List<BookEntity> = emptyList(),
+        budgetItems: List<BudgetItemEntity> = emptyList(),
     ): Set<String> {
         val refs = LinkedHashSet<String>()
         for (entry in appConfigs) {
@@ -57,16 +70,18 @@ internal object ImageStorageCleaner {
         fun addIcon(dir: String, raw: String?) {
             val clean = raw?.trim().orEmpty()
             val lower = clean.lowercase()
-            if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp")) {
+            if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png") || lower.endsWith(".webp") || lower.endsWith(".gif") || lower.endsWith(".bmp")) {
                 val candidate = if (clean.startsWith("$dir/")) clean else "$dir/$clean"
                 if (isManagedImagePath(candidate)) refs += candidate
             }
         }
+        books.forEach { addIcon("covers", it.icon) }
         accounts.forEach { addIcon("account_icons", it.icon) }
         members.forEach { addIcon("member_avatars", it.icon) }
         shops.forEach { addIcon("shop_icons", it.icon) }
         bigCategories.forEach { addIcon("category_icons", it.icon) }
         smallCategories.forEach { addIcon("category_icons", it.icon) }
+        budgetItems.forEach { addIcon("budget_icons", it.icon) }
         return refs
     }
 
@@ -87,12 +102,14 @@ internal object ImageStorageCleaner {
     ): Int = withContext(Dispatchers.IO) {
         val configs = database.appConfigDao().getAll()
         val details = database.detailDao().getAllDetails()
+        val books = database.bookDao().getAll()
         val accounts = database.accountDao().getAllAccounts()
         val members = database.memberDao().getAll()
         val shops = database.shopDao().getAll()
         val bigs = database.categoryDao().getAllBig()
         val smalls = database.categoryDao().getAllSmall()
-        val referenced = collectReferencedPaths(configs, details, accounts, members, shops, bigs, smalls)
+        val budgets = database.budgetDao().getAllItems()
+        val referenced = collectReferencedPaths(configs, details, accounts, members, shops, bigs, smalls, books, budgets)
 
         val existing = ArrayList<String>()
         for (dirName in MANAGED_DIRS) {
