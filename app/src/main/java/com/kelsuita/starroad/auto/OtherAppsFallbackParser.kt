@@ -459,6 +459,14 @@ internal object OtherAppsFallbackParser {
                         }
                         cand = sb.toString()
                     }
+                    val nextParen = list.getOrNull(idx + 1)
+                    if (nextParen != null &&
+                        ((nextParen.startsWith("(") && nextParen.endsWith(")")) ||
+                            (nextParen.startsWith("（") && nextParen.endsWith("）")))
+                    ) {
+                        cand = "$cand $nextParen"
+                        idx += 1
+                    }
                     val normalized = normalizeDouyinAccount(cand)
                     if (!normalized.isNullOrBlank()) {
                         if (targetAccountMode) {
@@ -541,7 +549,13 @@ internal object OtherAppsFallbackParser {
             clipped.startsWith("抖音支付 (") && clipped.endsWith(")") && clipped.length > 7 ->
                 clipped.substring(6, clipped.length - 1).trim()
 
+            clipped.startsWith("抖音支付 （") && clipped.endsWith("）") && clipped.length > 7 ->
+                clipped.substring(6, clipped.length - 1).trim()
+
             clipped.startsWith("抖音支付(") && clipped.endsWith(")") && clipped.length > 6 ->
+                clipped.substring(5, clipped.length - 1).trim()
+
+            clipped.startsWith("抖音支付（") && clipped.endsWith("）") && clipped.length > 6 ->
                 clipped.substring(5, clipped.length - 1).trim()
 
             clipped.startsWith("抖音支付-") -> clipped.removePrefix("抖音支付-").trim()
@@ -574,11 +588,15 @@ internal object OtherAppsFallbackParser {
         if (pkg != "com.jingdong.app.mall" && pkg != "com.jd.waimai") return false
         if (list.size < 3) return false
         val isCompleteAct = act.endsWith("CashierCompleteActivity") || act.endsWith("CashierUserContentCompleteActivity")
-        val hasPayCue = list.q("付款成功") || list.q("支付成功") || list.q("下单成功")
-        if (list.w("查看订单") && (list[0] == "订单编号" || isCompleteAct || hasPayCue)) {
-            return isCompleteAct || hasPayCue
+        if (isCompleteAct) return true
+        if (isJdBillScene(list) ||
+            list.w("订单详情") || list.w("订单跟踪") ||
+            list.q("实付款") || list.q("应付款") ||
+            list.q("对此订单有疑问") || list.q("对此账单有疑问")
+        ) {
+            return false
         }
-        return (isCompleteAct || (hasPayCue && !list.w("账单详情")))
+        return list.q("付款成功") || list.q("支付成功") || list.q("下单成功")
     }
 
     private fun isJdBillScene(list: List<String>): Boolean {
@@ -879,7 +897,7 @@ internal object OtherAppsFallbackParser {
 
     private fun parseMeituan(pkg: String, list: List<String>): A11yRuleEngine.MatchResult? {
         if (!isMeituanScene(list)) return null
-        val isFastPayResult = list.D("账单详情") && list.D("单号") && list.D("交易详情") &&
+        val isFastPayResult = list.D("账单详情") && !list.q("单号") && list.D("交易详情") &&
             (list.q("支付成功") || list.q("交易成功") || list.w("还款成功"))
         val model = if (isFastPayResult) parseMeituanPayResult(list) else parseMeituanBill(list)
         return model?.toMatchResult(
@@ -1008,7 +1026,7 @@ internal object OtherAppsFallbackParser {
                         model.setAmount(v)
                         if (prev2.contains("+")) {
                             model.detailType = 1
-                            if (model.account2.isNullOrBlank()) model.account2 = "美团零钱"
+                            if (model.account.isNullOrBlank()) model.account = "美团零钱"
                         } else {
                             if (model.account.isNullOrBlank()) model.account = "美团零钱"
                         }
@@ -1125,7 +1143,8 @@ internal object OtherAppsFallbackParser {
                 }
 
                 s == "退款至" && hasNext -> {
-                    model.account2 = list[i + 1]
+                    model.detailType = 1
+                    model.account = list[i + 1]
                     i += 2
                     continue
                 }
@@ -1514,12 +1533,15 @@ internal object OtherAppsFallbackParser {
 
                 // S3: 收款钱包
                 s.startsWith("收款钱包") -> {
+                    val v = if (s == "收款钱包" && hasNext) {
+                        normalizeWalletToken(list[i + 1])
+                    } else {
+                        normalizeWalletToken(s.removePrefix("收款钱包").trim())
+                    }
+                    if (model.detailType == 1) model.account = v else model.account2 = v
                     if (s == "收款钱包" && hasNext) {
-                        model.account2 = normalizeWalletToken(list[i + 1])
                         i += 2
                         continue
-                    } else {
-                        model.account2 = normalizeWalletToken(s.removePrefix("收款钱包").trim())
                     }
                 }
 
@@ -1536,7 +1558,8 @@ internal object OtherAppsFallbackParser {
                     if (!v.endsWith("元") && v.contains(' ')) {
                         v = v.substringBefore(' ')
                     }
-                    model.account2 = v
+                    model.detailType = 1
+                    model.account = v
                     i += consumed
                     continue
                 }
@@ -1556,12 +1579,15 @@ internal object OtherAppsFallbackParser {
 
                 // S5: 收款方式
                 s.startsWith("收款方式") -> {
+                    val v = if (s == "收款方式" && hasNext) {
+                        normalizeWalletToken(list[i + 1])
+                    } else {
+                        normalizeWalletToken(s.removePrefix("收款方式").trim())
+                    }
+                    if (model.detailType == 1) model.account = v else model.account2 = v
                     if (s == "收款方式" && hasNext) {
-                        model.account2 = normalizeWalletToken(list[i + 1])
                         i += 2
                         continue
-                    } else {
-                        model.account2 = normalizeWalletToken(s.removePrefix("收款方式").trim())
                     }
                 }
 

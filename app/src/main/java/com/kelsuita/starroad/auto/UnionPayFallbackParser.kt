@@ -123,9 +123,6 @@ internal object UnionPayFallbackParser {
                         }
                     }
                     model.account = acc
-                    if (model.hasAmount) {
-                        return finalizeUnionPay(model)
-                    }
                     i += consumed
                     continue
                 }
@@ -287,6 +284,7 @@ internal object UnionPayFallbackParser {
                         val v = extractFirstNumber(prev)
                         if (isValidAmount(v)) {
                             model.setAmount(v!!)
+                            model.detailType = 2
                             model.shop = "云闪付转账"
                         }
                     }
@@ -365,7 +363,7 @@ internal object UnionPayFallbackParser {
                 }
 
                 (s == "信用卡号" || s == "信用卡卡号" || s == "收款方式" || s == "收款卡" || s == "收款卡号") && hasNext -> {
-                    if (s == "收款卡" && model.detailType == 1) {
+                    if ((s == "收款卡" || s == "收款方式" || s == "收款卡号") && model.detailType == 1) {
                         model.account = list[i + 1]
                     } else {
                         model.account2 = list[i + 1]
