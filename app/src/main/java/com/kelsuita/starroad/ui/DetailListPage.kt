@@ -84,6 +84,7 @@ import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.PeriodRange
+import com.kelsuita.starroad.domain.TagCodec
 import java.io.File
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -963,7 +964,7 @@ internal fun DetailListRow(
     val imagePaths = remember(detail.img) { parseDetailImagePaths(detail.img) }
     val tagList = remember(detail.tagName, style.showTag) {
         if (!style.showTag || detail.tagName.isNullOrBlank()) emptyList()
-        else detail.tagName.split(",", "、").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        else TagCodec.splitTagNames(detail.tagName).distinct()
     }
 
     // Line 2 left: time · member · shop [· account flow on account detail] [· inline remark when !remarkSingleLine] (Xiaoxing tv_date)

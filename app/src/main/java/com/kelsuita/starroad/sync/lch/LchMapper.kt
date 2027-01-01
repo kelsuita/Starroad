@@ -42,6 +42,7 @@ import com.kelsuita.starroad.data.db.TemplateEntity
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.HomeMetric
 import com.kelsuita.starroad.domain.Money
+import com.kelsuita.starroad.domain.TagCodec
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -753,19 +754,23 @@ object LchMapper {
 
             val relTagIds = detailTagRel[id].orEmpty()
             val rawTagName = r.str("tagName")
-            val resolvedTagId = relTagIds.firstOrNull()
-                ?: if (!rawTagName.isNullOrBlank()) tagLookup[bookId to rawTagName] ?: 0L else 0L
+            val parsedRawNames = TagCodec.splitTagNames(rawTagName)
+            val effectiveTagIds = if (relTagIds.isNotEmpty()) {
+                relTagIds
+            } else {
+                parsedRawNames.mapNotNull { n -> tagLookup[bookId to n] }.distinct()
+            }
+            val resolvedTagId = effectiveTagIds.firstOrNull() ?: 0L
             val resolvedTagName = when {
-                !rawTagName.isNullOrBlank() -> rawTagName
-                relTagIds.isNotEmpty() -> relTagIds
+                parsedRawNames.isNotEmpty() -> parsedRawNames.distinct().joinToString(",")
+                effectiveTagIds.isNotEmpty() -> effectiveTagIds
                     .mapNotNull { tid -> tagById[tid]?.name?.takeIf { it.isNotBlank() } }
-                    .joinToString("、")
+                    .distinct()
+                    .joinToString(",")
                     .ifBlank { null }
                 else -> null
             }
-            val resolvedTagIdsCsv = relTagIds.joinToString(",").ifEmpty {
-                if (resolvedTagId > 0L) resolvedTagId.toString() else ""
-            }.ifEmpty { null }
+            val resolvedTagIdsCsv = TagCodec.encodeTagIds(effectiveTagIds)
 
             val rawMemberAmount = r.str("memberAmount")
             val relMemberIds = detailMemberRel[id].orEmpty()
