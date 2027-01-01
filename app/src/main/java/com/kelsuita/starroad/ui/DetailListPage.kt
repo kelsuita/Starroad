@@ -1039,22 +1039,11 @@ internal fun DetailListRow(
     val showImageMaskIcon = imagePaths.isNotEmpty() && !style.showImage
     val hasBorrowDue = detail.detailType == 3 && detail.borrowDateMs > 0L
 
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val iconCount = listOf(showCycleIcon, showImageMaskIcon, isLinked).count { it }
-        val columnWidthPx = constraints.maxWidth - with(LocalDensity.current) { (32 + 36 + 12).dp.roundToPx() }
-        val tagsFitBeside = if (style.tagBesideCategory && tagList.isNotEmpty()) {
-            detailTagsFitBesideCategory(
-                columnWidthPx = columnWidthPx,
-                title = title,
-                tagList = tagList,
-                amtText = amtText,
-                rawAmtText = rawAmtText,
-                discountPillText = discountPillText,
-                iconCount = iconCount,
-            )
-        } else {
-            false
-        }
+    val needsInlineTagMeasure = style.tagBesideCategory && tagList.isNotEmpty()
+    val iconCount = listOf(showCycleIcon, showImageMaskIcon, isLinked).count { it }
+
+    @Composable
+    fun RowContent(tagsFitBeside: Boolean) {
         val inlineTags: List<String> = if (tagsFitBeside) tagList else emptyList()
         val overflowTags: List<String> = when {
             !style.tagBesideCategory -> tagList
@@ -1271,6 +1260,24 @@ internal fun DetailListRow(
             }
         }
     }
+
+    if (needsInlineTagMeasure) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val columnWidthPx = constraints.maxWidth - with(LocalDensity.current) { (32 + 36 + 12).dp.roundToPx() }
+            val tagsFitBeside = detailTagsFitBesideCategory(
+                columnWidthPx = columnWidthPx,
+                title = title,
+                tagNames = tagList,
+                amtText = amtText,
+                rawAmtText = rawAmtText,
+                discountPillText = discountPillText,
+                iconCount = iconCount,
+            )
+            RowContent(tagsFitBeside = tagsFitBeside)
+        }
+    } else {
+        RowContent(tagsFitBeside = false)
+    }
 }
 
 /**
@@ -1281,7 +1288,7 @@ internal fun DetailListRow(
 private fun detailTagsFitBesideCategory(
     columnWidthPx: Int,
     title: String,
-    tagList: List<String>,
+    tagNames: List<String>,
     amtText: String,
     rawAmtText: String?,
     discountPillText: String?,
@@ -1290,39 +1297,50 @@ private fun detailTagsFitBesideCategory(
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
     val titleStyle = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium)
+    val rawAmtStyle = MiuixTheme.textStyles.footnote1.copy(textDecoration = TextDecoration.LineThrough)
     val pillTextStyle = MiuixTheme.textStyles.footnote2.copy(
         fontSize = 10.sp,
         fontWeight = FontWeight.Medium,
     )
-    fun widthOf(text: String, style: TextStyle): Int =
-        textMeasurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+    return remember(
+        columnWidthPx,
+        title,
+        tagNames,
+        amtText,
+        rawAmtText,
+        discountPillText,
+        iconCount,
+        titleStyle,
+        rawAmtStyle,
+        pillTextStyle,
+        density,
+    ) {
+        fun widthOf(text: String, style: TextStyle): Int =
+            textMeasurer.measure(text, style, maxLines = 1, softWrap = false).size.width
 
-    val gap4 = with(density) { 4.dp.toPx() }
-    val gap5 = with(density) { 5.dp.toPx() }
-    val gap8 = with(density) { 8.dp.toPx() }
-    val pillHorizontalPadding = with(density) { 10.dp.toPx() }
-    val iconWidth = with(density) { 14.dp.toPx() }
-    val safetyMargin = with(density) { 2.dp.toPx() }
+        val gap4 = with(density) { 4.dp.toPx() }
+        val gap5 = with(density) { 5.dp.toPx() }
+        val gap8 = with(density) { 8.dp.toPx() }
+        val pillHorizontalPadding = with(density) { 10.dp.toPx() }
+        val iconWidth = with(density) { 14.dp.toPx() }
+        val safetyMargin = with(density) { 2.dp.toPx() }
 
-    val rawAmtWidth = if (rawAmtText != null) {
-        widthOf(rawAmtText, MiuixTheme.textStyles.footnote1.copy(textDecoration = TextDecoration.LineThrough))
-    } else {
-        0
+        val rawAmtWidth = if (rawAmtText != null) widthOf(rawAmtText, rawAmtStyle) else 0
+        val amountRowWidth = widthOf(amtText, titleStyle) + rawAmtWidth +
+            if (rawAmtText != null) gap5 else 0f
+        val discountWidth = if (discountPillText != null) {
+            widthOf(discountPillText, pillTextStyle) + pillHorizontalPadding
+        } else {
+            0f
+        }
+        val fixedCount = iconCount + if (discountPillText != null) 1 else 0
+        val fixedWidth = discountWidth + iconWidth * iconCount
+        val tagsWidth = tagNames.sumOf { (widthOf("#$it", pillTextStyle) + pillHorizontalPadding).toDouble() }.toFloat()
+        val titleWidth = widthOf(title, titleStyle)
+        val leftRowWidth = columnWidthPx - gap8 - amountRowWidth
+        val neededWidth = titleWidth + fixedWidth + tagsWidth + gap4 * (fixedCount + tagNames.size)
+        neededWidth + safetyMargin <= leftRowWidth
     }
-    val amountRowWidth = widthOf(amtText, titleStyle) + rawAmtWidth +
-        if (rawAmtText != null) gap5 else 0f
-    val discountWidth = if (discountPillText != null) {
-        widthOf(discountPillText, pillTextStyle) + pillHorizontalPadding
-    } else {
-        0f
-    }
-    val fixedCount = iconCount + if (discountPillText != null) 1 else 0
-    val fixedWidth = discountWidth + iconWidth * iconCount
-    val tagsWidth = tagList.sumOf { (widthOf("#$it", pillTextStyle) + pillHorizontalPadding).toDouble() }.toFloat()
-    val titleWidth = widthOf(title, titleStyle)
-    val leftRowWidth = columnWidthPx - gap8 - amountRowWidth
-    val neededWidth = titleWidth + fixedWidth + tagsWidth + gap4 * (fixedCount + tagList.size)
-    return neededWidth + safetyMargin <= leftRowWidth
 }
 
 @Composable
