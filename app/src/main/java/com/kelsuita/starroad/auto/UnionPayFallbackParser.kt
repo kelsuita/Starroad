@@ -499,6 +499,8 @@ internal object UnionPayFallbackParser {
 
             if (s.contains("地铁") || s.contains("轨道")) {
                 if (model.shop.isNullOrBlank()) model.shop = "地铁"
+            } else if (s.contains("公交")) {
+                if (model.shop.isNullOrBlank()) model.shop = "公交"
             }
             prevText = s
             i += 1

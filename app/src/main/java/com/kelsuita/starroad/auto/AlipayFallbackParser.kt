@@ -78,6 +78,25 @@ internal object AlipayFallbackParser {
 
     fun isSupportedPackage(pkg: String): Boolean = pkg == ALIPAY_PACKAGE || pkg == MYBANK_PACKAGE
 
+    /**
+     * Detects Alipay NFC "碰一下" / calculating intermediate screens (Xiaoxing `a4.a.z` when `A`
+     * has not settled yet) so [SelectToSpeakService] can schedule a non-blocking delayed rescan.
+     */
+    fun needsTouchPayRescan(snapshot: A11yNodeSnapshot): Boolean {
+        if (snapshot.packageName != ALIPAY_PACKAGE) return false
+        val list = snapshot.effectiveLeafTexts()
+        if (list.isEmpty()) return false
+        val act = snapshot.activityName
+        val isTouchActivity = act.endsWith("NResPageActivity") || act.endsWith("NfcPayActivity")
+        val isTouchCue = (list.q("碰一下") && list.q("安全支付中")) ||
+            (list.w("支付成功") && list.q("计算中")) ||
+            (act.endsWith("MspContainerActivity") && list.q("计算中"))
+        if (!isTouchActivity && !isTouchCue) return false
+        val ready = list.w("支付成功") && !list.q("计算中") &&
+            (list.w("交易方式") || list.w("付款方式") || list.q("碰一下立减") || list.w("完成"))
+        return !ready
+    }
+
     fun parse(
         snapshot: A11yNodeSnapshot,
         session: AlipayFlowSession = AlipayFlowSession(),
@@ -951,6 +970,26 @@ internal object AlipayFallbackParser {
                     }
                     i += 2
                     continue
+                }
+
+                // Ele.me helper x(L, s, i) -> AutoParserBase.a(entity, L[i + 4])
+                s == "饿了么" && i + 4 < list.size && list[i + 1] == "右箭头" -> {
+                    val target = list[i + 4].trim()
+                    if (target.isNotEmpty()) {
+                        model.remark = if (model.remark.isNullOrBlank()) target else "$target-${model.remark}"
+                    }
+                    i += 2
+                    continue
+                }
+
+                // Standalone earnings / redemption semantics (block157 edge alignment)
+                (s == "收益发放" || s == "奖励发放" || s == "余额收益") -> {
+                    if (model.detailType == 0) model.detailType = 1
+                    if (model.shop.isNullOrBlank()) model.shop = s
+                }
+
+                (s.contains("理财赎回") || s.contains("卖出至")) && model.detailType == 0 -> {
+                    model.detailType = 2
                 }
 
                 !model.hasAmount && (s.startsWith("-￥") || s.startsWith("-¥")) && i > 1 && model.detailType == 0 -> {

@@ -382,31 +382,54 @@ internal object OtherAppsFallbackParser {
                     continue
                 }
 
-                (s == "提现申请" || s == "申请手机充值") && i + 2 < list.size -> {
-                    val raw = list[i + 1] + list[i + 2]
-                    val parsed = parseDateTime(raw, "yyyy-MM-dd HH:mm", "yyyy-MM-ddHH:mm", "yyyy-MM-dd HH:mm:ss")
+                (s == "提现申请" || s == "申请手机充值") && hasNext -> {
+                    val single = list[i + 1]
+                    var parsed = parseDateTime(single, "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm")
+                    var consumed = 2
+                    var raw = single
+                    if (parsed <= 0L && i + 2 < list.size) {
+                        val joined = list[i + 1] + list[i + 2]
+                        val spaced = "${list[i + 1]} ${list[i + 2]}"
+                        parsed = parseDateTime(spaced, "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm")
+                            .takeIf { it > 0L }
+                            ?: parseDateTime(joined, "yyyy-MM-dd HH:mm", "yyyy-MM-ddHH:mm", "yyyy-MM-dd HH:mm:ss")
+                        if (parsed > 0L) {
+                            raw = spaced
+                            consumed = 3
+                        }
+                    }
                     if (parsed > 0L) {
                         model.timeMillis = parsed
                         model.timeRaw = raw
                     }
-                    i += 3
+                    i += consumed
                     continue
                 }
 
-                model.timeMillis <= 0L && i + 2 < list.size && (
+                model.timeMillis <= 0L && hasNext && (
                     (s.length == 4 && s.endsWith("时间")) ||
                         s.endsWith("下单成功") ||
                         s == "发起话费充值" ||
                         s.endsWith("退款处理中") ||
                         s == "提交银行处理"
                     ) -> {
-                    val raw = "${list[i + 1]} ${list[i + 2]}"
-                    val parsed = parseDateTime(raw, "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm")
+                    val single = list[i + 1]
+                    var parsed = parseDateTime(single, "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm")
+                    var consumed = 2
+                    var raw = single
+                    if (parsed <= 0L && i + 2 < list.size) {
+                        val spaced = "${list[i + 1]} ${list[i + 2]}"
+                        parsed = parseDateTime(spaced, "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm")
+                        if (parsed > 0L) {
+                            raw = spaced
+                            consumed = 3
+                        }
+                    }
                     if (parsed > 0L) {
                         model.timeMillis = parsed
                         model.timeRaw = raw
                     }
-                    i += 3
+                    i += consumed
                     continue
                 }
 
@@ -450,7 +473,7 @@ internal object OtherAppsFallbackParser {
                             model.account2 = "抖音月付"
                             model.remark = model.shop
                         }
-                    } else if (s == "退款方式") {
+                    } else if (s == "退款方式" || s == "赔付方式" || s == "赔付途径") {
                         model.detailType = 1
                     }
                     i = idx + 1
@@ -1015,7 +1038,12 @@ internal object OtherAppsFallbackParser {
                                 "信用卡还款" -> model.detailType = 2
                             }
                         }
-                        if (prev.contains("+") || s.contains("退款")) model.detailType = 1
+                        if (prev.contains("+") || s.contains("退款")) {
+                            model.detailType = 1
+                            if (s.contains("退款")) model.shop = "退款"
+                        } else if (s == "先用后付自动扣款成功" && model.account.isNullOrBlank()) {
+                            model.account = "先用后付"
+                        }
                     }
                 }
 
@@ -1085,6 +1113,11 @@ internal object OtherAppsFallbackParser {
                             model.account = "美团零钱"
                             if (v.startsWith("提现至")) model.account2 = v.removePrefix("提现至").trim()
                             model.remark = "美团零钱$v"
+                        }
+
+                        v == "信用卡还款" -> {
+                            model.detailType = 2
+                            model.shop = "信用卡还款"
                         }
                     }
                     i += 2
