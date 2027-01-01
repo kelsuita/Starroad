@@ -84,7 +84,6 @@ import com.kelsuita.starroad.domain.DetailFilterCriteria
 import com.kelsuita.starroad.domain.DetailFilterEngine
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.PeriodRange
-import com.kelsuita.starroad.domain.TagCodec
 import java.io.File
 import java.text.SimpleDateFormat
 import java.time.Instant
@@ -962,10 +961,12 @@ internal fun DetailListRow(
         if (style.showMember) parseDetailMemberNames(detail.memberAmount, memberNames) else emptyList()
     }
     val imagePaths = remember(detail.img) { parseDetailImagePaths(detail.img) }
-    val tagList = remember(detail.tagName, style.showTag) {
-        if (!style.showTag || detail.tagName.isNullOrBlank()) emptyList()
-        else TagCodec.splitTagNames(detail.tagName).distinct()
+    val tagColorRegistry = LocalTagColorRegistry.current
+    val tagList = remember(detail.bookId, detail.tagId, detail.tagIds, detail.tagName, style.showTag, tagColorRegistry) {
+        if (!style.showTag) emptyList()
+        else tagColorRegistry.resolveForDetail(detail)
     }
+    val tagNames = remember(tagList) { tagList.map { it.name } }
 
     // Line 2 left: time · member · shop [· account flow on account detail] [· inline remark when !remarkSingleLine] (Xiaoxing tv_date)
     val leftMeta = buildList {
@@ -1045,8 +1046,8 @@ internal fun DetailListRow(
 
     @Composable
     fun RowContent(tagsFitBeside: Boolean) {
-        val inlineTags: List<String> = if (tagsFitBeside) tagList else emptyList()
-        val overflowTags: List<String> = when {
+        val inlineTags: List<ResolvedTagPill> = if (tagsFitBeside) tagList else emptyList()
+        val overflowTags: List<ResolvedTagPill> = when {
             !style.tagBesideCategory -> tagList
             tagsFitBeside -> emptyList()
             else -> tagList
@@ -1125,8 +1126,8 @@ internal fun DetailListRow(
                         if (inlineTags.isNotEmpty()) {
                             inlineTags.forEach { tag ->
                                 DetailMetaPill(
-                                    text = "#$tag",
-                                    color = MiuixTheme.colorScheme.primary,
+                                    text = "#${tag.name}",
+                                    color = TagColorPalette.resolve(tag.colorValue),
                                 )
                             }
                         }
@@ -1222,8 +1223,8 @@ internal fun DetailListRow(
                         }
                         overflowTags.forEach { tag ->
                             DetailMetaPill(
-                                text = "#$tag",
-                                color = MiuixTheme.colorScheme.primary,
+                                text = "#${tag.name}",
+                                color = TagColorPalette.resolve(tag.colorValue),
                             )
                         }
                         if (detail.bx == 1 || detail.bx == 2) {
@@ -1268,7 +1269,7 @@ internal fun DetailListRow(
             val tagsFitBeside = detailTagsFitBesideCategory(
                 columnWidthPx = columnWidthPx,
                 title = title,
-                tagNames = tagList,
+                tagNames = tagNames,
                 amtText = amtText,
                 rawAmtText = rawAmtText,
                 discountPillText = discountPillText,

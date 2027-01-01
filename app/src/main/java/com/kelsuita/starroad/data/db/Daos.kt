@@ -413,6 +413,9 @@ interface TagDao {
     @Query("SELECT * FROM tag WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     fun observeActive(bookId: Long): Flow<List<TagEntity>>
 
+    @Query("SELECT * FROM tag ORDER BY sort_order ASC, id ASC")
+    fun observeAll(): Flow<List<TagEntity>>
+
     @Query("SELECT * FROM tag WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TagEntity?
 

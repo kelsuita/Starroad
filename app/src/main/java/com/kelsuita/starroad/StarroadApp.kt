@@ -136,6 +136,8 @@ import com.kelsuita.starroad.ui.LocalDividerConfig
 import com.kelsuita.starroad.ui.LocalGlassRailState
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.LocalRailInset
+import com.kelsuita.starroad.ui.LocalTagColorRegistry
+import com.kelsuita.starroad.ui.TagColorRegistry
 import com.kelsuita.starroad.ui.MochiSideNavigationRail
 import com.kelsuita.starroad.ui.PreferenceFlash
 import com.kelsuita.starroad.ui.QuickSyncConflictDialog
@@ -626,6 +628,7 @@ internal fun StarroadApp(
     val currenciesList by remember(database) { database.currencyDao().observeActive() }.collectAsState(emptyList())
     val accounts by remember(database) { database.accountDao().observeActiveAccounts() }.collectAsState(emptyList())
     val allAccounts by remember(database) { database.accountDao().observeAllAccounts() }.collectAsState(emptyList())
+    val allTags by remember(database) { database.tagDao().observeAll() }.collectAsState(emptyList())
     val accountGroups by remember(database) { database.accountDao().observeActiveGroups() }.collectAsState(emptyList())
     val allDetails by remember(database) { database.detailDao().observeAllActive() }.collectAsState(emptyList())
     val cyclePlans by remember(database) { database.cyclePlanDao().observeActive() }.collectAsState(emptyList())
@@ -640,6 +643,7 @@ internal fun StarroadApp(
 
     val configMap = remember(configEntries) { configEntries.associate { it.key to it.value } }
     val allAccountNames = remember(allAccounts) { allAccounts.associate { it.id to it.name } }
+    val tagColorRegistry = remember(allTags) { TagColorRegistry(allTags) }
     val reconciledIds = remember(configMap["detail_reconciled_ids"]) {
         configMap["detail_reconciled_ids"]
             ?.split(",")
@@ -959,6 +963,7 @@ internal fun StarroadApp(
         LocalGlassRailState provides (if (wideLayout && useGlassRail) glassRailState else null),
         LocalRailInset provides contentRailInset,
         LocalAccountNames provides allAccountNames,
+        LocalTagColorRegistry provides tagColorRegistry,
         LocalDividerConfig provides displaySettings.dataDisplay.dividers,
     ) {
         // Compose RootBackCoordinator before Scaffold/NavDisplay so page-local overlays/sheets and
