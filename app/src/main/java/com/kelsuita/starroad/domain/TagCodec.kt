@@ -7,7 +7,7 @@ import com.kelsuita.starroad.data.db.DetailEntity
  * and legacy `IdListConvert` (`"[1]#[2]"`) representations.
  */
 object TagCodec {
-    private val SPLIT_REGEX = Regex("""[,，、;；\s]+""")
+    private val SPLIT_REGEX = Regex("""[,，、;；]+""")
     private val ID_SPLIT_REGEX = Regex("""[,，、;；\s#\[\]]+""")
 
     fun splitTagNames(raw: String?): List<String> {

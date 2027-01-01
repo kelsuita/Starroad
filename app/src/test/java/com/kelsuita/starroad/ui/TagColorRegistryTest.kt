@@ -97,4 +97,44 @@ class TagColorRegistryTest {
             pills,
         )
     }
+
+    @Test
+    fun preservesTagNamesContainingSpacesWithoutSplitting() {
+        val registry = TagColorRegistry(
+            listOf(
+                TagEntity(id = 30L, bookId = 1L, name = "Coffee Shop", color = customGreen),
+                TagEntity(id = 31L, bookId = 1L, name = "2026 旅游", color = 4),
+            ),
+        )
+        val byNameOnly = DetailEntity(
+            id = 4L,
+            bookId = 1L,
+            timeMs = 1_700_000_000_000L,
+            detailType = 0,
+            amountCents = 4200L,
+            tagName = "Coffee Shop， 2026 旅游",
+        )
+        assertEquals(
+            listOf(
+                ResolvedTagPill(name = "Coffee Shop", colorValue = customGreen),
+                ResolvedTagPill(name = "2026 旅游", colorValue = 4),
+            ),
+            registry.resolveForDetail(byNameOnly),
+        )
+
+        val byExplicitIds = DetailEntity(
+            id = 5L,
+            bookId = 1L,
+            timeMs = 1_700_000_000_000L,
+            detailType = 0,
+            amountCents = 4200L,
+            tagId = 30L,
+            tagName = "Coffee Shop",
+            tagIds = "30",
+        )
+        assertEquals(
+            listOf(ResolvedTagPill(name = "Coffee Shop", colorValue = customGreen)),
+            registry.resolveForDetail(byExplicitIds),
+        )
+    }
 }

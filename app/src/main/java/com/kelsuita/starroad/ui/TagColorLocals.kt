@@ -30,6 +30,9 @@ internal class TagColorRegistry(allTags: List<TagEntity>) {
 
     fun resolveForDetail(detail: DetailEntity): List<ResolvedTagPill> {
         val idTags = TagCodec.detailTagIds(detail).mapNotNull { byId[it] }
+        if (!detail.tagIds.isNullOrBlank() && idTags.isNotEmpty()) {
+            return idTags.distinctBy { it.name }.map { ResolvedTagPill(it.name, it.color) }
+        }
         val splitNames = TagCodec.splitTagNames(detail.tagName).distinct()
         if (idTags.isNotEmpty() && idTags.size >= splitNames.size) {
             return idTags.distinctBy { it.name }.map { ResolvedTagPill(it.name, it.color) }
