@@ -121,6 +121,7 @@ data class A11yRule(
         const val TX_TYPE_INCOME = 1
         const val TX_TYPE_AUTO = 2
         const val TX_TYPE_TRANSFER = 3
+        const val TX_TYPE_BORROW = 4
 
         val DEFAULT_TRANSFER_KEYWORDS = listOf(
             "零钱提现", "零钱充值", "信用卡还款", "还花呗", "还白条",

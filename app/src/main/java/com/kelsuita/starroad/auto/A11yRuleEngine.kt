@@ -43,7 +43,8 @@ object A11yRuleEngine {
         val shopName: String = "",
         val preferentialCents: Long = 0L,
         val handlingFeeCents: Long = 0L,
-        val outIncludeHandlingFee: Boolean = true
+        val outIncludeHandlingFee: Boolean = true,
+        val interestCents: Long = 0L
     )
 
     data class TestResult(

@@ -44,6 +44,23 @@ object AutoTransferEnhancer {
             append(' ')
             append(initialTargetAssetText)
         }
+        // Preserve explicit borrow/lend detailType = 3 (e.g. Alipay 备用金还款 / 放款成功) while
+        // still resolving target account if provided.
+        if (initialDetailType == 3) {
+            val otherAccounts = accounts.filter { it.isDeleted == 0 && it.id != sourceAccountId }
+            val matchedTargetId = if (initialTargetAssetText.isNotBlank()) {
+                AutoAssetManager.matchAccountId(context, pkg, initialTargetAssetText, otherAccounts)
+                    .takeIf { it > 0L && it != sourceAccountId } ?: 0L
+            } else {
+                0L
+            }
+            return EnhancedResult(
+                detailType = 3,
+                targetAssetText = initialTargetAssetText,
+                matchedTargetAccountId = matchedTargetId,
+            )
+        }
+
         val isTransferByKeyword = initialDetailType == 2 ||
             TRANSFER_KEYWORDS.any { combined.contains(it) } ||
             screenTexts.any { t -> TRANSFER_KEYWORDS.any { kw -> t.contains(kw) } }
