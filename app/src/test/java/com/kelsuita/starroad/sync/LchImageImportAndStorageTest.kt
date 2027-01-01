@@ -14,7 +14,7 @@ class LchImageImportAndStorageTest {
     @Test
     fun encodesUtf8WebDavFolderPathSegmentsProperly() {
         assertEquals(
-            "%E5%B0%8F%E6%98%9F%E8%AE%B0%E8%B4%A6%E5%A4%87/%E8%B4%A6%E5%8D%95%E5%9B%BE%E7%89%87/",
+            "%E5%B0%8F%E6%98%9F%E8%AE%B0%E8%B4%A6%E5%A4%87%E4%BB%BD/%E8%B4%A6%E5%8D%95%E5%9B%BE%E7%89%87/",
             encodeWebDavPathSegments("小星记账备份/账单图片/"),
         )
         assertEquals("Starroad/", encodeWebDavPathSegments("Starroad/"))
