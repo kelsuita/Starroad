@@ -1,5 +1,6 @@
 package com.kelsuita.starroad.auto
 
+import com.kelsuita.starroad.domain.AccountAllocation
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.abs
@@ -85,6 +86,7 @@ internal object AutoParserCommon {
                 handlingFeeCents = feeCents,
                 outIncludeHandlingFee = outIncludeHandlingFee,
                 interestCents = intCents,
+                multiAccountParts = multiAccountParts.toList(),
             )
         }
     }
@@ -156,6 +158,30 @@ internal object AutoParserCommon {
         } else {
             s.replace(" ", "")
         }
+    }
+
+    /**
+     * Resolves parsed `(accountName, cents)` multi-account parts into validated [AccountAllocation]s
+     * matching Starroad's `DetailValidator` constraints (at least 2 distinct matched accounts whose
+     * cents sum exactly to [totalAmountCents]). Returns empty list to fall back to single-account mode
+     * if any account cannot be matched or the split does not sum to [totalAmountCents].
+     */
+    fun resolveMultiAccountAllocations(
+        parts: List<Pair<String, Long>>,
+        totalAmountCents: Long,
+        resolveAccountId: (String) -> Long,
+    ): List<AccountAllocation> {
+        if (parts.size < 2 || totalAmountCents <= 0L) return emptyList()
+        val merged = LinkedHashMap<Long, Long>()
+        for ((name, cents) in parts) {
+            if (cents <= 0L) return emptyList()
+            val accId = resolveAccountId(name.trim())
+            if (accId <= 0L) return emptyList()
+            merged[accId] = (merged[accId] ?: 0L) + cents
+        }
+        if (merged.size < 2) return emptyList()
+        if (merged.values.sum() != totalAmountCents) return emptyList()
+        return merged.entries.map { (id, cents) -> AccountAllocation(accountId = id, amountCents = cents) }
     }
 
     fun List<String>.w(target: String): Boolean = any { it == target }

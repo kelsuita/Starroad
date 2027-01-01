@@ -430,4 +430,133 @@ class AutoMultiAppParsersTest {
         assertEquals("天猫购物", tbRes.remark)
         assertNull(tbSession.cachedSnapshot)
     }
+
+    @Test
+    fun multiAccountAllocationsTouchPayRescanAndEdgeRulesWork() {
+        // 1. Multi-account split from Alipay 交易方式 + resolveMultiAccountAllocations
+        val multiAlipay = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "账单详情",
+            "盒马鲜生",
+            "-88.00",
+            "交易成功",
+            "交易方式",
+            "账户余额",
+            "¥30.00",
+            "花呗",
+            "¥58.00",
+        )
+        val maRes = AlipayFallbackParser.parse(multiAlipay)
+        assertNotNull(maRes)
+        assertEquals(2, maRes!!.multiAccountParts.size)
+        assertEquals("支付宝" to 3000L, maRes.multiAccountParts[0])
+        assertEquals("花呗" to 5800L, maRes.multiAccountParts[1])
+
+        val resolved = AutoParserCommon.resolveMultiAccountAllocations(
+            parts = maRes.multiAccountParts,
+            totalAmountCents = 8800L,
+        ) { name ->
+            when (name) {
+                "支付宝" -> 10L
+                "花呗" -> 20L
+                else -> 0L
+            }
+        }
+        assertEquals(2, resolved.size)
+        assertEquals(10L, resolved[0].accountId)
+        assertEquals(3000L, resolved[0].amountCents)
+        assertEquals(20L, resolved[1].accountId)
+        assertEquals(5800L, resolved[1].amountCents)
+
+        // Sum mismatch or unresolved account safely falls back to emptyList()
+        val invalidSum = AutoParserCommon.resolveMultiAccountAllocations(
+            parts = maRes.multiAccountParts,
+            totalAmountCents = 9900L,
+        ) { name -> if (name == "支付宝") 10L else 20L }
+        assertTrue(invalidSum.isEmpty())
+
+        // 2. Alipay NFC "碰一下" delayed rescan detection
+        val touchPending = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "碰一下",
+            "安全支付中",
+            activity = "com.alipay.android.msp.ui.views.NfcPayActivity",
+        )
+        assertTrue(AlipayFallbackParser.needsTouchPayRescan(touchPending))
+
+        val touchCalculating = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "支付成功",
+            "计算中",
+            activity = "com.alipay.android.msp.ui.views.MspContainerActivity",
+        )
+        assertTrue(AlipayFallbackParser.needsTouchPayRescan(touchCalculating))
+
+        val touchDone = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "支付成功",
+            "碰一下立减",
+            "¥12.00",
+            "完成",
+            activity = "com.alipay.android.msp.ui.views.NfcPayActivity",
+        )
+        assertFalse(AlipayFallbackParser.needsTouchPayRescan(touchDone))
+
+        // 3. Alipay Ele.me row helper x(L, s, i) + standalone earnings
+        val elemeBill = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "账单详情",
+            "饿了么",
+            "右箭头",
+            "图标",
+            "详情",
+            "麦当劳外卖",
+            "-35.00",
+            "交易成功",
+        )
+        val eleRes = AlipayFallbackParser.parse(elemeBill)
+        assertNotNull(eleRes)
+        assertEquals(35.00, eleRes!!.amount, 0.001)
+        assertTrue(eleRes.remark.contains("麦当劳外卖"))
+
+        // 4. Meituan 先用后付自动扣款成功 + Douyin 赔付方式 + UnionPay 公交
+        val mtPayLater = snap(
+            "com.sankuai.meituan",
+            "账单详情",
+            "美团单车",
+            "-1.50",
+            "先用后付自动扣款成功",
+        )
+        val mtPlRes = OtherAppsFallbackParser.parse(mtPayLater)
+        assertNotNull(mtPlRes)
+        assertEquals("先用后付", mtPlRes!!.assetText)
+
+        val dyComp = snap(
+            "com.ss.android.ugc.aweme",
+            "赔付详情",
+            "订单赔付",
+            "15.00",
+            "赔付方式",
+            "抖音零钱",
+            "提现申请",
+            "2026-12-31 19:20:00",
+        )
+        val dyCompRes = OtherAppsFallbackParser.parse(dyComp)
+        assertNotNull(dyCompRes)
+        assertEquals(A11yRule.TX_TYPE_INCOME, dyCompRes!!.txType)
+        assertEquals("抖音零钱", dyCompRes.assetText)
+
+        val upBus = snap(
+            UnionPayFallbackParser.UNIONPAY_PACKAGE,
+            "账单详情",
+            "公交出行",
+            "-2.00",
+            "公交",
+            "交易时间",
+            "2026-12-31 07:45:00",
+        )
+        val upBusRes = UnionPayFallbackParser.parse(upBus)
+        assertNotNull(upBusRes)
+        assertEquals("公交", upBusRes!!.shopName)
+    }
 }

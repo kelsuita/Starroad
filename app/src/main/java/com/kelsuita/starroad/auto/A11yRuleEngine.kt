@@ -44,7 +44,8 @@ object A11yRuleEngine {
         val preferentialCents: Long = 0L,
         val handlingFeeCents: Long = 0L,
         val outIncludeHandlingFee: Boolean = true,
-        val interestCents: Long = 0L
+        val interestCents: Long = 0L,
+        val multiAccountParts: List<Pair<String, Long>> = emptyList()
     )
 
     data class TestResult(

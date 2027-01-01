@@ -23,6 +23,7 @@ import com.kelsuita.starroad.data.db.TagEntity
 import com.kelsuita.starroad.data.db.TagGroupEntity
 import com.kelsuita.starroad.data.repo.DetailRepository
 import com.kelsuita.starroad.data.repo.SaveDetailResult
+import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.DetailForm
 import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
@@ -102,8 +103,15 @@ class SelectToSpeakService : AccessibilityService() {
     @Volatile
     private var lastDuplicateToastTime: Long = 0L
 
+    @Volatile
+    private var lastTouchPayRescanMs: Long = 0L
+
     private val scanRunnable = Runnable {
         pendingScanFirstEventMs = 0L
+        runScanOnMain()
+    }
+
+    private val touchPayRescanRunnable = Runnable {
         runScanOnMain()
     }
 
@@ -128,6 +136,7 @@ class SelectToSpeakService : AccessibilityService() {
                         isAutoPaused = !isAutoPaused
                         if (isAutoPaused) {
                             mainHandler.removeCallbacks(scanRunnable)
+                            mainHandler.removeCallbacks(touchPayRescanRunnable)
                             pendingScanFirstEventMs = 0L
                             lastScreenFingerprint = ""
                             lastResultSignature = ""
@@ -497,6 +506,17 @@ class SelectToSpeakService : AccessibilityService() {
                         if (res == null && logEnabled && !next.isNullOrBlank() && next != prev) {
                             AutoTrackLogManager.log(this, "Alipay", "已缓存支付方式=$next，等待支付成功页")
                         }
+                        if (res == null &&
+                            AlipayFallbackParser.needsTouchPayRescan(snapshot) &&
+                            now - lastTouchPayRescanMs >= 3_000L
+                        ) {
+                            lastTouchPayRescanMs = now
+                            mainHandler.removeCallbacks(touchPayRescanRunnable)
+                            mainHandler.postDelayed(touchPayRescanRunnable, 1_500L)
+                            if (logEnabled) {
+                                AutoTrackLogManager.log(this, "Alipay", "检测到支付宝「碰一下」处理中，1.5s 后主动重抓")
+                            }
+                        }
                         res
                     }
 
@@ -685,10 +705,23 @@ class SelectToSpeakService : AccessibilityService() {
         val bigs = db.categoryDao().getAllBig().filter { it.bookId == bookId && it.isDeleted == 0 }
         val smalls = db.categoryDao().getAllSmall().filter { it.bookId == bookId && it.isDeleted == 0 }
 
+        val bookAccounts = AccountLinkRules.filterForBook(accounts, bookId)
+        val resolvedMultiAccounts = if (detailType in 0..1 && match.multiAccountParts.size >= 2) {
+            AutoParserCommon.resolveMultiAccountAllocations(
+                parts = match.multiAccountParts,
+                totalAmountCents = amountCents,
+            ) { name ->
+                AutoAssetManager.matchAccountId(applicationContext, pkg, name, bookAccounts)
+            }
+        } else {
+            emptyList()
+        }
+
         val configDefaultAccountId = AutoTrackConfig.defaultAccountId(applicationContext)
             .takeIf { id -> id > 0L && accounts.any { it.id == id } }
         val memoryAccountId = memory?.accountId?.takeIf { id -> id > 0L && accounts.any { it.id == id } }
-        val matchedAccountId = preMatchedAccountId.takeIf { it > 0L }
+        val matchedAccountId = resolvedMultiAccounts.firstOrNull()?.accountId
+            ?: preMatchedAccountId.takeIf { it > 0L }
             ?: memoryAccountId
             ?: configDefaultAccountId
             ?: accounts.firstOrNull { it.isHidden == 0 }?.id
@@ -851,6 +884,7 @@ class SelectToSpeakService : AccessibilityService() {
                 smallTypeDetailType = detailType,
                 accountId = matchedAccountId,
                 account2Id = matchedTargetAccountId,
+                multiAccounts = resolvedMultiAccounts,
                 tagId = resolvedTagId,
                 tagIds = resolvedTagIds,
                 shopId = resolvedShopId,
@@ -896,6 +930,7 @@ class SelectToSpeakService : AccessibilityService() {
                     smallId = smallId,
                     accountId = matchedAccountId,
                     account2Id = matchedTargetAccountId,
+                    multiAccounts = resolvedMultiAccounts,
                     tagId = resolvedTagId,
                     tagIds = resolvedTagIds,
                     channelTagId = channelTagId,
@@ -929,6 +964,7 @@ class SelectToSpeakService : AccessibilityService() {
         keepAliveReceiver?.let { r -> runCatching { unregisterReceiver(r) } }
         keepAliveReceiver = null
         mainHandler.removeCallbacks(scanRunnable)
+        mainHandler.removeCallbacks(touchPayRescanRunnable)
         AutoKeepAliveHelper.removeKeepAlivePixel(this, keepAlivePixelView)
         keepAlivePixelView = null
         runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }

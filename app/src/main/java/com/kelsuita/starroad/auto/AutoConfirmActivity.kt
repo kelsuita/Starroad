@@ -330,6 +330,7 @@ internal fun AutoConfirmSheetHost(
     initSmallId: Long,
     initAccountId: Long,
     initAccount2Id: Long,
+    initMultiAccounts: List<AccountAllocation> = emptyList(),
     initTagId: Long = 0L,
     initTagIds: List<Long> = emptyList(),
     channelTagId: Long = 0L,
@@ -408,7 +409,7 @@ internal fun AutoConfirmSheetHost(
     var selectedSmallId by remember { mutableLongStateOf(initSmallId) }
     var selectedAccountId by remember { mutableLongStateOf(initAccountId) }
     var selectedAccount2Id by remember { mutableLongStateOf(initAccount2Id) }
-    var multiAccounts by remember { mutableStateOf<List<AccountAllocation>>(emptyList()) }
+    var multiAccounts by remember { mutableStateOf(initMultiAccounts) }
     var selectedMemberId by remember { mutableLongStateOf(initMemberId) }
     var memberSplits by remember { mutableStateOf<List<Pair<Long, Long>>>(emptyList()) }
     var selectedTagIds by remember {

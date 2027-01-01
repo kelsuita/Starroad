@@ -41,6 +41,7 @@ import android.content.Intent
 import com.kelsuita.starroad.MainActivity
 import com.kelsuita.starroad.data.PreferencesStore
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.domain.AccountAllocation
 import com.kelsuita.starroad.sync.ReminderNotifications
 import com.kelsuita.starroad.ui.LocalModalBackdrop
 import com.kelsuita.starroad.ui.LocalOverlaySheetNoDim
@@ -57,6 +58,7 @@ internal data class AutoConfirmPayload(
     val smallId: Long,
     val accountId: Long,
     val account2Id: Long,
+    val multiAccounts: List<AccountAllocation> = emptyList(),
     val tagId: Long = 0L,
     val tagIds: List<Long> = emptyList(),
     val channelTagId: Long = 0L,
@@ -210,6 +212,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                                                 initSmallId = payload.smallId,
                                                 initAccountId = payload.accountId,
                                                 initAccount2Id = payload.account2Id,
+                                                initMultiAccounts = payload.multiAccounts,
                                                 initTagId = payload.tagId,
                                                 initTagIds = payload.effectiveTagIds,
                                                 channelTagId = payload.channelTagId,
