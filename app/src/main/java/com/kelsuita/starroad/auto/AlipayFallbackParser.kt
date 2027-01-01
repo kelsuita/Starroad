@@ -240,7 +240,7 @@ internal object AlipayFallbackParser {
         if (list.w("还款信用卡") && list.w("还款金额") && list.w("银行处理中")) return true
         // Direct transfer / red-packet / pay-success fallback when Activity wasn't captured
         if (list.w("转账成功") && (list.w("收款方") || list.any { it.endsWith("方式") })) return true
-        if (list.w("支付宝红包") && (list.q("红包金额") || list.q("个红包共") || list.q("人已领取") || list.q("领取成功") || list.w("元"))) {
+        if (list.w("支付宝红包") && (list.q("红包金额") || list.q("个红包共") || list.q("个，共") || list.q("人已领取") || list.q("领取成功") || list.w("元"))) {
             return true
         }
         if (list.w("支付成功") && !isBillDetailScene(pkg, list) && list.D("订单支付成功通知")) return true
