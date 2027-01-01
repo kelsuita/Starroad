@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.room.withTransaction
+import com.kelsuita.starroad.data.db.AppConfigEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
+import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.domain.DetailImageCodec
 import java.io.ByteArrayInputStream
 import java.io.File
@@ -33,8 +35,46 @@ object LchImageImporter {
     private const val MAX_ZIP_ENTRIES = 10_000
 
     /**
-     * Counts referenced custom image files (bill photos, shop logos, member avatars,
-     * account icons, category custom icons) that are not yet present in app-private storage.
+     * Collects every referenced custom image basename (lowercased) mapped to the target private
+     * directories (`bill_images`, `covers`, `account_icons`, `member_avatars`, `shop_icons`,
+     * `category_icons`, `budget_icons`), covering both active and recycle-bin details.
+     */
+    internal suspend fun collectNeededDirsByBase(
+        database: StarroadDatabase,
+    ): Map<String, Set<String>> {
+        val neededDirsByBase = HashMap<String, MutableSet<String>>()
+        fun markNeeded(dirName: String, raw: String?) {
+            val clean = raw?.trim().orEmpty()
+            if (!isImageName(clean)) return
+            val base = sanitizeFileName(basename(clean)).lowercase()
+            if (base.isEmpty()) return
+            neededDirsByBase.getOrPut(base) { LinkedHashSet() }.add(dirName)
+        }
+        for (d in database.detailDao().getAllDetails()) {
+            DetailImageCodec.parse(d.img).forEach { token ->
+                val base = sanitizeFileName(basename(token)).lowercase()
+                if (base.isNotEmpty()) {
+                    neededDirsByBase.getOrPut(base) { LinkedHashSet() }.add("bill_images")
+                }
+            }
+        }
+        for (book in database.bookDao().getAll()) markNeeded("covers", book.icon)
+        for (cfg in database.appConfigDao().getAll()) {
+            if (cfg.key.startsWith("book_cover_")) markNeeded("covers", cfg.value)
+        }
+        for (acc in database.accountDao().getAllAccounts()) markNeeded("account_icons", acc.icon)
+        for (m in database.memberDao().getAll()) markNeeded("member_avatars", m.icon)
+        for (shop in database.shopDao().getAll()) markNeeded("shop_icons", shop.icon)
+        for (big in database.categoryDao().getAllBig()) markNeeded("category_icons", big.icon)
+        for (small in database.categoryDao().getAllSmall()) markNeeded("category_icons", small.icon)
+        for (budget in database.budgetDao().getAllItems()) markNeeded("budget_icons", budget.icon)
+        return neededDirsByBase
+    }
+
+    /**
+     * Counts referenced custom image files (bill photos incl. recycle bin, book covers,
+     * shop logos, member avatars, account icons, category & budget custom icons) that are
+     * not yet present in app-private storage.
      */
     suspend fun countMissingImages(
         context: Context,
@@ -54,14 +94,19 @@ object LchImageImporter {
             val present = (inDir.isFile && inDir.length() > 0L) || (inFiles.isFile && inFiles.length() > 0L)
             if (!present) missing++
         }
-        for (d in database.detailDao().getAllActive()) {
+        for (d in database.detailDao().getAllDetails()) {
             DetailImageCodec.parse(d.img).forEach { checkOne("bill_images", it) }
+        }
+        for (book in database.bookDao().getAll()) checkOne("covers", book.icon)
+        for (cfg in database.appConfigDao().getAll()) {
+            if (cfg.key.startsWith("book_cover_")) checkOne("covers", cfg.value)
         }
         for (acc in database.accountDao().getAllAccounts()) checkOne("account_icons", acc.icon)
         for (m in database.memberDao().getAll()) checkOne("member_avatars", m.icon)
         for (shop in database.shopDao().getAll()) checkOne("shop_icons", shop.icon)
         for (big in database.categoryDao().getAllBig()) checkOne("category_icons", big.icon)
         for (small in database.categoryDao().getAllSmall()) checkOne("category_icons", small.icon)
+        for (budget in database.budgetDao().getAllItems()) checkOne("budget_icons", budget.icon)
         missing
     }
 
@@ -88,27 +133,7 @@ object LchImageImporter {
     ): LchImageImportResult = withContext(Dispatchers.IO) {
         // 1. Collect all referenced image basenames -> target dirs from Room first so we only
         //    stream-extract files that are actually referenced, avoiding OOM on large zips.
-        val neededDirsByBase = HashMap<String, MutableSet<String>>()
-        fun markNeeded(dirName: String, raw: String?) {
-            val clean = raw?.trim().orEmpty()
-            if (!isImageName(clean)) return
-            val base = sanitizeFileName(basename(clean)).lowercase()
-            if (base.isEmpty()) return
-            neededDirsByBase.getOrPut(base) { LinkedHashSet() }.add(dirName)
-        }
-        for (d in database.detailDao().getAllActive()) {
-            DetailImageCodec.parse(d.img).forEach { token ->
-                val base = sanitizeFileName(basename(token)).lowercase()
-                if (base.isNotEmpty()) {
-                    neededDirsByBase.getOrPut(base) { LinkedHashSet() }.add("bill_images")
-                }
-            }
-        }
-        for (acc in database.accountDao().getAllAccounts()) markNeeded("account_icons", acc.icon)
-        for (m in database.memberDao().getAll()) markNeeded("member_avatars", m.icon)
-        for (shop in database.shopDao().getAll()) markNeeded("shop_icons", shop.icon)
-        for (big in database.categoryDao().getAllBig()) markNeeded("category_icons", big.icon)
-        for (small in database.categoryDao().getAllSmall()) markNeeded("category_icons", small.icon)
+        val neededDirsByBase = collectNeededDirsByBase(database)
 
         var copied = 0
         val extractedPaths = HashMap<String, String>() // "$dirName/$baseLower" -> "$dirName/$sanitizedBase"
@@ -305,7 +330,7 @@ object LchImageImporter {
         var updatedIcons = 0
         var missing = 0
         database.withTransaction {
-            for (d in database.detailDao().getAllActive()) {
+            for (d in database.detailDao().getAllDetails()) {
                 val tokens = DetailImageCodec.parse(d.img)
                 if (tokens.isEmpty()) continue
                 val mapped = ArrayList<String>()
@@ -328,6 +353,27 @@ object LchImageImporter {
                 }
             }
 
+            for (book in database.bookDao().getAll()) {
+                val coverKey = MasterDataRules.bookCoverConfigKey(book.id)
+                val cfgVal = database.appConfigDao().get(coverKey)?.trim().orEmpty()
+                val rawToken = when {
+                    isImageName(book.icon?.trim().orEmpty()) -> book.icon!!.trim()
+                    isImageName(cfgVal) -> cfgVal
+                    else -> ""
+                }
+                if (rawToken.isEmpty()) continue
+                val rel = resolve("covers", rawToken) ?: continue
+                var touched = false
+                if (book.icon != rel) {
+                    database.bookDao().updateBook(book.copy(icon = rel))
+                    touched = true
+                }
+                if (cfgVal != rel) {
+                    database.appConfigDao().put(AppConfigEntity(coverKey, rel))
+                    touched = true
+                }
+                if (touched) updatedIcons++
+            }
             for (acc in database.accountDao().getAllAccounts()) {
                 val icon = acc.icon?.trim().orEmpty()
                 if (!isImageName(icon)) continue
@@ -370,6 +416,15 @@ object LchImageImporter {
                 val rel = resolve("category_icons", icon) ?: continue
                 if (small.icon != rel) {
                     database.categoryDao().updateSmall(small.copy(icon = rel))
+                    updatedIcons++
+                }
+            }
+            for (budget in database.budgetDao().getAllItems()) {
+                val icon = budget.icon?.trim().orEmpty()
+                if (!isImageName(icon)) continue
+                val rel = resolve("budget_icons", icon) ?: continue
+                if (budget.icon != rel) {
+                    database.budgetDao().updateItem(budget.copy(icon = rel))
                     updatedIcons++
                 }
             }
