@@ -498,8 +498,8 @@ internal object WeChatFallbackParser {
                 continue
             }
 
-            // Branch C: 支付成功 (at least 2 items follow)
-            if (s == "支付成功" && i < list.size - 2) {
+            // Branch C: 支付成功
+            if (s == "支付成功" && i < list.lastIndex) {
                 val next = list[i + 1]
                 if (!next.contains("¥") && !next.contains("￥")) {
                     when {
@@ -516,7 +516,7 @@ internal object WeChatFallbackParser {
                             model.remark = next
                         }
                     }
-                    if (model.hasAmount) {
+                    if (model.hasAmount && i + 2 < list.size) {
                         val cand = cleanCurrency(list[i + 2])
                         if (cand.contains(".") && isValidAmount(cand)) {
                             model.setAmount(cand)
@@ -757,7 +757,7 @@ internal object WeChatFallbackParser {
                 }
 
                 // G3: account label
-                model.account == null &&
+                model.account.isNullOrBlank() &&
                     (s == "支付方式" || s == "付款方式" || s == "收款帐号" || s == "收款方式" || s == "退款方式") &&
                     hasNext -> {
                     model.account = list[i + 1]
@@ -814,7 +814,7 @@ internal object WeChatFallbackParser {
                 }
 
                 // G9: 零钱通余额
-                model.account == null && s.startsWith("零钱通余额") -> {
+                model.account.isNullOrBlank() && s.startsWith("零钱通余额") -> {
                     model.account = "零钱通"
                 }
 
@@ -856,7 +856,7 @@ internal object WeChatFallbackParser {
                     if (v.startsWith("已存入")) {
                         val rest = v.removePrefix("已存入").trim()
                         if (rest.isNotEmpty()) {
-                            model.account2 = rest
+                            model.account = rest
                         }
                     }
                 }
@@ -1024,7 +1024,7 @@ internal object WeChatFallbackParser {
         for (i in list.indices) {
             val s = list[i]
             when {
-                (s.startsWith("你已收款") || s == "已收款") && i < list.size - 2 -> {
+                (s.startsWith("你已收款") || s == "已收款") && i < list.lastIndex -> {
                     when {
                         s.startsWith("你已收款，资金将存入") -> {
                             model.account = s.removePrefix("你已收款，资金将存入").trim()
