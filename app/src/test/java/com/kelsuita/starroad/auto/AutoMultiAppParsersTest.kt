@@ -559,4 +559,173 @@ class AutoMultiAppParsersTest {
         assertNotNull(upBusRes)
         assertEquals("公交", upBusRes!!.shopName)
     }
+
+    @Test
+    fun auditRegressionBugsStayFixedAcrossAllParsers() {
+        // 1. Alipay: prefix discount -￥5.00 before main amount must not be swallowed as main amount
+        val aliPrefixDiscount = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "账单详情",
+            "喜茶",
+            "-￥5.00",
+            "实付",
+            "¥23.00",
+            "交易成功",
+        )
+        val apdRes = AlipayFallbackParser.parse(aliPrefixDiscount)
+        assertNotNull(apdRes)
+        assertEquals(23.00, apdRes!!.amount, 0.001)
+        assertEquals(500L, apdRes.preferentialCents)
+
+        // 2. Alipay: 账单管理 + 支付成功 routes to bill flow (flow 6), not pay flow (flow 2)
+        val aliBillMgmt = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "账单管理",
+            "星巴克",
+            "-32.00",
+            "支付成功",
+            "对此订单有疑问",
+            "付款方式",
+            "花呗",
+        )
+        val abmRes = AlipayFallbackParser.parse(aliBillMgmt)
+        assertNotNull(abmRes)
+        assertEquals(AlipayFallbackParser.RULE_ID_BILL, abmRes!!.rule.id)
+        assertEquals(32.00, abmRes.amount, 0.001)
+
+        // 3. Alipay: red packet send H1 ("已领取...个，共.../X元") and receive without "领取成功"
+        val aliRpSendH1 = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "支付宝红包",
+            "新年快乐",
+            "已领取1/5个，共2.00/10.00元",
+        )
+        val rpsRes = AlipayFallbackParser.parse(aliRpSendH1)
+        assertNotNull(rpsRes)
+        assertEquals(AlipayFallbackParser.RULE_ID_RED_PACKET_SEND, rpsRes!!.rule.id)
+        assertEquals(10.00, rpsRes.amount, 0.001)
+
+        val aliRpRecvNoSuccessWord = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "支付宝红包",
+            "李四",
+            "大吉大利",
+            "8.88",
+            "元",
+        )
+        val rprRes = AlipayFallbackParser.parse(aliRpRecvNoSuccessWord)
+        assertNotNull(rprRes)
+        assertEquals(AlipayFallbackParser.RULE_ID_RED_PACKET_RECEIVE, rprRes!!.rule.id)
+        assertEquals(8.88, rprRes.amount, 0.001)
+        assertEquals("李四的红包", rprRes.remark)
+
+        // 4. Alipay: 收款方式 appearing before 付款方式 preserves both accounts
+        val aliRecvBeforePay = snap(
+            AlipayFallbackParser.ALIPAY_PACKAGE,
+            "账单详情",
+            "余额宝-转出到招商银行",
+            "-500.00",
+            "交易成功",
+            "收款方式",
+            "招商银行(1234)",
+            "付款方式",
+            "余额宝",
+        )
+        val rbpRes = AlipayFallbackParser.parse(aliRecvBeforePay)
+        assertNotNull(rbpRes)
+        assertEquals("余额宝", rbpRes!!.assetText)
+        assertEquals("招商银行(1234)", rbpRes.targetAssetText)
+
+        // 5. UnionPay: discount after 付款方式 is still parsed; 转出成功 sets transfer type
+        val upDiscountAfterPayMethod = snap(
+            UnionPayFallbackParser.UNIONPAY_PACKAGE,
+            "支付成功",
+            "罗森便利店",
+            "¥18.00",
+            "付款方式",
+            "招商银行[借记卡1234]",
+            "-¥3.00",
+        )
+        val updRes = UnionPayFallbackParser.parse(upDiscountAfterPayMethod)
+        assertNotNull(updRes)
+        assertEquals(18.00, updRes!!.amount, 0.001)
+        assertEquals(300L, updRes.preferentialCents)
+
+        val upTransferOut = snap(
+            UnionPayFallbackParser.UNIONPAY_PACKAGE,
+            "¥200.00",
+            "转出成功",
+            "付款卡号",
+            "招商银行(1111)",
+            "收款卡号",
+            "建设银行(2222)",
+            "创建时间",
+            "2026-12-31 10:00:00",
+        )
+        val uptRes = UnionPayFallbackParser.parse(upTransferOut)
+        assertNotNull(uptRes)
+        assertEquals(A11yRule.TX_TYPE_TRANSFER, uptRes!!.txType)
+
+        // 6. Douyin: "抖音支付 (招商银行)" is preserved after space preprocessing
+        val dyBankCard = snap(
+            "com.ss.android.ugc.aweme",
+            "账单详情",
+            "瑞幸咖啡",
+            "-19.90",
+            "支付方式 抖音支付 (招商银行)",
+            "支付时间 2026-12-31 10:20:00",
+        )
+        val dyRes = OtherAppsFallbackParser.parse(dyBankCard)
+        assertNotNull(dyRes)
+        assertEquals("招商银行", dyRes!!.assetText)
+
+        // 7. JD: order detail / tracking containing 下单成功 must NOT falsely trigger JD pay scene
+        val jdOrderDetail = snap(
+            "com.jingdong.app.mall",
+            "订单详情",
+            "下单成功",
+            "商品金额",
+            "¥199.00",
+            "实付款",
+            "¥189.00",
+        )
+        assertNull(OtherAppsFallbackParser.parse(jdOrderDetail))
+
+        // 8. Meituan: 交易单号 routes to bill parser (not pay result) and 退款至 sets assetText
+        val mtRefundBill = snap(
+            "com.sankuai.meituan",
+            "麦当劳",
+            "+28.00",
+            "退款成功",
+            "交易类型",
+            "退款",
+            "退款至",
+            "美团零钱",
+            "交易单号",
+            "MT20261231001",
+            "支付时间",
+            "2026-12-31 12:00:00",
+        )
+        val mtRefRes = OtherAppsFallbackParser.parse(mtRefundBill)
+        assertNotNull(mtRefRes)
+        assertEquals("meituan_flow7_bill", mtRefRes!!.rule.id)
+        assertEquals(A11yRule.TX_TYPE_INCOME, mtRefRes.txType)
+        assertEquals("美团零钱", mtRefRes.assetText)
+
+        // 9. e-CNY: 退款去向 maps to income + assetText
+        val ecnyRefund = snap(
+            OtherAppsFallbackParser.ECNY_PACKAGE,
+            "交易详情",
+            "退款",
+            "收入12.50元",
+            "退款去向",
+            "中国银行-尾号1234",
+            "交易时间",
+            "2026-12-31 16:00:00",
+        )
+        val ecnyRefRes = OtherAppsFallbackParser.parse(ecnyRefund)
+        assertNotNull(ecnyRefRes)
+        assertEquals(A11yRule.TX_TYPE_INCOME, ecnyRefRes!!.txType)
+        assertEquals("中国银行", ecnyRefRes.assetText)
+    }
 }

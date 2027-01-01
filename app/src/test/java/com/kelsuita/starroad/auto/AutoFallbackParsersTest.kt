@@ -250,17 +250,15 @@ class AutoFallbackParsersTest {
         assertEquals(10L, wRes.handlingFeeCents)
         assertTrue(wRes.outIncludeHandlingFee)
 
-        // Handbook Example 2: 二维码收款
+        // Handbook Example 2: 二维码收款 (G14 已存入经营账户 -> assetText)
         val qrReceipt = snapshot(
             "com.tencent.mm",
             "张三",
             "￥88.80",
             "收款时间",
             "2026年12月31日 12:00:00",
-            "支付方式",
-            "零钱",
             "当前状态",
-            "已存入零钱",
+            "已存入经营账户",
             "已收钱",
             "交易单号",
             "420000999",
@@ -269,10 +267,29 @@ class AutoFallbackParsersTest {
         assertNotNull(qrRes)
         assertEquals(88.80, qrRes!!.amount, 0.001)
         assertEquals(A11yRule.TX_TYPE_INCOME, qrRes.txType)
-        assertEquals("微信钱包", qrRes.assetText)
-        assertEquals("微信钱包", qrRes.targetAssetText)
+        assertEquals("经营账户", qrRes.assetText)
         assertEquals("二维码收款", qrRes.shopName)
         assertEquals("二维码收款-来自张三", qrRes.remark)
+
+        // Credit card repayment bill where 还款到 precedes 支付方式 must preserve 支付方式
+        val repayBill = snapshot(
+            "com.tencent.mm",
+            "还款金额",
+            "1500.00",
+            "还款到",
+            "招商银行信用卡",
+            "支付方式",
+            "零钱",
+            "还款成功",
+            "交易单号",
+            "420000777",
+        )
+        val repayRes = WeChatFallbackParser.parse(repayBill)
+        assertNotNull(repayRes)
+        assertEquals(1500.00, repayRes!!.amount, 0.001)
+        assertEquals(A11yRule.TX_TYPE_TRANSFER, repayRes.txType)
+        assertEquals("微信钱包", repayRes.assetText)
+        assertEquals("招商银行信用卡", repayRes.targetAssetText)
 
         // Standard bill detail
         val standardBill = snapshot(
@@ -373,6 +390,18 @@ class AutoFallbackParsersTest {
         assertEquals(A11yRule.TX_TYPE_INCOME, trRes.txType)
         assertEquals("微信钱包", trRes.assetText)
         assertEquals("微信收款-聚餐AA", trRes.remark)
+
+        // D(L, 3): transfer received when amount is the very last item
+        val transferRecvShort = snapshot(
+            "com.tencent.mm",
+            "你已收款，资金已存入零钱",
+            "￥50.00",
+        )
+        val trShortRes = WeChatFallbackParser.parse(transferRecvShort)
+        assertNotNull(trShortRes)
+        assertEquals(50.00, trShortRes!!.amount, 0.001)
+        assertEquals(A11yRule.TX_TYPE_INCOME, trShortRes.txType)
+        assertEquals("微信钱包", trShortRes.assetText)
 
         // D(L, 2): transfer sent / pending
         val transferSent = snapshot(
