@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -55,10 +55,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -1024,224 +1027,302 @@ internal fun DetailListRow(
         null
     }
 
+    val discountPillText = if (hasPreferential) {
+        tr(
+            "detail.list.pill_discount",
+            Money.format(detail.preferentialAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden),
+        )
+    } else {
+        null
+    }
     val showCycleIcon = detail.source == 3
     val showImageMaskIcon = imagePaths.isNotEmpty() && !style.showImage
     val hasBorrowDue = detail.detailType == 3 && detail.borrowDateMs > 0L
-    val inlineTags = if (style.tagBesideCategory) tagList.take(2) else emptyList()
-    val overflowTags = if (style.tagBesideCategory) tagList.drop(2) else tagList
-    val hasMetaLabels = overflowTags.isNotEmpty() ||
-        hasBorrowDue ||
-        detail.bx == 1 ||
-        detail.bx == 2 ||
-        showRefundPill ||
-        detail.isNotInclude != 0 ||
-        detail.isReimbursement != 0
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .combinedClickable(
-                onClick = onClick,
-                onLongClick = onLongClick,
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val iconCount = listOf(showCycleIcon, showImageMaskIcon, isLinked).count { it }
+        val columnWidthPx = constraints.maxWidth - with(LocalDensity.current) { (32 + 36 + 12).dp.roundToPx() }
+        val tagsFitBeside = if (style.tagBesideCategory && tagList.isNotEmpty()) {
+            detailTagsFitBesideCategory(
+                columnWidthPx = columnWidthPx,
+                title = title,
+                tagList = tagList,
+                amtText = amtText,
+                rawAmtText = rawAmtText,
+                discountPillText = discountPillText,
+                iconCount = iconCount,
             )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = if (style.iconCenterVertical) Alignment.CenterVertically else Alignment.Top,
-    ) {
-        // Left icon / checkbox slot (matches Xiaoxing 36dp icon + 12dp gap)
-        Box(
-            modifier = Modifier.size(36.dp),
-            contentAlignment = Alignment.Center,
+        } else {
+            false
+        }
+        val inlineTags: List<String> = if (tagsFitBeside) tagList else emptyList()
+        val overflowTags: List<String> = when {
+            !style.tagBesideCategory -> tagList
+            tagsFitBeside -> emptyList()
+            else -> tagList
+        }
+        val hasMetaLabels = overflowTags.isNotEmpty() ||
+            hasBorrowDue ||
+            detail.bx == 1 ||
+            detail.bx == 2 ||
+            showRefundPill ||
+            detail.isNotInclude != 0 ||
+            detail.isReimbursement != 0
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = if (style.iconCenterVertical) Alignment.CenterVertically else Alignment.Top,
         ) {
-            if (selectionMode) {
-                Checkbox(
-                    checked = selected,
-                    onCheckedChange = { onClick() },
-                )
-            } else {
-                ColoredSymbolBadge(
-                    icon = CategoryIcons.resolve(null, detail.smallTypeName, detail.bigTypeName, detail.detailType),
-                    color = if (isMuted) MiuixTheme.colorScheme.surfaceContainerHigh else badgeColor,
-                    tint = if (isMuted) MiuixTheme.colorScheme.onSurfaceVariantSummary else Color.White,
-                    sizeDp = 36,
-                    iconSizeDp = 19,
-                    cornerDp = 10,
-                )
-                if (showUnreconciledDot) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.error),
+            // Left icon / checkbox slot (matches Xiaoxing 36dp icon + 12dp gap)
+            Box(
+                modifier = Modifier.size(36.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selectionMode) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = { onClick() },
                     )
+                } else {
+                    ColoredSymbolBadge(
+                        icon = CategoryIcons.resolve(null, detail.smallTypeName, detail.bigTypeName, detail.detailType),
+                        color = if (isMuted) MiuixTheme.colorScheme.surfaceContainerHigh else badgeColor,
+                        tint = if (isMuted) MiuixTheme.colorScheme.onSurfaceVariantSummary else Color.White,
+                        sizeDp = 36,
+                        iconSizeDp = 19,
+                        cornerDp = 10,
+                    )
+                    if (showUnreconciledDot) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(MiuixTheme.colorScheme.error),
+                        )
+                    }
                 }
             }
-        }
 
-        Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(12.dp))
 
-        // Right content column (Lines 1..5 aligned with title start)
-        Column(modifier = Modifier.weight(1f)) {
-            // Line 1: Title + preferential pill + cycle/image/link icons + raw strikethrough + net amount
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            // Right content column (Lines 1..5 aligned with title start)
+            Column(modifier = Modifier.weight(1f)) {
+                // Line 1: Title + preferential pill + cycle/image/link icons + raw strikethrough + net amount
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = title,
-                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                        color = MiuixTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    if (inlineTags.isNotEmpty()) {
-                        inlineTags.forEach { tag ->
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = title,
+                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (inlineTags.isNotEmpty()) {
+                            inlineTags.forEach { tag ->
+                                DetailMetaPill(
+                                    text = "#$tag",
+                                    color = MiuixTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        if (discountPillText != null) {
                             DetailMetaPill(
-                                text = "#$tag",
-                                color = MiuixTheme.colorScheme.primary,
-                                modifier = Modifier.widthIn(max = 88.dp),
+                                text = discountPillText,
+                                color = incomeColor(),
+                            )
+                        }
+                        if (showCycleIcon) {
+                            Icon(
+                                imageVector = iconCycle,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        if (showImageMaskIcon) {
+                            Icon(
+                                imageVector = iconImage,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        if (isLinked) {
+                            Icon(
+                                imageVector = iconLink,
+                                contentDescription = null,
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.size(14.dp),
                             )
                         }
                     }
-                    if (hasPreferential) {
-                        DetailMetaPill(
-                            text = tr(
-                                "detail.list.pill_discount",
-                                Money.format(detail.preferentialAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden),
-                            ),
-                            color = incomeColor(),
-                        )
-                    }
-                    if (showCycleIcon) {
-                        Icon(
-                            imageVector = iconCycle,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                    if (showImageMaskIcon) {
-                        Icon(
-                            imageVector = iconImage,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                    if (isLinked) {
-                        Icon(
-                            imageVector = iconLink,
-                            contentDescription = null,
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    if (rawAmtText != null) {
+                    Spacer(Modifier.width(8.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (rawAmtText != null) {
+                            Text(
+                                text = rawAmtText,
+                                style = MiuixTheme.textStyles.footnote1.copy(
+                                    textDecoration = TextDecoration.LineThrough,
+                                ),
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                            )
+                        }
                         Text(
-                            text = rawAmtText,
-                            style = MiuixTheme.textStyles.footnote1.copy(
-                                textDecoration = TextDecoration.LineThrough,
-                            ),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            text = amtText,
+                            style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
+                            color = amountColor,
                             maxLines = 1,
                         )
                     }
-                    Text(
-                        text = amtText,
-                        style = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium),
-                        color = amountColor,
-                        maxLines = 1,
+                }
+
+                // Line 2: Left (time · member · shop [· remark]) + Right (account name)
+                if (leftMeta.isNotEmpty() || !rightAccount.isNullOrBlank()) {
+                    Spacer(Modifier.height(3.dp))
+                    DetailMetaAccountRow(
+                        leftText = leftMeta,
+                        rightText = rightAccount.orEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
-            }
 
-            // Line 2: Left (time · member · shop [· remark]) + Right (account name)
-            if (leftMeta.isNotEmpty() || !rightAccount.isNullOrBlank()) {
-                Spacer(Modifier.height(3.dp))
-                DetailMetaAccountRow(
-                    leftText = leftMeta,
-                    rightText = rightAccount.orEmpty(),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+                // Line 3: Dedicated remark line (only when remarkSingleLine == true)
+                if (style.remarkSingleLine && remarkText != null) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = remarkText,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
-            // Line 3: Dedicated remark line (only when remarkSingleLine == true)
-            if (style.remarkSingleLine && remarkText != null) {
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = remarkText,
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            // Line 4: Tags (#tag), borrow due date, reimburse, refund, not-include pills (Xiaoxing tv_tag / tv_bx / tv_refund / tv_include)
-            if (hasMetaLabels) {
-                Spacer(Modifier.height(5.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    if (hasBorrowDue) {
-                        DetailMetaPill(
-                            text = tr("detail.list.borrow_due", borrowFmt.format(Date(detail.borrowDateMs))),
-                            color = SettingsAccents.Orange,
-                        )
-                    }
-                    overflowTags.forEach { tag ->
-                        DetailMetaPill(
-                            text = "#$tag",
-                            color = MiuixTheme.colorScheme.primary,
-                        )
-                    }
-                    if (detail.bx == 1 || detail.bx == 2) {
-                        ReimbursementStatusBadge(bx = detail.bx)
-                    }
-                    if (showRefundPill) {
-                        DetailMetaPill(
-                            text = tr(
-                                "detail.list.pill_refunded",
-                                Money.format(detail.refundAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden),
-                            ),
-                            color = incomeColor(),
-                        )
-                    }
-                    if (detail.isNotInclude != 0 || detail.isReimbursement != 0) {
-                        val includeText = when {
-                            detail.isNotInclude != 0 && detail.isReimbursement != 0 ->
-                                tr("detail.list.pill_not_include_budget")
-                            detail.isNotInclude != 0 -> tr("detail.list.pill_not_include")
-                            else -> tr("detail.list.pill_not_budget")
+                // Line 4: Tags (#tag), borrow due date, reimburse, refund, not-include pills (Xiaoxing tv_tag / tv_bx / tv_refund / tv_include)
+                if (hasMetaLabels) {
+                    Spacer(Modifier.height(5.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (hasBorrowDue) {
+                            DetailMetaPill(
+                                text = tr("detail.list.borrow_due", borrowFmt.format(Date(detail.borrowDateMs))),
+                                color = SettingsAccents.Orange,
+                            )
                         }
-                        DetailMetaPill(
-                            text = includeText,
-                            color = MiuixTheme.colorScheme.primary,
-                        )
+                        overflowTags.forEach { tag ->
+                            DetailMetaPill(
+                                text = "#$tag",
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
+                        if (detail.bx == 1 || detail.bx == 2) {
+                            ReimbursementStatusBadge(bx = detail.bx)
+                        }
+                        if (showRefundPill) {
+                            DetailMetaPill(
+                                text = tr(
+                                    "detail.list.pill_refunded",
+                                    Money.format(detail.refundAmountCents, currencyCode, showSymbol = false, hidden = amountsHidden),
+                                ),
+                                color = incomeColor(),
+                            )
+                        }
+                        if (detail.isNotInclude != 0 || detail.isReimbursement != 0) {
+                            val includeText = when {
+                                detail.isNotInclude != 0 && detail.isReimbursement != 0 ->
+                                    tr("detail.list.pill_not_include_budget")
+                                detail.isNotInclude != 0 -> tr("detail.list.pill_not_include")
+                                else -> tr("detail.list.pill_not_budget")
+                            }
+                            DetailMetaPill(
+                                text = includeText,
+                                color = MiuixTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
-            }
 
-            // Line 5: Inline bill photo thumbnails (up to 4, async downsampled decode)
-            if (style.showImage && imagePaths.isNotEmpty()) {
-                Spacer(Modifier.height(8.dp))
-                DetailRowImageThumbnails(paths = imagePaths)
+                // Line 5: Inline bill photo thumbnails (up to 4, async downsampled decode)
+                if (style.showImage && imagePaths.isNotEmpty()) {
+                    Spacer(Modifier.height(8.dp))
+                    DetailRowImageThumbnails(paths = imagePaths)
+                }
             }
         }
     }
+}
+
+/**
+ * Returns true when every tag pill fits on the title line right beside the category without
+ * squeezing the title. Otherwise the caller renders all tags on the meta pill row below.
+ */
+@Composable
+private fun detailTagsFitBesideCategory(
+    columnWidthPx: Int,
+    title: String,
+    tagList: List<String>,
+    amtText: String,
+    rawAmtText: String?,
+    discountPillText: String?,
+    iconCount: Int,
+): Boolean {
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
+    val titleStyle = MiuixTheme.textStyles.body1.copy(fontWeight = FontWeight.Medium)
+    val pillTextStyle = MiuixTheme.textStyles.footnote2.copy(
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Medium,
+    )
+    fun widthOf(text: String, style: TextStyle): Int =
+        textMeasurer.measure(text, style, maxLines = 1, softWrap = false).size.width
+
+    val gap4 = with(density) { 4.dp.toPx() }
+    val gap5 = with(density) { 5.dp.toPx() }
+    val gap8 = with(density) { 8.dp.toPx() }
+    val pillHorizontalPadding = with(density) { 10.dp.toPx() }
+    val iconWidth = with(density) { 14.dp.toPx() }
+    val safetyMargin = with(density) { 2.dp.toPx() }
+
+    val rawAmtWidth = if (rawAmtText != null) {
+        widthOf(rawAmtText, MiuixTheme.textStyles.footnote1.copy(textDecoration = TextDecoration.LineThrough))
+    } else {
+        0
+    }
+    val amountRowWidth = widthOf(amtText, titleStyle) + rawAmtWidth +
+        if (rawAmtText != null) gap5 else 0f
+    val discountWidth = if (discountPillText != null) {
+        widthOf(discountPillText, pillTextStyle) + pillHorizontalPadding
+    } else {
+        0f
+    }
+    val fixedCount = iconCount + if (discountPillText != null) 1 else 0
+    val fixedWidth = discountWidth + iconWidth * iconCount
+    val tagsWidth = tagList.sumOf { (widthOf("#$it", pillTextStyle) + pillHorizontalPadding).toDouble() }.toFloat()
+    val titleWidth = widthOf(title, titleStyle)
+    val leftRowWidth = columnWidthPx - gap8 - amountRowWidth
+    val neededWidth = titleWidth + fixedWidth + tagsWidth + gap4 * (fixedCount + tagList.size)
+    return neededWidth + safetyMargin <= leftRowWidth
 }
 
 @Composable
