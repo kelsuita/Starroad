@@ -316,7 +316,8 @@ class LchImporterGoldenTest {
         // Detail multi-tag & multi-member resolved via Relations 1 & 5
         val d = mapped.details.single()
         assertEquals(7L, d.tagId)
-        assertEquals("出差、报销", d.tagName)
+        assertEquals("7,8", d.tagIds)
+        assertEquals("出差,报销", d.tagName)
         assertNotNull(d.memberAmount)
 
         // ChartEngine member breakdown splits 100.00 equally between "我" and "家人"
