@@ -26,3 +26,7 @@ keystore.properties
 *.keystore
 *.p12
 *.pfx
+
+# Local internal docs (kept locally, not tracked on remotes)
+docs/
+AGENTS.md

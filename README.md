@@ -48,7 +48,7 @@
 - **无障碍识别与规则引擎**：支持微信、支付宝、云闪付、美团、京东等常见消费场景的内置与自定义无障碍规则、微信分身包名配置、事件级动态包名过滤、可选前台保活通知与 1×1 透明保活视图（均默认关闭）、账户资产映射、转账/还款双账户识别与 5 层去重管道
 - **记忆映射与离线向量分类**：内置量化版 `BGE-small-zh-v1.5`（ONNX Runtime 本地推理）+ 预设分类头 + 商户/文本记忆映射（账本、分类、账户、商家、成员、标签与默认项），分类记忆与向量模型双向同步学习，全程离线不上传账单文本
 - **悬浮确认窗与草稿箱**：基于 `WindowManager` Compose 悬浮窗（绕过后台启动限制），支持收起/展开胶囊、顶部账本切换、账户余额不足提醒、历史备注快选与附账单图片；草稿箱支持未读提醒与已保存自动记账明细查看
-- **URL Scheme 与星愿生态**：支持 `starroad://api/create` 直接记账与 `starroad://api/dialog` 拉起确认弹窗（同时兼容 `xxjz://`）；提供受 `signature|knownSigner` 保护的只读 `ContentProvider` 供星愿直接读取实时账户余额（详见 [星愿接入文档](docs/STARSWISH_PROVIDER_GUIDE.md)）
+- **URL Scheme 与星愿生态**：支持 `starroad://api/create` 直接记账与 `starroad://api/dialog` 拉起确认弹窗（同时兼容 `xxjz://`）；提供受 `signature|knownSigner` 保护的只读 `ContentProvider` 供星愿直接读取实时账户余额
 
 ### 备份、导入与数据安全
 
@@ -144,8 +144,6 @@ app/src/main/java/com/kelsuita/starroad/
 ├── sync/                         # 汇率、节假日、本地/WebDAV 备份、LCH 导入、账单 CSV 导入与提醒
 ├── auto/                         # 无障碍自动记账、保活、记忆映射、转账增强、悬浮确认窗与 ONNX 向量分类
 └── ui/                           # 全部 Compose 页面、弹窗与共享组件
-docs/
-└── STARSWISH_PROVIDER_GUIDE.md   # 星愿读取星程账户余额接入文档
 app/src/main/assets/
 ├── i18n/zh-CN.json               # 集中式文案包
 └── vector/                       # 本地离线 BGE-small-zh-v1.5 量化模型与词表
