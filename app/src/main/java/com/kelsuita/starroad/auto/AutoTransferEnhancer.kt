@@ -36,6 +36,7 @@ object AutoTransferEnhancer {
         screenTexts: List<String>,
         accounts: List<AccountEntity>,
         sourceAccountId: Long,
+        allowScreenKeywordPromotion: Boolean = true,
     ): EnhancedResult {
         val combined = buildString {
             append(remark)
@@ -62,8 +63,10 @@ object AutoTransferEnhancer {
         }
 
         val isTransferByKeyword = initialDetailType == 2 ||
-            TRANSFER_KEYWORDS.any { combined.contains(it) } ||
-            screenTexts.any { t -> TRANSFER_KEYWORDS.any { kw -> t.contains(kw) } }
+            (allowScreenKeywordPromotion && (
+                TRANSFER_KEYWORDS.any { combined.contains(it) } ||
+                    screenTexts.any { t -> TRANSFER_KEYWORDS.any { kw -> t.contains(kw) } }
+                ))
 
         if (!isTransferByKeyword) {
             return EnhancedResult(

@@ -57,8 +57,22 @@ class SelectToSpeakService : AccessibilityService() {
         }
         if (keepNormalizedPkg == null || !AlipayFallbackParser.isSupportedPackage(keepNormalizedPkg)) {
             alipaySession.reset()
+            mainHandler.removeCallbacks(touchPayRescanRunnable)
         }
         if (keepNormalizedPkg == null || keepNormalizedPkg !in OtherAppsFallbackParser.TAOBAO_PACKAGES) {
+            taobaoSession.reset()
+        }
+    }
+
+    private fun resetStatefulSessionForPackage(normalizedPkg: String) {
+        if (normalizedPkg == AutoPackageBridge.WECHAT_PACKAGE) {
+            weChatSession.reset()
+        }
+        if (AlipayFallbackParser.isSupportedPackage(normalizedPkg)) {
+            alipaySession.reset()
+            mainHandler.removeCallbacks(touchPayRescanRunnable)
+        }
+        if (normalizedPkg in OtherAppsFallbackParser.TAOBAO_PACKAGES) {
             taobaoSession.reset()
         }
     }
@@ -308,13 +322,39 @@ class SelectToSpeakService : AccessibilityService() {
             !node.contentDescription.isNullOrBlank()
 
     private fun resolveTargetRoot(): AccessibilityNodeInfo? {
-        // Align with Xiaoxing: for WeChat (including clones) prefer the event source node.
-        // WeChat Pay bill pages run in MMWebViewUI where the window root can have childCount=0,
-        // while event.source exposes the WebView node subtree.
+        // Consume the buffered event once per scan so stale events are never re-read or leaked.
         val event = pendingEvent
-        if (event != null) {
-            val eventPkg = event.packageName?.toString().orEmpty()
-            if (AutoPackageBridge.normalizePackage(this, eventPkg) == AutoPackageBridge.WECHAT_PACKAGE) {
+        pendingEvent = null
+        try {
+            val active = rootInActiveWindow
+            if (active != null) {
+                val activePkg = active.packageName?.toString().orEmpty()
+                if (!isIgnoredSystemPackage(activePkg) && active.childCount > 0) {
+                    return active
+                }
+            }
+
+            val preferredPkg = lastEventPackage
+            val candidateWindows = windows.orEmpty()
+                .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+                .sortedWith(
+                    compareBy<AccessibilityWindowInfo> { w ->
+                        val p = w.root?.packageName?.toString().orEmpty()
+                        if (preferredPkg.isNotEmpty() && p == preferredPkg) 0 else 1
+                    }.thenByDescending { it.layer },
+                )
+            for (w in candidateWindows) {
+                val r = w.root ?: continue
+                val p = r.packageName?.toString().orEmpty()
+                if (!isIgnoredSystemPackage(p) && r.childCount > 0) {
+                    return r
+                }
+            }
+
+            // Fallback when window roots expose childCount == 0 (e.g. WebView screens):
+            // inspect event.source and climb to the highest readable ancestor within the same package.
+            if (event != null) {
+                val eventPkg = event.packageName?.toString().orEmpty()
                 val source = runCatching { event.source }.getOrNull()
                 if (source != null) {
                     val sourcePkg = source.packageName?.toString().orEmpty()
@@ -322,35 +362,37 @@ class SelectToSpeakService : AccessibilityService() {
                         !isIgnoredSystemPackage(sourcePkg) &&
                         hasReadableContent(source)
                     ) {
-                        return source
+                        var top = source
+                        var steps = 0
+                        while (steps < 24) {
+                            val parent = runCatching { top.parent }.getOrNull() ?: break
+                            val parentPkg = parent.packageName?.toString().orEmpty()
+                            if (parentPkg != sourcePkg || parent.childCount <= 0) break
+                            top = parent
+                            steps++
+                        }
+                        return top
                     }
                 }
             }
-        }
-        val active = rootInActiveWindow
-        if (active != null) {
-            val activePkg = active.packageName?.toString().orEmpty()
-            if (!isIgnoredSystemPackage(activePkg) && hasReadableContent(active)) {
-                return active
+
+            if (active != null) {
+                val activePkg = active.packageName?.toString().orEmpty()
+                if (!isIgnoredSystemPackage(activePkg) && hasReadableContent(active)) {
+                    return active
+                }
             }
-        }
-        val preferredPkg = lastEventPackage
-        val candidateWindows = windows.orEmpty()
-            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
-            .sortedWith(
-                compareBy<AccessibilityWindowInfo> { w ->
-                    val p = w.root?.packageName?.toString().orEmpty()
-                    if (preferredPkg.isNotEmpty() && p == preferredPkg) 0 else 1
-                }.thenByDescending { it.layer },
-            )
-        for (w in candidateWindows) {
-            val r = w.root ?: continue
-            val p = r.packageName?.toString().orEmpty()
-            if (!isIgnoredSystemPackage(p) && hasReadableContent(r)) {
-                return r
+            for (w in candidateWindows) {
+                val r = w.root ?: continue
+                val p = r.packageName?.toString().orEmpty()
+                if (!isIgnoredSystemPackage(p) && hasReadableContent(r)) {
+                    return r
+                }
             }
+            return active?.takeIf { !isIgnoredSystemPackage(it.packageName?.toString().orEmpty()) }
+        } finally {
+            event?.recycle()
         }
-        return active?.takeIf { !isIgnoredSystemPackage(it.packageName?.toString().orEmpty()) }
     }
 
     private fun runScanOnMain() {
@@ -416,6 +458,7 @@ class SelectToSpeakService : AccessibilityService() {
 
         val rawScreenTexts = snapshot.nodes.map { it.displayText }
         if (AutoPackageBridge.isIgnoredNonPaymentScreen(pkg, activeActivity, rawScreenTexts)) {
+            resetStatefulSessionForPackage(pkg)
             if (logEnabled) {
                 AutoTrackLogManager.log(this, "Guard", "非支付页守卫跳过 [$appName] ($activeActivity)")
             }
@@ -642,8 +685,24 @@ class SelectToSpeakService : AccessibilityService() {
     ) {
         val db = StarroadDatabase.getInstance(applicationContext)
         val accounts = db.accountDao().getActiveAccounts()
+        val activeBooks = db.bookDao().getActive()
+        val initialMemory = AutoMemoryStore.find(applicationContext, match.remark, initialDetailType)
+            ?: match.shopName.takeIf { it.isNotBlank() && it != match.remark }
+                ?.let { AutoMemoryStore.find(applicationContext, it, initialDetailType) }
+        val initialBookId = initialMemory?.bookId?.takeIf { id -> id > 0L && activeBooks.any { it.id == id } }
+            ?: db.appConfigDao().get("current_book_id")?.toLongOrNull()?.takeIf { it > 0L }
+            ?: activeBooks.firstOrNull()?.id
+            ?: 1L
+        val initialBookAccounts = AccountLinkRules.filterForBook(accounts, initialBookId)
+
         val rawAssetText = if (initialDetailType == 2 || initialDetailType == 3) match.assetText else match.assetText.ifBlank { match.remark }
-        val preMatchedAccountId = AutoAssetManager.matchAccountId(applicationContext, pkg, rawAssetText, accounts)
+        val allowScreenTransferPromotion = pkg !in XIAOXING_MIGRATED_PACKAGES
+        val preMatchedInitialAccountId = AutoAssetManager.matchAccountId(
+            applicationContext,
+            pkg,
+            rawAssetText,
+            initialBookAccounts,
+        )
         val transferEnhanced = AutoTransferEnhancer.enhance(
             context = applicationContext,
             pkg = pkg,
@@ -652,8 +711,9 @@ class SelectToSpeakService : AccessibilityService() {
             assetText = rawAssetText,
             initialTargetAssetText = match.targetAssetText,
             screenTexts = screenTexts,
-            accounts = accounts,
-            sourceAccountId = preMatchedAccountId,
+            accounts = initialBookAccounts,
+            sourceAccountId = preMatchedInitialAccountId,
+            allowScreenKeywordPromotion = allowScreenTransferPromotion,
         )
         val detailType = transferEnhanced.detailType
 
@@ -694,18 +754,28 @@ class SelectToSpeakService : AccessibilityService() {
             AutoDedupResult.None -> Unit
         }
 
-        val memory = AutoMemoryStore.find(applicationContext, match.remark, detailType)
-            ?: match.shopName.takeIf { it.isNotBlank() && it != match.remark }
-                ?.let { AutoMemoryStore.find(applicationContext, it, detailType) }
-        val activeBooks = db.bookDao().getActive()
+        val memory = if (detailType == initialDetailType) {
+            initialMemory
+        } else {
+            AutoMemoryStore.find(applicationContext, match.remark, detailType)
+                ?: match.shopName.takeIf { it.isNotBlank() && it != match.remark }
+                    ?.let { AutoMemoryStore.find(applicationContext, it, detailType) }
+        }
         val bookId = memory?.bookId?.takeIf { id -> id > 0L && activeBooks.any { it.id == id } }
-            ?: db.appConfigDao().get("current_book_id")?.toLongOrNull()?.takeIf { it > 0L }
-            ?: activeBooks.firstOrNull()?.id
-            ?: 1L
+            ?: initialBookId
         val bigs = db.categoryDao().getAllBig().filter { it.bookId == bookId && it.isDeleted == 0 }
         val smalls = db.categoryDao().getAllSmall().filter { it.bookId == bookId && it.isDeleted == 0 }
 
-        val bookAccounts = AccountLinkRules.filterForBook(accounts, bookId)
+        val bookAccounts = if (bookId == initialBookId) {
+            initialBookAccounts
+        } else {
+            AccountLinkRules.filterForBook(accounts, bookId)
+        }
+        val preMatchedAccountId = if (bookId == initialBookId) {
+            preMatchedInitialAccountId
+        } else {
+            AutoAssetManager.matchAccountId(applicationContext, pkg, rawAssetText, bookAccounts)
+        }
         val resolvedMultiAccounts = if (detailType in 0..1 && match.multiAccountParts.size >= 2) {
             AutoParserCommon.resolveMultiAccountAllocations(
                 parts = match.multiAccountParts,
@@ -718,17 +788,34 @@ class SelectToSpeakService : AccessibilityService() {
         }
 
         val configDefaultAccountId = AutoTrackConfig.defaultAccountId(applicationContext)
-            .takeIf { id -> id > 0L && accounts.any { it.id == id } }
-        val memoryAccountId = memory?.accountId?.takeIf { id -> id > 0L && accounts.any { it.id == id } }
+            .takeIf { id -> id > 0L && bookAccounts.any { it.id == id } }
+        val memoryAccountId = memory?.accountId?.takeIf { id -> id > 0L && bookAccounts.any { it.id == id } }
         val matchedAccountId = resolvedMultiAccounts.firstOrNull()?.accountId
             ?: preMatchedAccountId.takeIf { it > 0L }
             ?: memoryAccountId
             ?: configDefaultAccountId
-            ?: accounts.firstOrNull { it.isHidden == 0 }?.id
+            ?: bookAccounts.firstOrNull { it.isHidden == 0 }?.id
+            ?: bookAccounts.firstOrNull()?.id
             ?: 0L
 
         val matchedTargetAccountId = if (detailType == 2 || detailType == 3) {
-            transferEnhanced.matchedTargetAccountId.takeIf { it > 0L && it != matchedAccountId } ?: 0L
+            val candidateTargetId = if (bookId == initialBookId) {
+                transferEnhanced.matchedTargetAccountId
+            } else {
+                AutoTransferEnhancer.enhance(
+                    context = applicationContext,
+                    pkg = pkg,
+                    initialDetailType = detailType,
+                    remark = match.remark,
+                    assetText = rawAssetText,
+                    initialTargetAssetText = match.targetAssetText,
+                    screenTexts = screenTexts,
+                    accounts = bookAccounts,
+                    sourceAccountId = matchedAccountId,
+                    allowScreenKeywordPromotion = false,
+                ).matchedTargetAccountId
+            }
+            candidateTargetId.takeIf { id -> id > 0L && id != matchedAccountId && bookAccounts.any { it.id == id } } ?: 0L
         } else {
             0L
         }
@@ -808,7 +895,14 @@ class SelectToSpeakService : AccessibilityService() {
             val typed = smalls.filter { it.detailType == detailType }
             val fallbackSmall = when (detailType) {
                 2 -> typed.firstOrNull { it.name == "账户互转" } ?: typed.firstOrNull()
-                else -> typed.firstOrNull { it.name == "借出" || it.name == "借入" } ?: typed.firstOrNull()
+                else -> {
+                    val cue = "${match.shopName} ${match.remark}"
+                    when {
+                        cue.contains("还款") -> typed.firstOrNull { it.name == "还款" }
+                        cue.contains("放款") || cue.contains("借入") -> typed.firstOrNull { it.name == "借入" }
+                        else -> null
+                    } ?: typed.firstOrNull { it.name == "借出" || it.name == "借入" } ?: typed.firstOrNull()
+                }
             }
             smallId = fallbackSmall?.id ?: 0L
             bigId = fallbackSmall?.bigTypeId ?: 0L
@@ -870,6 +964,7 @@ class SelectToSpeakService : AccessibilityService() {
             else -> AutoTrackConfig.isSilentSaveDefault(applicationContext)
         }
 
+        var showOverlay = !silentSave
         if (silentSave) {
             val book = db.bookDao().getById(bookId)
             val form = DetailForm(
@@ -913,10 +1008,17 @@ class SelectToSpeakService : AccessibilityService() {
                     }
                 }
                 is SaveDetailResult.ValidationFailed -> {
-                    AutoTrackLogManager.log(applicationContext, "Save", "静默入库校验失败: ${res.error}", "WARN")
+                    AutoTrackLogManager.log(
+                        applicationContext,
+                        "Save",
+                        "静默入库校验失败 (${res.error})，已自动转为确认弹窗",
+                        "WARN",
+                    )
+                    showOverlay = true
                 }
             }
-        } else {
+        }
+        if (showOverlay) {
             if (!::overlayHost.isInitialized) {
                 overlayHost = AutoOverlayHost(this)
             }
