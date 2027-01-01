@@ -494,9 +494,17 @@ internal fun DetailCreatePage(
                     currencyId = d.currencyId
                     timeMs = d.timeMs
                     borrowDateMs = d.borrowDateMs
-                    selectedTagIds = TagCodec.parseTagIds(d.tagIds, d.tagId).ifEmpty {
-                        val names = TagCodec.splitTagNames(d.tagName)
-                        names.mapNotNull { n -> tags.firstOrNull { it.name == n }?.id }
+                    val parsedTagIds = TagCodec.parseTagIds(d.tagIds, d.tagId)
+                    selectedTagIds = if (!d.tagIds.isNullOrBlank() && parsedTagIds.isNotEmpty()) {
+                        parsedTagIds
+                    } else {
+                        val nameMatchedIds = TagCodec.splitTagNames(d.tagName)
+                            .mapNotNull { n -> tags.firstOrNull { it.name == n }?.id }
+                        if (nameMatchedIds.size > parsedTagIds.size) {
+                            (parsedTagIds + nameMatchedIds).distinct()
+                        } else {
+                            parsedTagIds.ifEmpty { nameMatchedIds }
+                        }
                     }
                     selectedShopId = d.shopId
                     val parsedMembers = parseMemberAmountSplits(d.memberAmount)
