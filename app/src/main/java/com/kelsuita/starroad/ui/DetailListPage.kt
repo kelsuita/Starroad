@@ -194,16 +194,24 @@ internal fun DetailListPage(
     }
 
     val anchorMs = remember(anchorDate) { anchorDate.atStartOfDay(zone).toInstant().toEpochMilli() }
-    val activeRange = remember(viewMode, anchorMs, monthStart, fixedRange, customRange) {
+    val activeRange = remember(viewMode, anchorMs, monthStart, fixedRange, drillTitle, customRange) {
         when {
             fixedRange != null -> fixedRange
+            drillTitle != null -> null
             viewMode == 2 -> customRange ?: DatePeriods.monthRange(anchorMs, monthStart, zone)
             viewMode == 0 -> DatePeriods.monthRange(anchorMs, monthStart, zone)
             else -> DatePeriods.yearRange(anchorMs, monthStart, zone)
         }
     }
-    val filtered = remember(details, filterCriteria, activeRange) {
-        DetailFilterEngine.filter(details, filterCriteria.copy(range = activeRange))
+    val smallToBigMap = remember(smallCategories) {
+        smallCategories.associate { it.id to it.bigTypeId }
+    }
+    val filtered = remember(details, filterCriteria, activeRange, smallToBigMap) {
+        DetailFilterEngine.filter(
+            details = details,
+            criteria = filterCriteria.copy(range = activeRange),
+            smallToBigMap = smallToBigMap,
+        )
     }
     val summary = remember(filtered) { DetailFilterEngine.summarize(filtered) }
     val baseCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"

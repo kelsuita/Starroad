@@ -781,6 +781,8 @@ object LchMapper {
             }
 
             val dt = r.int("detailType").coerceIn(0, 4)
+            val smallId = r.long("itemTypeId")
+            val resolvedBigId = r.long("typeId").takeIf { it > 0L } ?: smallById[smallId]?.bigTypeId ?: 0L
             DetailEntity(
                 id = id,
                 bookId = bookId,
@@ -801,9 +803,9 @@ object LchMapper {
                 isDeleted = r.boolInt("isDelete"),
                 amountDisplay = r.str("amountDisplay"),
                 amountRawDisplay = r.str("amountRawDisplay"),
-                bigTypeId = r.long("typeId"),
+                bigTypeId = resolvedBigId,
                 bigTypeName = r.str("typeName"),
-                smallTypeId = r.long("itemTypeId"),
+                smallTypeId = smallId,
                 smallTypeName = r.str("itemTypeName"),
                 tagId = resolvedTagId,
                 tagName = resolvedTagName,

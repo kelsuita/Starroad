@@ -83,6 +83,7 @@ object DetailFilterEngine {
     fun filter(
         details: List<DetailEntity>,
         criteria: DetailFilterCriteria,
+        smallToBigMap: Map<Long, Long> = emptyMap(),
     ): List<DetailEntity> {
         val kw = criteria.keyword.trim().lowercase()
         return details.filter { d ->
@@ -103,7 +104,10 @@ object DetailFilterEngine {
             if (criteria.accountIds.isNotEmpty() && d.accountId !in criteria.accountIds && d.account2Id !in criteria.accountIds) {
                 return@filter false
             }
-            if (criteria.bigTypeIds.isNotEmpty() && d.bigTypeId !in criteria.bigTypeIds) return@filter false
+            if (criteria.bigTypeIds.isNotEmpty()) {
+                val resolvedBigId = d.bigTypeId.takeIf { it > 0L } ?: smallToBigMap[d.smallTypeId] ?: 0L
+                if (resolvedBigId !in criteria.bigTypeIds) return@filter false
+            }
             if (criteria.smallTypeIds.isNotEmpty() && d.smallTypeId !in criteria.smallTypeIds) return@filter false
             if (criteria.tagIds.isNotEmpty()) {
                 val ids = TagCodec.detailTagIds(d)

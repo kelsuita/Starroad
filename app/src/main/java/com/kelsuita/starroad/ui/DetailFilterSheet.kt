@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -20,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kelsuita.starroad.data.db.AccountEntity
 import com.kelsuita.starroad.data.db.CategorySmallEntity
@@ -56,6 +58,7 @@ internal fun DetailFilterSheet(
     var shopIds by remember { mutableStateOf(initial.shopIds) }
     var onlyPre by remember { mutableStateOf(initial.onlyPre) }
     var hideSystem by remember { mutableStateOf(initial.hideSystem) }
+    var clearHiddenDrillPredicates by remember { mutableStateOf(false) }
     val minState = rememberTextFieldState()
     val maxState = rememberTextFieldState()
 
@@ -68,6 +71,7 @@ internal fun DetailFilterSheet(
             shopIds = initial.shopIds
             onlyPre = initial.onlyPre
             hideSystem = initial.hideSystem
+            clearHiddenDrillPredicates = false
             minState.setTextAndPlaceCursorAtEnd(
                 initial.minAmountCents?.let { Money.format(it, showSymbol = false, grouping = false) }.orEmpty(),
             )
@@ -96,7 +100,7 @@ internal fun DetailFilterSheet(
             item {
                 CardSection(title = tr("detail.filter.types")) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.fillMaxWidth().overScrollHorizontal().horizontalScroll(rememberScrollState(), overscrollEffect = null),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         listOf(
@@ -110,7 +114,14 @@ internal fun DetailFilterSheet(
                             ActionCapsule(
                                 label = label,
                                 selected = sel,
-                                onClick = { types = if (sel) types - id else types + id },
+                                onClick = {
+                                    if (sel) {
+                                        types = types - id
+                                    } else {
+                                        types = types + id
+                                        if (id == 4) hideSystem = false
+                                    }
+                                },
                             )
                         }
                     }
@@ -124,6 +135,7 @@ internal fun DetailFilterSheet(
                             label = tr("detail.filter.amount_min"),
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                         )
                         SheetTextField(
@@ -131,6 +143,7 @@ internal fun DetailFilterSheet(
                             label = tr("detail.filter.amount_max"),
                             useLabelAsPlaceholder = true,
                             lineLimits = TextFieldLineLimits.SingleLine,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -140,7 +153,8 @@ internal fun DetailFilterSheet(
                 item {
                     CardSection(title = tr("detail.filter.accounts")) {
                         androidx.compose.foundation.lazy.LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
+                            overscrollEffect = null,
+                            modifier = Modifier.fillMaxWidth().overScrollHorizontal(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(accounts.size, key = { accounts[it].id }) { idx ->
@@ -160,7 +174,8 @@ internal fun DetailFilterSheet(
                 item {
                     CardSection(title = tr("detail.filter.categories")) {
                         androidx.compose.foundation.lazy.LazyRow(
-                            modifier = Modifier.fillMaxWidth(),
+                            overscrollEffect = null,
+                            modifier = Modifier.fillMaxWidth().overScrollHorizontal(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
                             items(smallCategories.size, key = { smallCategories[it].id }) { idx ->
@@ -169,7 +184,10 @@ internal fun DetailFilterSheet(
                                 ActionCapsule(
                                     label = cat.name,
                                     selected = sel,
-                                    onClick = { smallIds = if (sel) smallIds - cat.id else smallIds + cat.id },
+                                    onClick = {
+                                        smallIds = if (sel) smallIds - cat.id else smallIds + cat.id
+                                        clearHiddenDrillPredicates = true
+                                    },
                                 )
                             }
                         }
@@ -219,7 +237,10 @@ internal fun DetailFilterSheet(
                     SwitchPreference(
                         title = tr("detail.filter.hide_system"),
                         checked = hideSystem,
-                        onCheckedChange = { hideSystem = it },
+                        onCheckedChange = {
+                            hideSystem = it
+                            if (it && 4 in types) types = types - 4
+                        },
                     )
                     SwitchPreference(
                         title = tr("detail.filter.only_pre"),
@@ -243,6 +264,7 @@ internal fun DetailFilterSheet(
                             shopIds = emptySet()
                             onlyPre = false
                             hideSystem = true
+                            clearHiddenDrillPredicates = true
                             minState.setTextAndPlaceCursorAtEnd("")
                             maxState.setTextAndPlaceCursorAtEnd("")
                         },
@@ -250,15 +272,29 @@ internal fun DetailFilterSheet(
                     )
                     Button(
                         onClick = {
+                            val rawMin = Money.yuanStringToCents(minState.text.toString())
+                            val rawMax = Money.yuanStringToCents(maxState.text.toString())
+                            val (minCents, maxCents) = if (rawMin != null && rawMax != null && rawMin > rawMax) {
+                                rawMax to rawMin
+                            } else {
+                                rawMin to rawMax
+                            }
                             onApply(
                                 initial.copy(
                                     detailTypes = types,
                                     accountIds = accountIds,
+                                    bigTypeIds = if (clearHiddenDrillPredicates) emptySet() else initial.bigTypeIds,
                                     smallTypeIds = smallIds,
                                     tagIds = tagIds,
                                     shopIds = shopIds,
-                                    minAmountCents = Money.yuanStringToCents(minState.text.toString()),
-                                    maxAmountCents = Money.yuanStringToCents(maxState.text.toString()),
+                                    memberIds = if (clearHiddenDrillPredicates) emptySet() else initial.memberIds,
+                                    onlyNoTag = if (clearHiddenDrillPredicates) false else initial.onlyNoTag,
+                                    onlyNoShop = if (clearHiddenDrillPredicates) false else initial.onlyNoShop,
+                                    excludeNotInclude = if (clearHiddenDrillPredicates) false else initial.excludeNotInclude,
+                                    excludeBx = if (clearHiddenDrillPredicates) false else initial.excludeBx,
+                                    excludeReimbursement = if (clearHiddenDrillPredicates) false else initial.excludeReimbursement,
+                                    minAmountCents = minCents,
+                                    maxAmountCents = maxCents,
                                     onlyPre = onlyPre,
                                     hideSystem = hideSystem,
                                 ),
