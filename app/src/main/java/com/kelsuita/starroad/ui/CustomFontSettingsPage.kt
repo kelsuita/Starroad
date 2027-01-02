@@ -658,8 +658,8 @@ private fun FontPreferenceContent(
         show = importError != null,
         title = tr("theme.font"),
         summary = lastImportError.orEmpty(),
-        confirmText = tr("common.confirm"),
-        onDismissRequest = { importError = null },
+        buttonText = tr("common.confirm"),
+        onDismiss = { importError = null },
     )
 
     AppConfirmDialog(

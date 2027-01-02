@@ -184,9 +184,6 @@ internal fun DialogActionRow(
     }
 }
 
-/** Whether the enclosing [AppDialog] is currently open (`show == true`), used to ignore taps during exit animation. */
-internal val LocalDialogShowing = compositionLocalOf { true }
-
 /**
  * Always kept composed in the tree (controlled via [show]), routing to [GlassDialog] when blur
  * is active with a non-null backdrop and falling back cleanly to [OverlayDialog] otherwise.

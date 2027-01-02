@@ -51,8 +51,8 @@ import com.kelsuita.starroad.sync.ReminderScheduler
 import com.kelsuita.starroad.sync.WebDavBackup
 import com.kelsuita.starroad.sync.WebDavBackupScheduler
 import com.kelsuita.starroad.ui.AppLockGate
-import com.kelsuita.starroad.ui.StarroadTheme
-import com.kelsuita.starroad.ui.searchLayerHost
+import com.kelsuita.starroad.ui.StarroadThemeHost
+import com.kelsuita.starroad.ui.searchLayer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme

@@ -448,6 +448,7 @@ internal fun StarroadApp(
     val updateState by AppUpdates.state.collectAsState()
     val updateDownload by AppUpdates.download.collectAsState()
     val updateDialogRelease by AppUpdates.dialogRelease.collectAsState()
+    val wideLayout = isMiuixWideWindow()
 
     LaunchedEffect(pendingDeepRoute) {
         val target = pendingDeepRoute ?: return@LaunchedEffect
@@ -521,7 +522,6 @@ internal fun StarroadApp(
         }
     }
 
-    val wideLayout = isMiuixWideWindow()
     fun pushSettingsTarget(route: StarroadRoute) {
         // Jump directly to the target settings page instead of pushing intermediate ancestor pages.
         pushRoute(route)

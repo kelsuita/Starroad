@@ -1416,7 +1416,7 @@ class MasterDataRepository(private val database: StarroadDatabase) {
                 val idMap = ids.associateWith { id -> if (id == fromMemberId) toMemberId else id }
                 val nextMemberAmount = com.kelsuita.starroad.domain.MemberSplitCodec.remap(
                     raw = d.memberAmount,
-                    memberIdMap = idMap,
+                    idMap = idMap,
                 ) ?: d.memberAmount
                 database.detailDao().updateDetail(
                     d.copy(memberAmount = nextMemberAmount, lastUpdateTimeMs = nowMs),

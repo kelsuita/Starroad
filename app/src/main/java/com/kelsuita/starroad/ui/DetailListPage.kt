@@ -329,6 +329,9 @@ internal fun DetailListPage(
                 .then(if (blurActive) Modifier.layerBackdrop(pageBackdrop) else Modifier),
         ) {
             CenteredContentBox {
+                val dayHeaderFmt = remember(com.kelsuita.starroad.data.Languages.current) {
+                    DateTimeFormatter.ofPattern("MM-dd EEEE", Locale.getDefault())
+                }
                 LazyColumn(
                     state = listState,
                     overscrollEffect = null,
@@ -435,9 +438,6 @@ internal fun DetailListPage(
                         // Monthly view: collapsible day cards matching yearly expandable group style
                         val todayDate = LocalDate.now(zone)
                         val yesterdayDate = todayDate.minusDays(1)
-                        val dayHeaderFmt = remember(com.kelsuita.starroad.data.Languages.current) {
-                            DateTimeFormatter.ofPattern("MM-dd EEEE", Locale.getDefault())
-                        }
                         items(dayGroups.size, key = { "day_${dayGroups[it].date}" }) { idx ->
                             val group = dayGroups[idx]
                             val dayKey = "day_${group.date}"

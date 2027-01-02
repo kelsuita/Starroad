@@ -124,7 +124,7 @@ internal fun AutoAccountingPage(
 
     val activeAccounts by accounts.collectAsState(initial = emptyList())
     val allCurrencies by remember(database) {
-        database.currencyDao().observeAll()
+        database.currencyDao().observeActive()
     }.collectAsState(initial = emptyList())
     val currencyCodes = remember(allCurrencies) {
         allCurrencies.associate { it.id.toInt() to it.code }
