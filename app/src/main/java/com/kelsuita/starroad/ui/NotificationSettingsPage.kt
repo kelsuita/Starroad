@@ -1,11 +1,13 @@
 package com.kelsuita.starroad.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,21 +96,6 @@ internal fun NotificationSettingsPage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    val permLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission(),
-    ) { granted ->
-        allowed = notificationsAllowed(context)
-        val pending = pendingUpdate
-        pendingUpdate = null
-        if (granted && pending != null) {
-            onUpdate(pending)
-            ReminderScheduler.sync(context, pending)
-            syncQuickBarNow(pending)
-        } else if (!granted) {
-            onShowNotice(tr("notify.permission_denied"))
-        }
-    }
-
     fun openSystemNotificationSettings() {
         val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -117,6 +104,30 @@ internal fun NotificationSettingsPage(
         try {
             context.startActivity(intent)
         } catch (_: Exception) {
+        }
+    }
+
+    val permLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        allowed = notificationsAllowed(context)
+        val pending = pendingUpdate
+        if (granted && pending != null) {
+            pendingUpdate = null
+            onUpdate(pending)
+            ReminderScheduler.sync(context, pending)
+            syncQuickBarNow(pending)
+        } else if (!granted) {
+            val activity = context as? Activity
+            val permanentlyDenied = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                activity != null &&
+                !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
+            if (permanentlyDenied) {
+                openSystemNotificationSettings()
+            } else {
+                pendingUpdate = null
+            }
+            onShowNotice(tr("notify.permission_denied"))
         }
     }
 
@@ -181,13 +192,7 @@ internal fun NotificationSettingsPage(
                                 title = tr("notify.system_entry"),
                                 modifier = Modifier.preferenceFlashTarget("notify.system"),
                                 summary = tr(if (allowed) "notify.permission_granted" else "notify.permission_denied"),
-                                onClick = {
-                                    if (!allowed && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                        permLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    } else {
-                                        openSystemNotificationSettings()
-                                    }
-                                },
+                                onClick = { openSystemNotificationSettings() },
                             )
                         }
                     }

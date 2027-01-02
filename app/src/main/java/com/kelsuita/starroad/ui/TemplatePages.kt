@@ -59,6 +59,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
 @Composable
@@ -299,6 +300,7 @@ internal fun TemplateEditPage(
     var showCurrencyPicker by remember { mutableStateOf(false) }
     var showTagPicker by remember { mutableStateOf(false) }
     var showShopPicker by remember { mutableStateOf(false) }
+    var savingTemplate by remember { mutableStateOf(false) }
 
     val typedBigs = remember(bigCategories, detailType) { bigCategories.filter { it.detailType == detailType && it.isDeleted == 0 } }
     val typedSmalls = remember(smallCategories, detailType) { smallCategories.filter { it.detailType == detailType && it.isDeleted == 0 } }
@@ -307,8 +309,8 @@ internal fun TemplateEditPage(
             accountId = accounts.first().id
         }
     }
-    LaunchedEffect(existing, typedSmalls, detailType) {
-        if (existing == null && detailType in 0..1 && typedSmalls.none { it.id == smallTypeId }) {
+    LaunchedEffect(typedSmalls, detailType) {
+        if (detailType in 0..1 && typedSmalls.none { it.id == smallTypeId }) {
             val first = typedSmalls.firstOrNull()
             smallTypeId = first?.id ?: 0L
             bigTypeId = first?.bigTypeId ?: 0L
@@ -350,6 +352,7 @@ internal fun TemplateEditPage(
     val requestExit = rememberUnsavedChangesExitGuard(hasUnsavedChanges, onBack)
 
     fun submit() {
+        if (savingTemplate) return
         val name = nameState.text.toString().trim()
         if (name.isEmpty()) {
             onShowNotice(tr("template.error_name"))
@@ -405,13 +408,18 @@ internal fun TemplateEditPage(
             sortOrder = existing?.sortOrder ?: 0L,
             createdAtMs = existing?.createdAtMs ?: 0L,
         )
+        savingTemplate = true
         scope.launch {
-            runCatching { templateRepository.saveTemplate(entity) }
-                .onSuccess {
-                    onShowNotice(tr("common.saved"))
-                    onBack()
-                }
-                .onFailure { onShowNotice(it.message ?: tr("template.save_failed")) }
+            try {
+                runCatching { templateRepository.saveTemplate(entity) }
+                    .onSuccess {
+                        onShowNotice(tr("common.saved"))
+                        onBack()
+                    }
+                    .onFailure { onShowNotice(it.message ?: tr("template.save_failed")) }
+            } finally {
+                savingTemplate = false
+            }
         }
     }
 
@@ -717,40 +725,47 @@ internal fun TemplatePickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.65f)
-                .verticalScroll(rememberScrollState())
-                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
         ) {
             if (templates.isEmpty()) {
                 Text(
                     tr("template.empty_title"),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 16.dp),
                 )
             } else {
-                templates.forEachIndexed { idx, tpl ->
-                    val code = currencies[tpl.currencyId]?.code ?: "CNY"
-                    BasicComponent(
-                        title = tpl.name,
-                        summary = listOfNotNull(
-                            tpl.smallTypeName,
-                            if (tpl.amountCents > 0L) Money.format(tpl.amountCents, code) else null,
-                            if (tpl.isAutoSave != 0) tr("template.badge_auto") else null,
-                        ).joinToString(" · "),
-                        endActions = {
-                            if (tpl.amountCents > 0L) {
-                                Text(
-                                    Money.format(tpl.amountCents, code),
-                                    style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
-                            }
-                        },
-                        onClick = {
-                            onDismiss()
-                            onSelect(tpl)
-                        },
-                    )
+                SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                    templates.forEach { tpl ->
+                        val code = currencies[tpl.currencyId]?.code ?: "CNY"
+                        BasicComponent(
+                            title = tpl.name,
+                            summary = listOfNotNull(
+                                tpl.smallTypeName,
+                                if (tpl.isAutoSave != 0) tr("template.badge_auto") else null,
+                            ).joinToString(" · ").ifEmpty { null },
+                            endActions = {
+                                if (tpl.amountCents > 0L) {
+                                    Text(
+                                        Money.format(tpl.amountCents, code),
+                                        style = MiuixTheme.textStyles.body2.copy(fontWeight = FontWeight.Medium),
+                                        color = MiuixTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            },
+                            onClick = {
+                                onDismiss()
+                                onSelect(tpl)
+                            },
+                        )
+                    }
                 }
             }
         }

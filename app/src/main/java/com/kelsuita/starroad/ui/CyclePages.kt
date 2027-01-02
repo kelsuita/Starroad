@@ -19,10 +19,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -58,6 +60,7 @@ import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.CycleEngine
 import com.kelsuita.starroad.domain.InstallmentOverride
+import com.kelsuita.starroad.domain.MemberSplitCodec
 import com.kelsuita.starroad.domain.Money
 import com.kelsuita.starroad.domain.TagCodec
 import java.text.SimpleDateFormat
@@ -321,31 +324,38 @@ internal fun CycleListPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
         ) {
-            listOf(
-                Triple(CycleEngine.CYCLE_NORMAL, "cycle.type.normal", "cycle.type.normal_desc"),
-                Triple(CycleEngine.CYCLE_CONSUME_INSTALLMENT, "cycle.type.consume_installment", "cycle.type.consume_installment_desc"),
-                Triple(CycleEngine.CYCLE_BILL_INSTALLMENT, "cycle.type.bill_installment", "cycle.type.bill_installment_desc"),
-                Triple(CycleEngine.CYCLE_FAMILY_RESET, "cycle.type.family_reset", "cycle.type.family_reset_desc"),
-            ).forEachIndexed { idx, (type, titleKey, descKey) ->
-                BasicComponent(
-                    title = tr(titleKey),
-                    summary = tr(descKey),
-                    startAction = {
-                        ColoredSymbolBadge(
-                            icon = cycleTypeIcon(type),
-                            color = cycleTypeColor(type),
-                            sizeDp = 36,
-                            iconSizeDp = 18,
-                            cornerDp = 10,
-                        )
-                    },
-                    onClick = {
-                        showCreateSheet = false
-                        onCreatePlan(type)
-                    },
-                )
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                listOf(
+                    Triple(CycleEngine.CYCLE_NORMAL, "cycle.type.normal", "cycle.type.normal_desc"),
+                    Triple(CycleEngine.CYCLE_CONSUME_INSTALLMENT, "cycle.type.consume_installment", "cycle.type.consume_installment_desc"),
+                    Triple(CycleEngine.CYCLE_BILL_INSTALLMENT, "cycle.type.bill_installment", "cycle.type.bill_installment_desc"),
+                    Triple(CycleEngine.CYCLE_FAMILY_RESET, "cycle.type.family_reset", "cycle.type.family_reset_desc"),
+                ).forEach { (type, titleKey, descKey) ->
+                    BasicComponent(
+                        title = tr(titleKey),
+                        summary = tr(descKey),
+                        startAction = {
+                            ColoredSymbolBadge(
+                                icon = cycleTypeIcon(type),
+                                color = cycleTypeColor(type),
+                                sizeDp = 36,
+                                iconSizeDp = 18,
+                                cornerDp = 10,
+                            )
+                        },
+                        onClick = {
+                            showCreateSheet = false
+                            onCreatePlan(type)
+                        },
+                    )
+                }
             }
         }
     }
@@ -365,65 +375,72 @@ internal fun CycleListPage(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                    .padding(
+                        start = 12.dp,
+                        end = 12.dp,
+                        top = sheetPadding.calculateTopPadding() + 8.dp,
+                        bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                    ),
             ) {
-                if (!isFinished) {
-                    BasicComponent(
-                        title = tr(if (currentAction.isPaused != 0) "cycle.action.resume" else "cycle.action.pause"),
-                        onClick = {
-                            actionTarget = null
-                            scope.launch {
-                                cycleRepository.setPaused(currentAction.id, currentAction.isPaused == 0)
-                                onShowNotice(tr(if (currentAction.isPaused != 0) "cycle.resumed" else "cycle.paused"))
-                            }
-                        },
-                    )
-                    if (currentAction.isPaused == 0) {
+                SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                    if (!isFinished) {
                         BasicComponent(
-                            title = tr("cycle.action.run_now"),
-                            summary = tr("cycle.action.run_now_summary"),
+                            title = tr(if (currentAction.isPaused != 0) "cycle.action.resume" else "cycle.action.pause"),
                             onClick = {
                                 actionTarget = null
                                 scope.launch {
-                                    val ok = cycleRepository.executeNextNow(currentAction.id)
-                                    onShowNotice(tr(if (ok) "cycle.run_now_done" else "cycle.run_now_failed"))
+                                    cycleRepository.setPaused(currentAction.id, currentAction.isPaused == 0)
+                                    onShowNotice(tr(if (currentAction.isPaused != 0) "cycle.resumed" else "cycle.paused"))
                                 }
                             },
                         )
+                        if (currentAction.isPaused == 0) {
+                            BasicComponent(
+                                title = tr("cycle.action.run_now"),
+                                summary = tr("cycle.action.run_now_summary"),
+                                onClick = {
+                                    actionTarget = null
+                                    scope.launch {
+                                        val ok = cycleRepository.executeNextNow(currentAction.id)
+                                        onShowNotice(tr(if (ok) "cycle.run_now_done" else "cycle.run_now_failed"))
+                                    }
+                                },
+                            )
+                        }
+                        if (isInst) {
+                            BasicComponent(
+                                title = tr("cycle.schedule.title"),
+                                summary = tr("cycle.schedule.summary"),
+                                onClick = {
+                                    actionTarget = null
+                                    scheduleTargetId = currentAction.id
+                                },
+                            )
+                            BasicComponent(
+                                title = tr("cycle.action.early_repay"),
+                                summary = tr("cycle.action.early_repay_summary"),
+                                onClick = {
+                                    actionTarget = null
+                                    repayTarget = currentAction
+                                },
+                            )
+                        }
                     }
-                    if (isInst) {
-                        BasicComponent(
-                            title = tr("cycle.schedule.title"),
-                            summary = tr("cycle.schedule.summary"),
-                            onClick = {
-                                actionTarget = null
-                                scheduleTargetId = currentAction.id
-                            },
-                        )
-                        BasicComponent(
-                            title = tr("cycle.action.early_repay"),
-                            summary = tr("cycle.action.early_repay_summary"),
-                            onClick = {
-                                actionTarget = null
-                                repayTarget = currentAction
-                            },
-                        )
-                    }
+                    BasicComponent(
+                        title = tr("common.edit"),
+                        onClick = {
+                            actionTarget = null
+                            onEditPlan(currentAction.id, currentAction.cycleType)
+                        },
+                    )
+                    BasicComponent(
+                        title = tr("common.delete"),
+                        onClick = {
+                            actionTarget = null
+                            deleteTarget = currentAction
+                        },
+                    )
                 }
-                BasicComponent(
-                    title = tr("common.edit"),
-                    onClick = {
-                        actionTarget = null
-                        onEditPlan(currentAction.id, currentAction.cycleType)
-                    },
-                )
-                BasicComponent(
-                    title = tr("common.delete"),
-                    onClick = {
-                        actionTarget = null
-                        deleteTarget = currentAction
-                    },
-                )
             }
         }
     }
@@ -911,7 +928,10 @@ internal fun CycleEditPage(
         if (isInst && (parsedAmount ?: 0L) > 0L) CycleEngine.installmentSchedule(previewPlan) else emptyList()
     }
 
+    var savingCycle by remember { mutableStateOf(false) }
+
     fun submit() {
+        if (savingCycle) return
         val amt = parsedAmount
         val amtOk = if (isFamily) amt != null && amt >= 0L else amt != null && amt > 0L
         if (!amtOk) {
@@ -935,9 +955,27 @@ internal fun CycleEditPage(
         val tagNameCsv = resolvedTags.joinToString(",") { it.name }.ifEmpty { null }
         val memberAmountJson = when {
             isFamily || detailType !in 0..1 -> null
-            selectedMemberId == initialMemberId -> existing?.memberAmount
-            selectedMemberId > 0L ->
-                """{"data":[{"memberId":$selectedMemberId,"amount":${finalAmt / 100.0}}]}"""
+            selectedMemberId == initialMemberId && finalAmt == existing?.amountCents -> existing?.memberAmount
+            selectedMemberId == initialMemberId && existing?.memberAmount != null && MemberSplitCodec.encodesMultipleMembers(existing.memberAmount) -> {
+                val oldTotal = existing.amountCents
+                if (oldTotal > 0L) {
+                    val splits = MemberSplitCodec.parseCents(existing.memberAmount)
+                    var running = 0L
+                    val rescaled = splits.mapIndexed { idx, (mid, cents) ->
+                        val nextCents = if (idx == splits.lastIndex) {
+                            (finalAmt - running).coerceAtLeast(0L)
+                        } else {
+                            ((cents.toDouble() / oldTotal.toDouble()) * finalAmt.toDouble()).toLong().coerceAtLeast(0L)
+                        }
+                        running += nextCents
+                        mid to nextCents
+                    }
+                    MemberSplitCodec.encodeMulti(rescaled)
+                } else {
+                    existing.memberAmount
+                }
+            }
+            selectedMemberId > 0L -> MemberSplitCodec.encodeSingle(selectedMemberId, finalAmt)
             else -> null
         }
         val entity = CyclePlanEntity(
@@ -989,13 +1027,18 @@ internal fun CycleEditPage(
             outIncludeHandlingFee = if (outIncludeHandlingFee) 1 else 0,
             customScheduleJson = existing?.customScheduleJson,
         )
+        savingCycle = true
         scope.launch {
-            runCatching { cycleRepository.savePlan(entity, executeImmediately = existing == null) }
-                .onSuccess {
-                    onShowNotice(tr("common.saved"))
-                    onBack()
-                }
-                .onFailure { onShowNotice(it.message ?: tr("cycle.save_failed")) }
+            try {
+                runCatching { cycleRepository.savePlan(entity, executeImmediately = existing == null) }
+                    .onSuccess {
+                        onShowNotice(tr("common.saved"))
+                        onBack()
+                    }
+                    .onFailure { onShowNotice(it.message ?: tr("cycle.save_failed")) }
+            } finally {
+                savingCycle = false
+            }
         }
     }
 
@@ -1201,6 +1244,19 @@ internal fun CycleEditPage(
                                 cornerRadius = AppCardRadius,
                                 insideMargin = PaddingValues(0.dp),
                             ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    TextField(
+                                        state = feeState,
+                                        label = tr("cycle.field.handling_fee"),
+                                        useLabelAsPlaceholder = true,
+                                        lineLimits = TextFieldLineLimits.SingleLine,
+                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    )
+                                }
                                 SwitchPreference(
                                     title = tr("cycle.switch.fee_outside"),
                                     checked = outIncludeHandlingFee,
@@ -1514,28 +1570,35 @@ internal fun CycleEditPage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = sheetPadding.calculateTopPadding() + 8.dp, bottom = sheetPadding.calculateBottomPadding() + 16.dp),
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = sheetPadding.calculateTopPadding() + 8.dp,
+                    bottom = sheetPadding.calculateBottomPadding() + 16.dp,
+                ),
         ) {
-            listOf(
-                CycleEngine.FREQ_DAILY,
-                CycleEngine.FREQ_WEEKLY,
-                CycleEngine.FREQ_MONTHLY,
-                CycleEngine.FREQ_QUARTERLY,
-                CycleEngine.FREQ_YEARLY,
-                CycleEngine.FREQ_CUSTOM_DAYS,
-                CycleEngine.FREQ_WEEKDAYS,
-                CycleEngine.FREQ_LEGAL_WORKDAY,
-            ).forEachIndexed { idx, f ->
-                BasicComponent(
-                    title = frequencyLabel(f, parsedCustomDays),
-                    endActions = {
-                        if (frequencyType == f) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
-                    },
-                    onClick = {
-                        frequencyType = f
-                        showFreqSheet = false
-                    },
-                )
+            SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
+                listOf(
+                    CycleEngine.FREQ_DAILY,
+                    CycleEngine.FREQ_WEEKLY,
+                    CycleEngine.FREQ_MONTHLY,
+                    CycleEngine.FREQ_QUARTERLY,
+                    CycleEngine.FREQ_YEARLY,
+                    CycleEngine.FREQ_CUSTOM_DAYS,
+                    CycleEngine.FREQ_WEEKDAYS,
+                    CycleEngine.FREQ_LEGAL_WORKDAY,
+                ).forEach { f ->
+                    BasicComponent(
+                        title = frequencyLabel(f, parsedCustomDays),
+                        endActions = {
+                            if (frequencyType == f) Icon(iconOk, null, tint = MiuixTheme.colorScheme.primary)
+                        },
+                        onClick = {
+                            frequencyType = f
+                            showFreqSheet = false
+                        },
+                    )
+                }
             }
         }
     }
@@ -1651,9 +1714,8 @@ private fun CycleTagPickerSheet(
         ) {
             items(tags.filter { it.isDeleted == 0 }, key = { it.id }) { tag ->
                 val checked = tag.id in selectedIds
-                Card(
+                SheetCard(
                     modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = AppCardRadius,
                     insideMargin = PaddingValues(0.dp),
                 ) {
                     BasicComponent(

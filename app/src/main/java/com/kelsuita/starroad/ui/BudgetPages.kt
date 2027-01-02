@@ -732,6 +732,7 @@ internal fun BudgetEditPage(
     val requestExit = rememberUnsavedChangesExitGuard(hasUnsavedChanges, onBack)
 
     fun submit() {
+        if (savingBudget) return
         val name = nameState.text.toString().trim()
         val cents = Money.yuanStringToCents(amountState.text.toString())
         if (name.isEmpty()) {
@@ -747,6 +748,7 @@ internal fun BudgetEditPage(
             bookId = existing?.item?.bookId ?: (currentBook?.id ?: 1L),
             groupId = selectedGroupId,
             name = name,
+            icon = existing?.item?.icon,
             amountCents = cents,
             detailType = detailType,
             type = periodType,
@@ -769,13 +771,18 @@ internal fun BudgetEditPage(
             tagIds = selectedTagIds,
             shopIds = selectedShopIds,
         )
+        savingBudget = true
         scope.launch {
-            runCatching { budgetRepository.saveBudget(item, filterSpec, monthStart, weekStart) }
-                .onSuccess {
-                    onShowNotice(tr("common.saved"))
-                    onBack()
-                }
-                .onFailure { onShowNotice(it.message ?: tr("budget.save_failed")) }
+            try {
+                runCatching { budgetRepository.saveBudget(item, filterSpec, monthStart, weekStart) }
+                    .onSuccess {
+                        onShowNotice(tr("common.saved"))
+                        onBack()
+                    }
+                    .onFailure { onShowNotice(it.message ?: tr("budget.save_failed")) }
+            } finally {
+                savingBudget = false
+            }
         }
     }
 
