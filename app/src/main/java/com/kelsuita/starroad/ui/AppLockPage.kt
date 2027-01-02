@@ -515,7 +515,14 @@ private fun PasswordSetupDialog(
 
     val title = tr(if (requireCurrent) "app_lock.change_password" else "app_lock.create_password")
     val body: @Composable (Boolean) -> Unit = { glass ->
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .sheetMaxHeight(0.65f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
             if (requireCurrent) {
                 PasswordField(currentState, tr("app_lock.current_password"), currentVisible, glass) { currentVisible = !currentVisible }
             }
@@ -539,7 +546,7 @@ private fun PasswordSetupDialog(
         }
     }
 
-    AppDialog(show = show, title = title, onDismissRequest = onDismiss) {
+    AppDialog(show = show, title = title, onDismissRequest = { if (!busy) onDismiss() }) {
         body(LocalSheetGlass.current)
     }
 }
@@ -613,7 +620,7 @@ private fun PasswordVerifyDisableDialog(
 
     val title = tr("app_lock.disable_title")
     val summary = tr("app_lock.disable_summary")
-    AppDialog(show = show, title = title, summary = summary, onDismissRequest = onDismiss) {
+    AppDialog(show = show, title = title, summary = summary, onDismissRequest = { if (!busy) onDismiss() }) {
         body(LocalSheetGlass.current)
     }
 }

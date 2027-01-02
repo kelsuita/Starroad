@@ -2420,6 +2420,13 @@
   "auto.wechat_clones_hint": "每行或用逗号填写一个微信分身应用包名，保存后立即生效，无需重启无障碍服务。",
   "auto.wechat_clones_input_label": "微信分身包名（如 com.tencent.mm.clone）",
   "auto.wechat_clones_title": "微信分身包名配置",
+  "auto.all_apps": "全部应用",
+  "auto.rule_source_builtin": "内置",
+  "auto.rule_source_custom": "自定义",
+  "auto.snapshot_header": "%1$s (%2$s) · %3$d 节点",
+  "auto.confirm_clear_summary": "此操作不可撤销，确定继续？",
+  "auto.confirm_reset_rules_summary": "将恢复所有内置规则到默认配置，确定继续？",
+  "auto.confirm_delete_rule_summary": "确定删除自定义规则「%1$s」吗？",
   "home.draft_banner_summary": "点击进入草稿箱确认入账",
   "home.draft_banner_title": "有 %1$d 条自动记账草稿待处理"
 }

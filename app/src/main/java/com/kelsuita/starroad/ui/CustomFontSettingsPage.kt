@@ -589,7 +589,14 @@ private fun FontPreferenceContent(
     AppDialog(
         show = (downloading || downloadFailed) && !downloadHidden,
         title = if (downloadFailed) tr("theme.font_download_failed") else tr("theme.font_downloading"),
-        onDismissRequest = { if (downloadFailed) FontDownloads.reset() },
+        onDismissRequest = {
+            if (downloadFailed) {
+                FontDownloads.reset()
+                if (!CustomFontManager.serifDownloaded(context)) {
+                    onUpdateAppearance(appearance.copy(fontMode = CustomFontManager.FOLLOW_SYSTEM))
+                }
+            }
+        },
     ) {
         Text(
             text = if (downloadFailed) {
@@ -647,18 +654,13 @@ private fun FontPreferenceContent(
         },
     )
 
-    AppDialog(
+    AppMessageDialog(
         show = importError != null,
         title = tr("theme.font"),
         summary = lastImportError.orEmpty(),
+        confirmText = tr("common.confirm"),
         onDismissRequest = { importError = null },
-    ) {
-        DialogActionRow(
-            confirmText = tr("common.confirm"),
-            onDismiss = { importError = null },
-            onConfirm = { importError = null },
-        )
-    }
+    )
 
     AppConfirmDialog(
         show = confirmDelete,

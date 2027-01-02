@@ -15,13 +15,13 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -38,7 +38,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -609,7 +608,7 @@ internal fun UpdateAvailableDialog(
                         modifier = Modifier.weight(1f),
                     )
                     DialogTextButton(
-                        text = if (release?.canDownloadInApp == true) tr("about.update_download") else tr("about.update_open_page"),
+                        text = if (displayRelease?.canDownloadInApp == true) tr("about.update_download") else tr("about.update_open_page"),
                         onClick = {
                             val r = release ?: return@DialogTextButton
                             if (r.canDownloadInApp) {
@@ -631,9 +630,24 @@ internal fun UpdateAvailableDialog(
     AppDialog(
         show = show,
         title = tr("about.update_dialog_title", displayRelease?.versionName.orEmpty()),
-        summary = summary.ifBlank { null },
         onDismissRequest = onDismiss,
     ) {
+        if (summary.isNotBlank()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 260.dp)
+                    .overScrollVertical()
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null)
+                    .padding(bottom = 14.dp),
+            ) {
+                Text(
+                    text = summary,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
         if (download is AppUpdates.Download.Running) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),

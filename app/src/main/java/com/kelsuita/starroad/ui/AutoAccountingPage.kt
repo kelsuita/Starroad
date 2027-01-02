@@ -77,6 +77,7 @@ import com.kelsuita.starroad.data.db.ShopEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import com.kelsuita.starroad.data.tr
 import com.kelsuita.starroad.domain.HomeMetric
+import com.kelsuita.starroad.domain.Money
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
@@ -94,6 +95,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -121,6 +123,12 @@ internal fun AutoAccountingPage(
     val scrollController = rememberLazyScrollController()
 
     val activeAccounts by accounts.collectAsState(initial = emptyList())
+    val allCurrencies by remember(database) {
+        database.currencyDao().observeAll()
+    }.collectAsState(initial = emptyList())
+    val currencyCodes = remember(allCurrencies) {
+        allCurrencies.associate { it.id.toInt() to it.code }
+    }
     val learnedCount by remember(database) {
         database.categoryVectorDao().observeCount(VectorConfig.MODEL_VERSION)
     }.collectAsState(initial = 0)
@@ -748,6 +756,13 @@ internal fun AutoAccountingPage(
         }
     }
 
+    var showConfirmResetRules by remember { mutableStateOf(false) }
+    var pendingDeleteRule by remember { mutableStateOf<A11yRule?>(null) }
+    var lastDeleteRuleName by remember { mutableStateOf("") }
+    pendingDeleteRule?.let { lastDeleteRuleName = it.name }
+    var showConfirmClearDrafts by remember { mutableStateOf(false) }
+    var showConfirmClearMemories by remember { mutableStateOf(false) }
+
     // 1. Rules Manager BottomSheet (kept composed per Miuix 0.9.5 popup exit animation rule)
     A11yRulesSheet(
         show = showRulesSheet,
@@ -761,11 +776,10 @@ internal fun AutoAccountingPage(
             rules = updated
         },
         onDeleteRule = { rule ->
-            rules = A11yRuleRepository.deleteRule(context, rule.id)
+            pendingDeleteRule = rule
         },
         onResetBuiltIn = {
-            rules = A11yRuleRepository.resetToDefaults(context)
-            onShowNotice(tr("auto.rules_reset_done"))
+            showConfirmResetRules = true
         },
         onAddCustom = { showAddRuleSheet = true },
         onDismiss = { showRulesSheet = false },
@@ -787,6 +801,7 @@ internal fun AutoAccountingPage(
     AutoDraftBoxSheet(
         show = showDraftsSheet,
         drafts = drafts,
+        currencyCodes = currencyCodes,
         onOpenDraft = { d ->
             showDraftsSheet = false
             AutoDraftManager.markRead(context, d.id)
@@ -802,9 +817,7 @@ internal fun AutoAccountingPage(
             drafts = AutoDraftManager.loadAll(context)
         },
         onClearAll = {
-            AutoDraftManager.clear(context)
-            drafts = emptyList()
-            onShowNotice(tr("auto.draft_cleared"))
+            showConfirmClearDrafts = true
         },
         onDismiss = { showDraftsSheet = false },
     )
@@ -862,7 +875,7 @@ internal fun AutoAccountingPage(
             if (snap != null) {
                 val preview = snap.nodes.mapNotNull { it.text.takeIf(String::isNotBlank) }.take(12).joinToString(" · ")
                 Text(
-                    text = "${snap.appName} (${snap.packageName}) · ${snap.nodes.size} 节点\n$preview",
+                    text = "${tr("auto.snapshot_header", snap.appName, snap.packageName, snap.nodes.size)}\n$preview",
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
@@ -937,10 +950,7 @@ internal fun AutoAccountingPage(
             }
         },
         onClearAll = {
-            AutoMemoryStore.clearAll(context)
-            memories = emptyList()
-            scope.launch(Dispatchers.IO) { database.categoryVectorDao().deleteAll() }
-            onShowNotice(tr("auto.memory_cleared"))
+            showConfirmClearMemories = true
         },
         onDismiss = { showMemoriesSheet = false },
     )
@@ -950,8 +960,71 @@ internal fun AutoAccountingPage(
         show = showAutoSavedSheet,
         details = autoSavedDetails,
         accounts = activeAccounts,
+        currencyCodes = currencyCodes,
         onEditDetail = onEditDetail,
         onDismiss = { showAutoSavedSheet = false },
+    )
+
+    AppConfirmDialog(
+        show = showConfirmResetRules,
+        title = tr("auto.rules_reset_builtin"),
+        summary = tr("auto.confirm_reset_rules_summary"),
+        confirmText = tr("common.confirm"),
+        destructive = true,
+        onConfirm = {
+            showConfirmResetRules = false
+            rules = A11yRuleRepository.resetToDefaults(context)
+            onShowNotice(tr("auto.rules_reset_done"))
+        },
+        onDismissRequest = { showConfirmResetRules = false },
+    )
+
+    AppConfirmDialog(
+        show = pendingDeleteRule != null,
+        title = tr("common.delete"),
+        summary = tr("auto.confirm_delete_rule_summary", lastDeleteRuleName),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            val target = pendingDeleteRule
+            pendingDeleteRule = null
+            if (target != null) {
+                rules = A11yRuleRepository.deleteRule(context, target.id)
+                onShowNotice(tr("common.deleted"))
+            }
+        },
+        onDismissRequest = { pendingDeleteRule = null },
+    )
+
+    AppConfirmDialog(
+        show = showConfirmClearDrafts,
+        title = tr("auto.draft_clear"),
+        summary = tr("auto.confirm_clear_summary"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showConfirmClearDrafts = false
+            AutoDraftManager.clear(context)
+            drafts = emptyList()
+            onShowNotice(tr("auto.draft_cleared"))
+        },
+        onDismissRequest = { showConfirmClearDrafts = false },
+    )
+
+    AppConfirmDialog(
+        show = showConfirmClearMemories,
+        title = tr("auto.memory_clear"),
+        summary = tr("auto.confirm_clear_summary"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showConfirmClearMemories = false
+            AutoMemoryStore.clearAll(context)
+            memories = emptyList()
+            scope.launch(Dispatchers.IO) { database.categoryVectorDao().deleteAll() }
+            onShowNotice(tr("auto.memory_cleared"))
+        },
+        onDismissRequest = { showConfirmClearMemories = false },
     )
 }
 
@@ -996,23 +1069,26 @@ private fun WeChatClonePackagesSheet(
 ) {
     val context = LocalContext.current
     val inputState = rememberTextFieldState()
-    val detectedClones = remember(show) {
-        if (!show) emptyList()
-        else runCatching {
-            val pm = context.packageManager
-            pm.getInstalledApplications(0)
-                .mapNotNull { app ->
-                    val pkg = app.packageName ?: return@mapNotNull null
-                    if (pkg == AutoPackageBridge.WECHAT_PACKAGE) return@mapNotNull null
-                    val label = runCatching { pm.getApplicationLabel(app).toString() }.getOrDefault("")
-                    val looksLikeWeChat = label.contains("微信") ||
-                        pkg.contains("tencent.mm", ignoreCase = true) ||
-                        pkg.contains("wechat", ignoreCase = true)
-                    if (looksLikeWeChat) pkg to label else null
-                }
-                .distinctBy { it.first }
-                .take(10)
-        }.getOrDefault(emptyList())
+    var detectedClones by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    LaunchedEffect(show) {
+        if (!show) return@LaunchedEffect
+        detectedClones = withContext(Dispatchers.IO) {
+            runCatching {
+                val pm = context.packageManager
+                pm.getInstalledApplications(0)
+                    .mapNotNull { app ->
+                        val pkg = app.packageName ?: return@mapNotNull null
+                        if (pkg == AutoPackageBridge.WECHAT_PACKAGE) return@mapNotNull null
+                        val label = runCatching { pm.getApplicationLabel(app).toString() }.getOrDefault("")
+                        val looksLikeWeChat = label.contains("微信") ||
+                            pkg.contains("tencent.mm", ignoreCase = true) ||
+                            pkg.contains("wechat", ignoreCase = true)
+                        if (looksLikeWeChat) pkg to label else null
+                    }
+                    .distinctBy { it.first }
+                    .take(10)
+            }.getOrDefault(emptyList())
+        }
     }
     LaunchedEffect(show, initialPackages) {
         if (show) {
@@ -1029,7 +1105,8 @@ private fun WeChatClonePackagesSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.66f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -1155,9 +1232,8 @@ private fun A11yRulesSheet(
                 if (viewMode == 0) {
                     items(groupedApps, key = { it.first }) { (pkg, appLabel, appRules) ->
                         val enabledCount = appRules.count { it.enabled }
-                        Card(
+                        SheetCard(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(0.dp),
                         ) {
                             SwitchPreference(
@@ -1170,14 +1246,14 @@ private fun A11yRulesSheet(
                     }
                 } else {
                     items(filtered, key = { it.id }) { rule ->
-                        Card(
+                        SheetCard(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = AppCardRadius,
                             insideMargin = PaddingValues(0.dp),
                         ) {
+                            val srcLabel = tr(if (rule.isBuiltIn) "auto.rule_source_builtin" else "auto.rule_source_custom")
                             SwitchPreference(
                                 title = rule.name,
-                                summary = "${rule.packageName}${if (rule.isBuiltIn) " · 内置" else " · 自定义"}",
+                                summary = "${rule.packageName} · $srcLabel",
                                 checked = rule.enabled,
                                 onCheckedChange = { onToggleRule(rule, it) },
                             )
@@ -1189,6 +1265,7 @@ private fun A11yRulesSheet(
                                     TextButton(
                                         text = tr("common.delete"),
                                         onClick = { onDeleteRule(rule) },
+                                        colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
                                     )
                                 }
                             }
@@ -1234,7 +1311,8 @@ private fun AddCustomRuleSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.66f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -1312,8 +1390,8 @@ private fun AutoAssetRulesSheet(
     var selectedAccountId by remember { mutableLongStateOf(accounts.firstOrNull()?.id ?: 0L) }
     var editingRule by remember { mutableStateOf<AutoAssetRule?>(null) }
     val accNames = rememberAccountNames(accounts)
-    val appPresets = remember {
-        listOf("" to "全部应用") + AutoPackageBridge.knownAppPackages()
+    val appPresets = remember(com.kelsuita.starroad.data.Languages.current) {
+        listOf("" to tr("auto.all_apps")) + AutoPackageBridge.knownAppPackages()
     }
 
     LaunchedEffect(accounts, show) {
@@ -1354,7 +1432,7 @@ private fun AutoAssetRulesSheet(
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().overScrollHorizontal().horizontalScroll(rememberScrollState(), overscrollEffect = null),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 val currentPkg = pkgState.text.toString().trim()
@@ -1386,7 +1464,7 @@ private fun AutoAssetRulesSheet(
             )
             if (accounts.isNotEmpty()) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    modifier = Modifier.fillMaxWidth().overScrollHorizontal().horizontalScroll(rememberScrollState(), overscrollEffect = null),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     accounts.take(30).forEach { acc ->
@@ -1472,9 +1550,8 @@ private fun AutoAssetRulesSheet(
                 items(rules, key = { "${it.packageName}|${it.keyword}|${it.accountId}" }) { r ->
                     val pkgLabel = appPresets.firstOrNull { it.first == r.packageName }?.second
                         ?: r.packageName.ifBlank { tr("common.all") }
-                    Card(
+                    SheetCard(
                         modifier = Modifier.fillMaxWidth(),
-                        cornerRadius = AppCardRadius,
                         insideMargin = PaddingValues(0.dp),
                     ) {
                         BasicComponent(
@@ -1517,6 +1594,7 @@ private fun VectorLearningSheet(
     var testType by remember { mutableIntStateOf(0) }
     var testResult by remember { mutableStateOf<CategoryPrediction?>(null) }
     var tested by remember { mutableStateOf(false) }
+    var showClearConfirm by remember { mutableStateOf(false) }
 
     AppBottomSheet(
         show = show,
@@ -1527,7 +1605,8 @@ private fun VectorLearningSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.66f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -1570,7 +1649,9 @@ private fun VectorLearningSheet(
                     progressText = tr("auto.vector_learning_running")
                     scope.launch {
                         val n = CategoryVectorEngine.batchLearnFromHistory(context, database) { done, total ->
-                            progressText = "$done / $total"
+                            scope.launch(Dispatchers.Main) {
+                                progressText = "$done / $total"
+                            }
                         }
                         onModelReadyChange(BgeEmbedder.get(context).isReady)
                         learning = false
@@ -1638,16 +1719,28 @@ private fun VectorLearningSheet(
             Spacer(Modifier.height(4.dp))
             TextButton(
                 text = tr("auto.vector_clear"),
-                onClick = {
-                    scope.launch(Dispatchers.IO) {
-                        database.categoryVectorDao().deleteAll()
-                    }
-                    onShowNotice(tr("auto.vector_cleared"))
-                },
+                onClick = { showClearConfirm = true },
                 modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
             )
         }
     }
+
+    AppConfirmDialog(
+        show = showClearConfirm,
+        title = tr("auto.vector_clear"),
+        summary = tr("auto.confirm_clear_summary"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showClearConfirm = false
+            scope.launch(Dispatchers.IO) {
+                database.categoryVectorDao().deleteAll()
+            }
+            onShowNotice(tr("auto.vector_cleared"))
+        },
+        onDismissRequest = { showClearConfirm = false },
+    )
 }
 
 @Composable
@@ -1662,8 +1755,9 @@ internal fun AutoDraftBoxPage(
     val blurActive = LocalBlurActive.current
     val pageBackdrop = rememberLayerBackdrop(backgroundColor = pageBackground)
     val scrollController = rememberLazyScrollController()
-    val dateFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA) }
+    val dateFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
     var drafts by remember { mutableStateOf(AutoDraftManager.loadAll(context)) }
+    var showClearConfirm by remember { mutableStateOf(false) }
     val hasUnread = drafts.any { !it.isRead }
 
     DisposableEffect(lifecycleOwner) {
@@ -1704,11 +1798,7 @@ internal fun AutoDraftBoxPage(
                     }
                     if (drafts.isNotEmpty()) {
                         TopBarIconButton(
-                            onClick = {
-                                AutoDraftManager.clear(context)
-                                drafts = emptyList()
-                                onShowNotice(tr("auto.draft_cleared"))
-                            },
+                            onClick = { showClearConfirm = true },
                             icon = iconDelete,
                             contentDescription = tr("auto.draft_clear"),
                             tint = MiuixTheme.colorScheme.error,
@@ -1784,7 +1874,7 @@ internal fun AutoDraftBoxPage(
                                         else -> tr("detail.type.expense")
                                     }
                                     BasicComponent(
-                                        title = (if (!d.isRead) "● " else "") + "$typeLabel ¥${"%.2f".format(d.amountCents / 100.0)}",
+                                        title = (if (!d.isRead) "● " else "") + "$typeLabel ${Money.format(d.amountCents)}",
                                         summary = listOf(
                                             d.remark.ifBlank { d.ruleName },
                                             dateFmt.format(java.util.Date(d.timeMs)),
@@ -1817,6 +1907,21 @@ internal fun AutoDraftBoxPage(
             }
         }
     }
+
+    AppConfirmDialog(
+        show = showClearConfirm,
+        title = tr("auto.draft_clear"),
+        summary = tr("auto.confirm_clear_summary"),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            showClearConfirm = false
+            AutoDraftManager.clear(context)
+            drafts = emptyList()
+            onShowNotice(tr("auto.draft_cleared"))
+        },
+        onDismissRequest = { showClearConfirm = false },
+    )
 }
 
 private fun launchAutoDraftConfirm(context: android.content.Context, d: AutoDraftEntry) {
@@ -1867,13 +1972,14 @@ private fun launchAutoDraftConfirm(context: android.content.Context, d: AutoDraf
 private fun AutoDraftBoxSheet(
     show: Boolean,
     drafts: List<AutoDraftEntry>,
+    currencyCodes: Map<Int, String> = emptyMap(),
     onOpenDraft: (AutoDraftEntry) -> Unit,
     onMarkAllRead: () -> Unit,
     onDeleteDraft: (String) -> Unit,
     onClearAll: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val dateFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA) }
+    val dateFmt = remember { java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.getDefault()) }
     val hasUnread = drafts.any { !it.isRead }
     AppBottomSheet(
         show = show,
@@ -1881,15 +1987,17 @@ private fun AutoDraftBoxSheet(
         onDismissRequest = onDismiss,
         endAction = if (drafts.isNotEmpty()) {
             {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (hasUnread) {
-                        TextButton(
-                            text = tr("auto.draft_mark_read"),
+                        SheetIconAction(
+                            icon = iconOk,
+                            contentDescription = tr("auto.draft_mark_read"),
                             onClick = onMarkAllRead,
                         )
                     }
-                    TextButton(
-                        text = tr("auto.draft_clear"),
+                    SheetIconAction(
+                        icon = iconDelete,
+                        contentDescription = tr("auto.draft_clear"),
                         onClick = onClearAll,
                     )
                 }
@@ -1934,12 +2042,13 @@ private fun AutoDraftBoxSheet(
                             3 -> tr("detail.type.borrow")
                             else -> tr("detail.type.expense")
                         }
+                        val code = currencyCodes[d.currencyId] ?: "CNY"
                         SheetCard(
                             modifier = Modifier.fillMaxWidth(),
                             insideMargin = PaddingValues(0.dp),
                         ) {
                             BasicComponent(
-                                title = (if (!d.isRead) "● " else "") + "$typeLabel ¥${"%.2f".format(d.amountCents / 100.0)}",
+                                title = (if (!d.isRead) "● " else "") + "$typeLabel ${Money.format(d.amountCents, code)}",
                                 summary = listOf(
                                     d.remark.ifBlank { d.ruleName },
                                     dateFmt.format(java.util.Date(d.timeMs)),
@@ -1976,7 +2085,7 @@ private fun AutoMemoryManageSheet(
         title = tr("auto.memory_manage"),
         onDismissRequest = onDismiss,
         endAction = if (memories.isNotEmpty()) {
-            { TextButton(text = tr("auto.memory_clear"), onClick = onClearAll) }
+            { SheetTextAction(text = tr("auto.memory_clear"), icon = iconDelete, onClick = onClearAll) }
         } else {
             null
         },
@@ -2039,6 +2148,7 @@ private fun AutoSavedDetailsSheet(
     show: Boolean,
     details: List<com.kelsuita.starroad.data.db.DetailEntity>,
     accounts: List<AccountEntity>,
+    currencyCodes: Map<Int, String> = emptyMap(),
     onEditDetail: ((Long) -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
@@ -2087,7 +2197,7 @@ private fun AutoSavedDetailsSheet(
                                     detail = d,
                                     accountName = accountNames[d.accountId],
                                     account2Name = accountNames[d.account2Id],
-                                    currencyCode = "CNY",
+                                    currencyCode = currencyCodes[d.currencyId] ?: "CNY",
                                     amountsHidden = false,
                                     showDateInRow = true,
                                     onClick = {
