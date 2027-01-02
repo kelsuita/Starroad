@@ -280,6 +280,7 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object AssetReport : StarroadRoute
     @Serializable data object AccountSort : StarroadRoute
     @Serializable data class AccountDetail(val accountId: Long) : StarroadRoute
+    @Serializable data object AccountCreateFlow : StarroadRoute
     @Serializable data object AccountTypeSelect : StarroadRoute
     @Serializable data class AccountBankSelect(val accountType: Int) : StarroadRoute
     @Serializable data class AccountEdit(
@@ -327,6 +328,18 @@ internal sealed interface StarroadRoute : NavKey {
     @Serializable data object AutoAccounting : StarroadRoute
     @Serializable data object DraftBox : StarroadRoute
     @Serializable data object AutoKeepAliveGuide : StarroadRoute
+}
+
+@Serializable
+internal sealed interface AccountCreateStep : NavKey {
+    @Serializable data object TypeSelect : AccountCreateStep
+    @Serializable data class BankSelect(val accountType: Int) : AccountCreateStep
+    @Serializable data class Edit(
+        val initialType: Int = 0,
+        val initialName: String = "",
+        val initialIcon: String = "",
+        val initialIconRes: Int = 0,
+    ) : AccountCreateStep
 }
 
 @Composable
@@ -414,6 +427,7 @@ internal fun StarroadApp(
     var moreSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var homeSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var homeBatchSelection by remember { mutableStateOf(false) }
+    var accountCreateWizardAtRoot by remember { mutableStateOf(true) }
     var settingsRootFromFlattenedTab by rememberSaveable { mutableStateOf(false) }
     val pagerState = rememberPagerState(pageCount = { 4 })
     val pagerFlingBehavior = PagerDefaults.flingBehavior(
@@ -858,6 +872,7 @@ internal fun StarroadApp(
         when {
             topRoute == StarroadRoute.SettingsRoot || isSettingsDetailRoute(topRoute) -> moreTabIndex
             topRoute is StarroadRoute.AccountDetail ||
+                topRoute == StarroadRoute.AccountCreateFlow ||
                 topRoute is StarroadRoute.AccountTypeSelect ||
                 topRoute is StarroadRoute.AccountBankSelect ||
                 topRoute is StarroadRoute.AccountEdit ||
@@ -1279,7 +1294,7 @@ internal fun StarroadApp(
                                                 database.accountDao().setGroupClosed(groupId, if (closed) 1 else 0)
                                             }
                                         },
-                                        onOpenAddAccount = { pushRoute(StarroadRoute.AccountTypeSelect) },
+                                        onOpenAddAccount = { pushRoute(StarroadRoute.AccountCreateFlow) },
                                         onOpenAssetReport = { pushRoute(StarroadRoute.AssetReport) },
                                         onOpenSortAccounts = { pushRoute(StarroadRoute.AccountSort) },
                                         onOpenAccountDetail = { id -> pushRoute(StarroadRoute.AccountDetail(id)) },
@@ -1298,7 +1313,7 @@ internal fun StarroadApp(
                                         configMap = configMap,
                                         amountsHidden = appearance.amountsHidden,
                                         onToggleAmountsHidden = onToggleAmountsHidden,
-                                        onOpenAddAccount = { pushRoute(StarroadRoute.AccountTypeSelect) },
+                                        onOpenAddAccount = { pushRoute(StarroadRoute.AccountCreateFlow) },
                                         onOpenChartSettings = { pushRoute(StarroadRoute.ChartSettings) },
                                         onSaveChartSummary = { key, value ->
                                             scope.launch {
@@ -1980,6 +1995,112 @@ internal fun StarroadApp(
                             onAddRecord = { id -> pushRoute(StarroadRoute.DetailCreate(initialAccountId = id)) },
                             onShowNotice = ::showNotice,
                         )
+                    }
+
+                    entry<StarroadRoute.AccountCreateFlow>(
+                        swipeDismiss = if (accountCreateWizardAtRoot && !backInterceptor.isActive) {
+                            swipeDismissDir
+                        } else {
+                            NavSwipeDirection.None
+                        },
+                    ) {
+                        val wizardStack = rememberNavBackStack<AccountCreateStep>(AccountCreateStep.TypeSelect)
+                        LaunchedEffect(wizardStack.size) {
+                            accountCreateWizardAtRoot = wizardStack.size <= 1
+                        }
+                        DisposableEffect(Unit) {
+                            onDispose { accountCreateWizardAtRoot = true }
+                        }
+                        NavDisplay(
+                            backStack = wizardStack,
+                            modifier = Modifier.fillMaxSize(),
+                            onBack = {
+                                if (wizardStack.size > 1) {
+                                    wizardStack.removeLastOrNull()
+                                } else if (backStack.size > 1 && backStack.lastOrNull() == StarroadRoute.AccountCreateFlow) {
+                                    backStack.removeLastOrNull()
+                                }
+                            },
+                            transition = NavTransitions.MiuixDefault,
+                            effects = navEffects,
+                        ) {
+                            entry<AccountCreateStep.TypeSelect>(swipeDismiss = NavSwipeDirection.None) {
+                                AccountTypeSelectPage(
+                                    groups = accountGroups,
+                                    masterRepo = masterDataRepository,
+                                    onSelectType = { type ->
+                                        if (type in 1..3) {
+                                            wizardStack.add(AccountCreateStep.BankSelect(type))
+                                        } else {
+                                            val defIcon = AccountIconRegistry.defaultForType(type)
+                                            wizardStack.add(
+                                                AccountCreateStep.Edit(
+                                                    initialType = type,
+                                                    initialIcon = defIcon.name,
+                                                    initialIconRes = defIcon.iconResCode ?: 0,
+                                                ),
+                                            )
+                                        }
+                                    },
+                                    onBack = {
+                                        if (backStack.size > 1 && backStack.lastOrNull() == StarroadRoute.AccountCreateFlow) {
+                                            backStack.removeLastOrNull()
+                                        }
+                                    },
+                                    onShowNotice = ::showNotice,
+                                )
+                            }
+                            entry<AccountCreateStep.BankSelect>(swipeDismiss = swipeDismissDir) { step ->
+                                AccountBankSelectPage(
+                                    accountType = step.accountType,
+                                    onSelectPreset = { prefillName, iconName, iconRes ->
+                                        wizardStack.add(
+                                            AccountCreateStep.Edit(
+                                                initialType = step.accountType,
+                                                initialName = prefillName,
+                                                initialIcon = iconName,
+                                                initialIconRes = iconRes,
+                                            ),
+                                        )
+                                    },
+                                    onBack = {
+                                        if (wizardStack.size > 1 && wizardStack.lastOrNull() == step) {
+                                            wizardStack.removeLastOrNull()
+                                        }
+                                    },
+                                )
+                            }
+                            entry<AccountCreateStep.Edit>(
+                                swipeDismiss = if (backInterceptor.isActive) NavSwipeDirection.None else swipeDismissDir,
+                            ) { step ->
+                                AccountEditPage(
+                                    existing = null,
+                                    currentBalanceCents = 0L,
+                                    initialType = step.initialType,
+                                    initialName = step.initialName,
+                                    initialIcon = step.initialIcon,
+                                    initialIconRes = step.initialIconRes,
+                                    currencies = currenciesList,
+                                    groups = accountGroups,
+                                    accounts = accounts,
+                                    books = books,
+                                    currentBookId = effectiveBookId,
+                                    masterRepo = masterDataRepository,
+                                    accountingSettings = accountingSettings,
+                                    onBack = {
+                                        if (wizardStack.size > 1 && wizardStack.lastOrNull() == step) {
+                                            wizardStack.removeLastOrNull()
+                                        }
+                                    },
+                                    onSaved = {
+                                        if (backStack.size > 1 && backStack.lastOrNull() == StarroadRoute.AccountCreateFlow) {
+                                            backStack.removeLastOrNull()
+                                        }
+                                    },
+                                    onShowNotice = ::showNotice,
+                                )
+                            }
+                        }
                     }
 
                     entry<StarroadRoute.AccountTypeSelect>(swipeDismiss = swipeDismissDir) {
