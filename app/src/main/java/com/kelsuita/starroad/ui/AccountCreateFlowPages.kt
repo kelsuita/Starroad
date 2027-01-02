@@ -313,10 +313,14 @@ internal fun AccountTypeSelectPage(
         }
     }
 
+    var savingGroup by remember(showGroupEditor) { mutableStateOf(false) }
+    var lastDeleteGroupName by remember { mutableStateOf("") }
+    deleteTargetGroup?.let { lastDeleteGroupName = it.name }
+
     AppDialog(
         show = showGroupEditor,
         title = tr(if (editingGroup == null) "account.edit.custom_type_title" else "account.create.edit_custom_type"),
-        onDismissRequest = { showGroupEditor = false },
+        onDismissRequest = { if (!savingGroup) showGroupEditor = false },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SheetTextField(
@@ -334,22 +338,29 @@ internal fun AccountTypeSelectPage(
                 modifier = Modifier.fillMaxWidth(),
             )
             DialogActionRow(
-                onDismiss = { showGroupEditor = false },
+                onDismiss = { if (!savingGroup) showGroupEditor = false },
+                confirmEnabled = !savingGroup,
                 onConfirm = {
+                    if (savingGroup) return@DialogActionRow
                     val clean = groupNameState.text.toString().trim()
                     val remark = groupRemarkState.text.toString().trim().ifEmpty { null }
                     if (clean.isNotEmpty()) {
                         val target = editingGroup
+                        savingGroup = true
                         scope.launch {
-                            if (target == null) {
-                                val newId = masterRepo.createCustomAccountGroup(clean, remark)
-                                showGroupEditor = false
-                                onShowNotice(tr("common.saved"))
-                                onSelectType(newId.toInt())
-                            } else {
-                                masterRepo.updateCustomAccountGroup(target.id, clean, remark)
-                                showGroupEditor = false
-                                onShowNotice(tr("common.saved"))
+                            try {
+                                if (target == null) {
+                                    val newId = masterRepo.createCustomAccountGroup(clean, remark)
+                                    showGroupEditor = false
+                                    onShowNotice(tr("common.saved"))
+                                    onSelectType(newId.toInt())
+                                } else {
+                                    masterRepo.updateCustomAccountGroup(target.id, clean, remark)
+                                    showGroupEditor = false
+                                    onShowNotice(tr("common.saved"))
+                                }
+                            } finally {
+                                savingGroup = false
                             }
                         }
                     }
@@ -361,7 +372,7 @@ internal fun AccountTypeSelectPage(
     AppConfirmDialog(
         show = showDeleteConfirm,
         title = tr("common.delete"),
-        summary = tr("account.create.delete_custom_type_confirm", deleteTargetGroup?.name.orEmpty()),
+        summary = tr("account.create.delete_custom_type_confirm", lastDeleteGroupName),
         confirmText = tr("common.delete"),
         destructive = true,
         onConfirm = {

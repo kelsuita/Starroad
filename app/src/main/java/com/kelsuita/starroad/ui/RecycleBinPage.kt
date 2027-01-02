@@ -436,7 +436,7 @@ private fun RecycleSelectableRow(
                 {
                     Checkbox(
                         checked = selected,
-                        onCheckedChange = { onClick() },
+                        onCheckedChange = null,
                     )
                 }
             } else {

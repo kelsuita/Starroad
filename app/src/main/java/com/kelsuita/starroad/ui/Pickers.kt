@@ -464,7 +464,8 @@ internal fun CategoryPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.66f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -522,7 +523,8 @@ internal fun CategoryPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.66f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -1034,10 +1036,11 @@ internal fun AccountPickerSheet(
         DialogActionRow(
             onDismiss = { allocationTarget = null },
             onConfirm = {
+                val target = targetAcc ?: return@DialogActionRow
                 val cents = Money.yuanStringToCents(allocInput.text.toString())
-                if (targetAcc != null && cents != null && cents > 0L) {
-                    multiSelected = multiSelected.filterNot { it.accountId == targetAcc.id } +
-                        AccountAllocation(targetAcc.id, cents)
+                if (cents != null && cents > 0L) {
+                    multiSelected = multiSelected.filterNot { it.accountId == target.id } +
+                        AccountAllocation(target.id, cents)
                     allocError = ""
                     multiError = ""
                     allocationTarget = null
@@ -1484,7 +1487,8 @@ internal fun DateWheelPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.75f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
