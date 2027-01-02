@@ -1285,42 +1285,17 @@ internal fun DetailCreatePage(
                                     showCategoryPicker = true
                                 },
                             ) {
-                                if (!isMutedLive && selectedSmall != null) {
-                                    CategoryIconBadge(
-                                        icon = selectedSmall.icon,
-                                        name = selectedSmall.name,
-                                        bigName = selectedBig?.name,
-                                        detailType = detailType,
-                                        tint = selectedSmall.tint,
-                                        sizeDp = 38,
-                                        iconSizeDp = 20,
-                                        cornerDp = 11,
-                                    )
-                                } else {
-                                    ColoredSymbolBadge(
-                                        icon = CategoryIcons.resolve(
-                                            selectedSmall?.icon,
-                                            selectedSmall?.name,
-                                            selectedBig?.name,
-                                            detailType,
-                                        ),
-                                        color = if (isMutedLive) {
-                                            MiuixTheme.colorScheme.surfaceContainerHigh
-                                        } else {
-                                            when (detailType) {
-                                                0 -> expenseColor()
-                                                1 -> incomeColor()
-                                                2 -> SettingsAccents.Blue
-                                                3 -> SettingsAccents.Orange
-                                                else -> SettingsAccents.Gray
-                                            }
-                                        },
-                                        tint = if (isMutedLive) MiuixTheme.colorScheme.onSurfaceVariantSummary else Color.White,
-                                        sizeDp = 38,
-                                        iconSizeDp = 20,
-                                        cornerDp = 11,
-                                    )
-                                }
+                                CategoryIconBadge(
+                                    icon = selectedSmall?.icon?.takeIf { it.isNotBlank() } ?: selectedBig?.icon,
+                                    name = selectedSmall?.name ?: selectedBig?.name.orEmpty(),
+                                    bigName = selectedBig?.name,
+                                    detailType = detailType,
+                                    tint = selectedSmall?.tint?.takeIf { it != 0 } ?: selectedBig?.tint ?: 0,
+                                    sizeDp = 38,
+                                    iconSizeDp = 20,
+                                    cornerDp = 11,
+                                    isMuted = isMutedLive,
+                                )
                                 Text(
                                     text = selectedSmall?.name ?: if (detailType in 0..1) {
                                         tr("detail.error.missing_category")

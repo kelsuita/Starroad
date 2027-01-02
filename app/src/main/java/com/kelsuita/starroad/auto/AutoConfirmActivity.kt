@@ -95,6 +95,7 @@ import com.kelsuita.starroad.ui.AppCardRadius
 import com.kelsuita.starroad.ui.AppDialog
 import com.kelsuita.starroad.ui.BookPickerSheet
 import com.kelsuita.starroad.ui.Card
+import com.kelsuita.starroad.ui.CategoryIconBadge
 import com.kelsuita.starroad.ui.CategoryIcons
 import com.kelsuita.starroad.ui.CategoryPickerSheet
 import com.kelsuita.starroad.ui.ColoredSymbolBadge
@@ -1190,27 +1191,31 @@ internal fun AutoConfirmSheetHost(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                ColoredSymbolBadge(
-                                    icon = if (detailType in 0..1) {
-                                        CategoryIcons.resolve(
+                                if (detailType in 0..1) {
+                                    CategoryIconBadge(
+                                        icon = currentSmall?.icon?.takeIf { it.isNotBlank() } ?: currentBig?.icon,
+                                        name = currentSmall?.name ?: currentBig?.name.orEmpty(),
+                                        bigName = currentBig?.name,
+                                        detailType = detailType,
+                                        tint = currentSmall?.tint?.takeIf { it != 0 } ?: currentBig?.tint ?: 0,
+                                        sizeDp = 38,
+                                        iconSizeDp = 20,
+                                        cornerDp = 11,
+                                    )
+                                } else {
+                                    ColoredSymbolBadge(
+                                        icon = CategoryIcons.resolve(
                                             iconKey = currentSmall?.icon ?: currentBig?.icon,
                                             smallName = currentSmall?.name,
                                             bigName = currentBig?.name,
                                             detailType = detailType,
-                                        )
-                                    } else {
-                                        iconWallet
-                                    },
-                                    color = when (detailType) {
-                                        0 -> expenseColor()
-                                        1 -> incomeColor()
-                                        2 -> SettingsAccents.Blue
-                                        else -> SettingsAccents.Purple
-                                    },
-                                    sizeDp = 38,
-                                    iconSizeDp = 20,
-                                    cornerDp = 11,
-                                )
+                                        ),
+                                        color = if (detailType == 2) SettingsAccents.Blue else SettingsAccents.Purple,
+                                        sizeDp = 38,
+                                        iconSizeDp = 20,
+                                        cornerDp = 11,
+                                    )
+                                }
                                 Text(
                                     text = if (detailType in 0..1) {
                                         currentSmall?.name ?: currentBig?.name ?: tr("detail.create.category")

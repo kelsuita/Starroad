@@ -16,6 +16,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -483,6 +484,7 @@ internal fun CategoryIconBadge(
     sizeDp: Int = 30,
     iconSizeDp: Int = 16,
     cornerDp: Int = 8,
+    isMuted: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val bmp = rememberPrivateImageBitmap("category_icons", icon)
@@ -493,25 +495,28 @@ internal fun CategoryIconBadge(
             contentScale = ContentScale.Crop,
             modifier = modifier
                 .size(sizeDp.dp)
-                .squircleClip(cornerDp.dp),
+                .squircleClip(cornerDp.dp)
+                .alpha(if (isMuted) 0.45f else 1f),
         )
         return
     }
     val colors = CategoryTintPalette.resolve(tint, detailType)
+    val bgColor = if (isMuted) MiuixTheme.colorScheme.surfaceContainerHigh else colors.background
+    val fgColor = if (isMuted) MiuixTheme.colorScheme.onSurfaceVariantSummary else colors.foreground
     val vector = remember(icon, name, bigName, detailType) {
         CategoryIcons.resolve(icon, name, bigName, detailType)
     }
     Box(
         modifier = modifier
             .size(sizeDp.dp)
-            .squircleSurface(color = colors.background, cornerRadius = cornerDp.dp),
+            .squircleSurface(color = bgColor, cornerRadius = cornerDp.dp),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = vector,
             contentDescription = null,
             modifier = Modifier.size(iconSizeDp.dp),
-            tint = colors.foreground,
+            tint = fgColor,
         )
     }
 }

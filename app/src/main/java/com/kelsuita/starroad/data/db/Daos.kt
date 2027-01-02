@@ -293,6 +293,12 @@ interface AccountDao {
 
 @Dao
 interface CategoryDao {
+    @Query("SELECT * FROM category_big ORDER BY id ASC")
+    fun observeAllBig(): Flow<List<CategoryBigEntity>>
+
+    @Query("SELECT * FROM category_small ORDER BY id ASC")
+    fun observeAllSmall(): Flow<List<CategorySmallEntity>>
+
     @Query("SELECT * FROM category_big WHERE book_id = :bookId AND is_deleted = 0 ORDER BY sort_order ASC, id ASC")
     fun observeBig(bookId: Long): Flow<List<CategoryBigEntity>>
 

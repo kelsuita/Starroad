@@ -1081,13 +1081,17 @@ internal fun DetailListRow(
                         onCheckedChange = { onClick() },
                     )
                 } else {
-                    ColoredSymbolBadge(
-                        icon = CategoryIcons.resolve(null, detail.smallTypeName, detail.bigTypeName, detail.detailType),
-                        color = if (isMuted) MiuixTheme.colorScheme.surfaceContainerHigh else badgeColor,
-                        tint = if (isMuted) MiuixTheme.colorScheme.onSurfaceVariantSummary else Color.White,
+                    val resolvedCategoryIcon = LocalCategoryIconRegistry.current.resolveForDetail(detail)
+                    CategoryIconBadge(
+                        icon = resolvedCategoryIcon.icon,
+                        name = detail.smallTypeName ?: detail.bigTypeName.orEmpty(),
+                        bigName = detail.bigTypeName,
+                        detailType = detail.detailType,
+                        tint = resolvedCategoryIcon.tint,
                         sizeDp = 36,
                         iconSizeDp = 19,
                         cornerDp = 10,
+                        isMuted = isMuted,
                     )
                     if (showUnreconciledDot) {
                         Box(
