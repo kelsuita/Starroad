@@ -30,7 +30,7 @@ data class LchImageImportResult(
 
 private data class SourceImage(
     val name: String,
-    val open: () -> ByteArray?,
+    val openStream: () -> InputStream?,
 )
 
 /** Imports user's Xiaoxing custom images (bill photos / icons) from a zip or SAF folder tree. */
@@ -265,9 +265,7 @@ object LchImageImporter {
                     } else if (isImageName(name)) {
                         val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
                         sources += SourceImage(name) {
-                            runCatching {
-                                resolver.openInputStream(docUri)?.use { it.readBytes() }
-                            }.getOrNull()
+                            runCatching { resolver.openInputStream(docUri) }.getOrNull()
                         }
                     }
                 }
@@ -432,12 +430,38 @@ object LchImageImporter {
             val dir = File(context.filesDir, dirName).apply { mkdirs() }
             val outFile = File(dir, base)
             if (!outFile.isFile || outFile.length() <= 0L) {
-                val bytes = src.open()
-                if (bytes == null || bytes.isEmpty() || bytes.size > MAX_FILE_BYTES) {
+                val tmp = File(dir, "$base.tmp")
+                var ok = false
+                runCatching {
+                    src.openStream()?.use { input ->
+                        var total = 0L
+                        val buf = ByteArray(16 * 1024)
+                        FileOutputStream(tmp).use { fos ->
+                            while (true) {
+                                val read = input.read(buf)
+                                if (read <= 0) break
+                                total += read
+                                if (total > MAX_FILE_BYTES) {
+                                    total = -1L
+                                    break
+                                }
+                                fos.write(buf, 0, read)
+                            }
+                        }
+                        if (total > 0L) {
+                            if (outFile.exists()) outFile.delete()
+                            ok = tmp.renameTo(outFile) || runCatching {
+                                tmp.copyTo(outFile, overwrite = true)
+                                true
+                            }.getOrDefault(false)
+                        }
+                    }
+                }
+                if (tmp.exists()) tmp.delete()
+                if (!ok) {
                     cachedCopied[cacheKey] = null
                     return null
                 }
-                outFile.writeBytes(bytes)
                 copied++
             }
             val rel = "$dirName/$base"
@@ -461,23 +485,24 @@ object LchImageImporter {
             for (d in database.detailDao().getAllDetails()) {
                 val tokens = DetailImageCodec.parse(d.img)
                 if (tokens.isEmpty()) continue
-                val mapped = ArrayList<String>()
-                var anyMissing = false
+                val mapped = ArrayList<String>(tokens.size)
+                var anyResolved = false
                 for (t in tokens) {
                     val rel = resolve("bill_images", t)
-                    if (rel != null) mapped += rel else {
-                        anyMissing = true
+                    if (rel != null) {
+                        mapped += rel
+                        anyResolved = true
+                    } else {
+                        mapped += t
                         missing++
                     }
                 }
-                if (mapped.isNotEmpty()) {
+                if (anyResolved) {
                     val encoded = DetailImageCodec.encode(mapped)
                     if (d.img != encoded) {
                         database.detailDao().updateDetail(d.copy(img = encoded))
                         updatedDetails++
                     }
-                } else if (anyMissing) {
-                    // Keep legacy value untouched if nothing could be matched yet.
                 }
             }
 

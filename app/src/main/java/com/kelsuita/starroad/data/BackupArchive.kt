@@ -220,8 +220,8 @@ object BackupArchive {
     private const val MAX_BACKUP_JSON_BYTES = BackupData.MAX_BYTES.toLong()
     private const val MAX_EXTRAS_BYTES = 1024L * 1024
     private const val MAX_IMAGE_BYTES = 16L * 1024 * 1024
-    private const val MAX_ENTRIES = 256
-    private const val MAX_IMAGES = 200
+    private const val MAX_ENTRIES = 10_064
+    private const val MAX_IMAGES = 10_000
 
     private const val ENTRY_BACKUP = "backup.json"
     private const val ENTRY_EXTRAS = "extras.json"
@@ -570,13 +570,12 @@ object BackupArchive {
                 failures++
             }
         }
-        payload.extras?.let { ex ->
-            if (ex.accountExtras.isNotEmpty()) AccountExtrasStore.importAll(context, ex.accountExtras)
-            if (ex.savedFiltersJson != null) DetailMediaAndFilterStore.importRaw(context, ex.savedFiltersJson)
-            if (ex.externalAccountMapJson != null) ExternalAccountMapStore.importRaw(context, ex.externalAccountMapJson)
-            if (ex.currencyRatePrefs.isNotEmpty()) CurrencyRateService.importPrefs(context, ex.currencyRatePrefs)
-            if (ex.chinaHolidayPrefs.isNotEmpty()) ChinaHolidayService.importPrefs(context, ex.chinaHolidayPrefs)
-        }
+        val ex = payload.extras
+        AccountExtrasStore.importAll(context, ex?.accountExtras.orEmpty())
+        DetailMediaAndFilterStore.importRaw(context, ex?.savedFiltersJson)
+        ExternalAccountMapStore.importRaw(context, ex?.externalAccountMapJson)
+        if (ex != null && ex.currencyRatePrefs.isNotEmpty()) CurrencyRateService.importPrefs(context, ex.currencyRatePrefs)
+        if (ex != null && ex.chinaHolidayPrefs.isNotEmpty()) ChinaHolidayService.importPrefs(context, ex.chinaHolidayPrefs)
         ImageStorageCleaner.cleanupOrphans(context, database)
         prefs.touchLocalDataChange()
         return RestoreResult(attachmentFailures = failures)

@@ -124,7 +124,8 @@ object DetailMediaAndFilterStore {
             }
 
             val dir = File(context.filesDir, "bill_images").apply { mkdirs() }
-            val fileName = "bill_${System.currentTimeMillis()}.jpg"
+            val suffix = java.util.UUID.randomUUID().toString().substring(0, 8)
+            val fileName = "bill_${System.currentTimeMillis()}_$suffix.jpg"
             val outFile = File(dir, fileName)
             FileOutputStream(outFile).use { fos ->
                 finalBmp.compress(Bitmap.CompressFormat.JPEG, jpegQuality, fos)

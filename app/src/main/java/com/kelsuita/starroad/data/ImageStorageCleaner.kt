@@ -64,7 +64,8 @@ internal object ImageStorageCleaner {
         for (detail in details) {
             com.kelsuita.starroad.domain.DetailImageCodec.parse(detail.img).forEach { raw ->
                 val img = raw.trim()
-                if (isManagedImagePath(img)) refs += img
+                val candidate = if (img.contains('/')) img else "bill_images/$img"
+                if (isManagedImagePath(candidate)) refs += candidate
             }
         }
         fun addIcon(dir: String, raw: String?) {
