@@ -98,21 +98,35 @@ internal fun DetailCurrencySheet(
     val bookAmtState = rememberTextFieldState()
     val acc1AmtState = rememberTextFieldState()
     val acc2AmtState = rememberTextFieldState()
+    var lastAutoBookText by remember { mutableStateOf("") }
+    var lastAutoAcc1Text by remember { mutableStateOf("") }
+    var lastAutoAcc2Text by remember { mutableStateOf("") }
 
-    fun recalcConverted(fromCurId: Int, amtCents: Long) {
+    fun autoStrings(fromCurId: Int, amtCents: Long): Triple<String, String, String> {
         val fromRate = currencies[fromCurId]?.rate?.takeIf { it > 0.0 } ?: 1.0
         val bookRate = currencies[bookCurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
         val acc1Rate = currencies[account1CurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
         val acc2Rate = currencies[account2CurrencyId]?.rate?.takeIf { it > 0.0 } ?: 1.0
-        bookAmtState.setTextAndPlaceCursorAtEnd(
-            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, bookRate), showSymbol = false, grouping = false) else "",
-        )
-        acc1AmtState.setTextAndPlaceCursorAtEnd(
-            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, acc1Rate), showSymbol = false, grouping = false) else "",
-        )
-        acc2AmtState.setTextAndPlaceCursorAtEnd(
-            if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, acc2Rate), showSymbol = false, grouping = false) else "",
-        )
+        val b = if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, bookRate), showSymbol = false, grouping = false) else ""
+        val a1 = if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, acc1Rate), showSymbol = false, grouping = false) else ""
+        val a2 = if (amtCents > 0L) Money.format(Money.convert(amtCents, fromRate, acc2Rate), showSymbol = false, grouping = false) else ""
+        return Triple(b, a1, a2)
+    }
+
+    fun recalcConverted(fromCurId: Int, amtCents: Long, forceOverwrite: Boolean = true) {
+        val (b, a1, a2) = autoStrings(fromCurId, amtCents)
+        if (forceOverwrite || bookAmtState.text.toString() == lastAutoBookText) {
+            bookAmtState.setTextAndPlaceCursorAtEnd(b)
+        }
+        if (forceOverwrite || acc1AmtState.text.toString() == lastAutoAcc1Text) {
+            acc1AmtState.setTextAndPlaceCursorAtEnd(a1)
+        }
+        if (forceOverwrite || acc2AmtState.text.toString() == lastAutoAcc2Text) {
+            acc2AmtState.setTextAndPlaceCursorAtEnd(a2)
+        }
+        lastAutoBookText = b
+        lastAutoAcc1Text = a1
+        lastAutoAcc2Text = a2
     }
 
     LaunchedEffect(show) {
@@ -121,7 +135,7 @@ internal fun DetailCurrencySheet(
             curAmtState.setTextAndPlaceCursorAtEnd(
                 if (currentAmountCents > 0L) Money.format(currentAmountCents, showSymbol = false, grouping = false) else "",
             )
-            recalcConverted(currentCurrencyId, currentAmountCents)
+            recalcConverted(currentCurrencyId, currentAmountCents, forceOverwrite = true)
             initialBookAmountCents?.takeIf { it > 0L }?.let {
                 bookAmtState.setTextAndPlaceCursorAtEnd(Money.format(it, showSymbol = false, grouping = false))
             }
@@ -132,6 +146,11 @@ internal fun DetailCurrencySheet(
                 acc2AmtState.setTextAndPlaceCursorAtEnd(Money.format(it, showSymbol = false, grouping = false))
             }
         }
+    }
+    LaunchedEffect(show, curAmtState.text, draftCurId) {
+        if (!show) return@LaunchedEffect
+        val typedCents = Money.yuanStringToCents(curAmtState.text.toString()) ?: 0L
+        recalcConverted(draftCurId, typedCents, forceOverwrite = false)
     }
 
     val draftCurCode = currencies[draftCurId]?.code ?: "CNY"
@@ -151,7 +170,8 @@ internal fun DetailCurrencySheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.76f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -224,9 +244,13 @@ internal fun DetailCurrencySheet(
             Button(
                 onClick = {
                     val nextCurAmt = Money.yuanStringToCents(curAmtState.text.toString()) ?: currentAmountCents
-                    val nextBook = if (showBookRow) Money.yuanStringToCents(bookAmtState.text.toString()) else null
-                    val nextAcc1 = if (showAcc1Row) Money.yuanStringToCents(acc1AmtState.text.toString()) else null
-                    val nextAcc2 = if (showAcc2Row) Money.yuanStringToCents(acc2AmtState.text.toString()) else null
+                    val (autoBook, autoAcc1, autoAcc2) = autoStrings(draftCurId, nextCurAmt)
+                    val bookText = bookAmtState.text.toString().trim()
+                    val acc1Text = acc1AmtState.text.toString().trim()
+                    val acc2Text = acc2AmtState.text.toString().trim()
+                    val nextBook = if (showBookRow && bookText != autoBook) Money.yuanStringToCents(bookText) else null
+                    val nextAcc1 = if (showAcc1Row && acc1Text != autoAcc1) Money.yuanStringToCents(acc1Text) else null
+                    val nextAcc2 = if (showAcc2Row && acc2Text != autoAcc2) Money.yuanStringToCents(acc2Text) else null
                     onSave(draftCurId, nextCurAmt, nextBook, nextAcc1, nextAcc2)
                 },
                 modifier = Modifier.fillMaxWidth(),
@@ -329,6 +353,7 @@ internal fun DetailRefundListSheet(
     show: Boolean,
     detailType: Int,
     mainAmountCents: Long,
+    mainCurrencyId: Int = 0,
     currencyCode: String,
     currencies: Map<Int, CurrencyEntity>,
     refunds: List<RefundDraft>,
@@ -340,7 +365,13 @@ internal fun DetailRefundListSheet(
 ) {
     val accountMap = remember(accounts) { accounts.associateBy { it.id } }
     val dtFmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()) }
-    val sumCents = remember(refunds) { refunds.sumOf { it.amountCents } }
+    val inputRate = currencies[mainCurrencyId]?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+    val sumCents = remember(refunds, currencies, inputRate) {
+        refunds.sumOf { r ->
+            val rRate = currencies[r.currencyId]?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: inputRate
+            Money.convert(r.amountCents, rRate, inputRate)
+        }
+    }
     val remainCents = (mainAmountCents - sumCents).coerceAtLeast(0L)
     val isIncomeRefund = detailType == 1
     val subtitle = when {
@@ -399,8 +430,9 @@ internal fun DetailRefundListSheet(
                         }
                         val sign = if (isIncomeRefund) "-" else "+"
                         val amtColor = if (isIncomeRefund) expenseColor() else incomeColor()
+                        val refundCode = currencies[r.currencyId]?.code ?: currencyCode
                         BasicComponent(
-                            title = "$sign${Money.format(r.amountCents, currencyCode)}",
+                            title = "$sign${Money.format(r.amountCents, refundCode)}",
                             summary = summaryLine,
                             endActions = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1117,6 +1149,7 @@ internal fun DetailMemberPickerSheet(
         )
     }
     var editingAmountMember by remember { mutableStateOf<MemberEntity?>(null) }
+    var lastEditingMemberName by remember { mutableStateOf("") }
     val editAmountState = rememberTextFieldState()
     var showCreateDialog by remember { mutableStateOf(false) }
     val newMemberNameState = rememberTextFieldState()
@@ -1157,7 +1190,8 @@ internal fun DetailMemberPickerSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.72f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -1259,6 +1293,7 @@ internal fun DetailMemberPickerSheet(
                                         modifier = Modifier
                                             .clickable {
                                                 editingAmountMember = m
+                                                lastEditingMemberName = m.name
                                                 editAmountState.setTextAndPlaceCursorAtEnd(
                                                     if (amt > 0L) "%.2f".format(Locale.US, amt / 100.0) else "",
                                                 )
@@ -1302,9 +1337,12 @@ internal fun DetailMemberPickerSheet(
                     )
                 }
                 if (mode == 1 && activeMembers.size >= 2) {
+                    val ordered = activeMembers.map { it.id }.filter { it in pickedIds }
+                    val splitSum = ordered.sumOf { id -> splitMap[id] ?: 0L }
+                    val splitsValid = ordered.size < 2 || totalCents <= 0L || splitSum == totalCents
                     Button(
+                        enabled = splitsValid,
                         onClick = {
-                            val ordered = activeMembers.map { it.id }.filter { it in pickedIds }
                             when {
                                 ordered.size >= 2 -> {
                                     val splits = ordered.map { id -> id to (splitMap[id] ?: 0L) }
@@ -1335,7 +1373,7 @@ internal fun DetailMemberPickerSheet(
 
     AppDialog(
         show = editingAmountMember != null,
-        title = tr("detail.member.edit_amount_title", editingAmountMember?.name.orEmpty()),
+        title = tr("detail.member.edit_amount_title", editingAmountMember?.name ?: lastEditingMemberName),
         onDismissRequest = { editingAmountMember = null },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1347,27 +1385,17 @@ internal fun DetailMemberPickerSheet(
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextButton(
-                    text = tr("common.cancel"),
-                    onClick = { editingAmountMember = null },
-                    modifier = Modifier.weight(1f),
-                )
-                Button(
-                    onClick = {
-                        val m = editingAmountMember
-                        val parsed = editAmountState.text.toString().trim().toDoubleOrNull()
-                        if (m != null && parsed != null && parsed >= 0.0) {
-                            customAmounts = customAmounts + (m.id to Money.yuanToCents(parsed))
-                        }
-                        editingAmountMember = null
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Text(tr("common.confirm"), color = MiuixTheme.colorScheme.onPrimary)
-                }
-            }
+            DialogActionRow(
+                onDismiss = { editingAmountMember = null },
+                onConfirm = {
+                    val m = editingAmountMember
+                    val parsedCents = Money.yuanStringToCents(editAmountState.text.toString())
+                    if (m != null && parsedCents != null && parsedCents >= 0L) {
+                        customAmounts = customAmounts + (m.id to parsedCents)
+                    }
+                    editingAmountMember = null
+                },
+            )
         }
     }
 
@@ -1384,26 +1412,18 @@ internal fun DetailMemberPickerSheet(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TextButton(
-                    text = tr("common.cancel"),
-                    onClick = { showCreateDialog = false },
-                    modifier = Modifier.weight(1f),
-                )
-                Button(
-                    onClick = {
-                        val name = newMemberNameState.text.toString().trim()
-                        if (name.isNotEmpty()) {
-                            onCreateMember?.invoke(name)
-                            showCreateDialog = false
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColorsPrimary(),
-                ) {
-                    Text(tr("common.save"), color = MiuixTheme.colorScheme.onPrimary)
-                }
-            }
+            DialogActionRow(
+                onDismiss = { showCreateDialog = false },
+                confirmText = tr("common.save"),
+                confirmEnabled = newMemberNameState.text.toString().trim().isNotEmpty(),
+                onConfirm = {
+                    val name = newMemberNameState.text.toString().trim()
+                    if (name.isNotEmpty()) {
+                        onCreateMember?.invoke(name)
+                        showCreateDialog = false
+                    }
+                },
+            )
         }
     }
 }

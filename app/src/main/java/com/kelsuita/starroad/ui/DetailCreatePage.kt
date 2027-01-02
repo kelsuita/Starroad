@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -56,6 +57,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -622,8 +624,9 @@ internal fun DetailCreatePage(
     }
 
     var appliedInitialSmallName by remember(editDetailId, initialSmallTypeName) { mutableStateOf(false) }
-    LaunchedEffect(detailType, typedSmalls, editDetailId, initialSmallTypeName) {
-        if (editDetailId == null && detailType in 0..3) {
+    LaunchedEffect(detailType, typedSmalls, editDetailId, initialSmallTypeName, isEditingLoaded) {
+        if (!isEditingLoaded || detailType !in 0..3) return@LaunchedEffect
+        if (editDetailId == null) {
             if (!appliedInitialSmallName && !initialSmallTypeName.isNullOrBlank()) {
                 val matched = typedSmalls.firstOrNull { it.name == initialSmallTypeName }
                 if (matched != null) {
@@ -638,6 +641,10 @@ internal fun DetailCreatePage(
                 selectedSmallId = first?.id ?: 0L
                 selectedBigId = first?.bigTypeId ?: 0L
             }
+        } else if (detailType in 0..1 && typedSmalls.isNotEmpty() && typedSmalls.none { it.id == selectedSmallId }) {
+            val first = quickSmalls.firstOrNull()
+            selectedSmallId = first?.id ?: 0L
+            selectedBigId = first?.bigTypeId ?: 0L
         }
     }
     val defaultMemberId = remember(activeMembers) {
@@ -1261,7 +1268,10 @@ internal fun DetailCreatePage(
                         onSelect = { idx ->
                             if (editDetailId == null || (detailType in 0..1 && idx in 0..1)) {
                                 detailType = idx
-                                if (idx != 0) bx = 0
+                                if (idx != 0) {
+                                    bx = 0
+                                    preferentialCents = 0L
+                                }
                                 if (idx !in 0..1) {
                                     isPre = false
                                     multiAccounts = emptyList()
@@ -1328,7 +1338,8 @@ internal fun DetailCreatePage(
                                 val baseId = activeBook?.currencyId ?: 0
                                 if (currencyId != baseId) {
                                     val c = calcState.amountCentsOrNull() ?: 0L
-                                    val converted = Money.convert(c, selectedCurrency?.rate ?: 1.0, baseCurrency?.rate ?: 1.0)
+                                    val converted = overrideBookAmountCents?.takeIf { it > 0L }
+                                        ?: Money.convert(c, selectedCurrency?.rate ?: 1.0, baseCurrency?.rate ?: 1.0)
                                     Text(
                                         text = tr("detail.create.converted_hint", Money.format(converted, baseCurrency?.code ?: "CNY")),
                                         style = MiuixTheme.textStyles.footnote1,
@@ -1637,7 +1648,7 @@ internal fun DetailCreatePage(
                                         },
                                     )
                                     DetailActionIds.REFUND -> {
-                                        val rTotal = refunds.sumOf { it.amountCents }
+                                        val rTotal = refundInInputCents()
                                         ActionCapsule(
                                             label = if (rTotal > 0L) tr("detail.create.refund_total", Money.format(rTotal, selectedCurrency?.code ?: "CNY")) else tr("detail.create.chip_refund"),
                                             selected = rTotal > 0L,
@@ -1810,16 +1821,37 @@ internal fun DetailCreatePage(
                             showOperators = true
                         }
                     },
-                    onDigit = { calcState = CalculatorEngine.inputDigit(calcState, it) },
-                    onDecimal = { calcState = CalculatorEngine.inputDecimal(calcState) },
+                    onDigit = {
+                        calcState = CalculatorEngine.inputDigit(calcState, it)
+                        overrideBookAmountCents = null
+                        overrideAccountAmountCents = null
+                        overrideAccount2AmountCents = null
+                    },
+                    onDecimal = {
+                        calcState = CalculatorEngine.inputDecimal(calcState)
+                        overrideBookAmountCents = null
+                        overrideAccountAmountCents = null
+                        overrideAccount2AmountCents = null
+                    },
                     onOperator = { op ->
                         if (!calcMode) calcMode = true
                         if (!showOperators) showOperators = true
                         calcState = CalculatorEngine.inputOperator(calcState, op)
+                        overrideBookAmountCents = null
+                        overrideAccountAmountCents = null
+                        overrideAccount2AmountCents = null
                     },
-                    onBackspace = { calcState = CalculatorEngine.backspace(calcState) },
+                    onBackspace = {
+                        calcState = CalculatorEngine.backspace(calcState)
+                        overrideBookAmountCents = null
+                        overrideAccountAmountCents = null
+                        overrideAccount2AmountCents = null
+                    },
                     onClear = {
                         calcState = if (calcMode) CalculatorState("") else CalculatorEngine.clear()
+                        overrideBookAmountCents = null
+                        overrideAccountAmountCents = null
+                        overrideAccount2AmountCents = null
                     },
                     onSaveAgain = { submit(saveAndAgain = true) },
                     onEquals = {
@@ -1827,6 +1859,9 @@ internal fun DetailCreatePage(
                             calcState = evaluated
                             calcMode = false
                             showOperators = false
+                            overrideBookAmountCents = null
+                            overrideAccountAmountCents = null
+                            overrideAccount2AmountCents = null
                         }
                     },
                     onPrimaryAction = {
@@ -1945,9 +1980,11 @@ internal fun DetailCreatePage(
         onSelectSingle = { acc ->
             if (pickingAccount2) {
                 selectedAccount2Id = acc.id
+                overrideAccount2AmountCents = null
             } else {
                 selectedAccountId = acc.id
                 multiAccounts = emptyList()
+                overrideAccountAmountCents = null
             }
         },
         onConfirmMulti = { list ->
@@ -2092,6 +2129,7 @@ internal fun DetailCreatePage(
         show = showRefundListSheet,
         detailType = detailType,
         mainAmountCents = calcState.amountCentsOrNull() ?: 0L,
+        mainCurrencyId = currencyId,
         currencyCode = selectedCurrency?.code ?: "CNY",
         currencies = currencies,
         refunds = refunds,
@@ -2116,8 +2154,12 @@ internal fun DetailCreatePage(
         show = showRefundEditorSheet,
         detailType = detailType,
         mainAmountCents = calcState.amountCentsOrNull() ?: 0L,
-        existingOtherRefundsCents = remember(refunds, editingRefundIndex) {
-            refunds.filterIndexed { i, _ -> i != editingRefundIndex }.sumOf { it.amountCents }
+        existingOtherRefundsCents = remember(refunds, editingRefundIndex, currencies, currencyId) {
+            val inputRate = currencies[currencyId]?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: 1.0
+            refunds.filterIndexed { i, _ -> i != editingRefundIndex }.sumOf { r ->
+                val rRate = currencies[r.currencyId]?.rate?.takeIf { it.isFinite() && it > 0.0 } ?: inputRate
+                Money.convert(r.amountCents, rRate, inputRate)
+            }
         },
         initialDraft = refunds.getOrNull(editingRefundIndex),
         defaultAccountId = (if (editingRefundIndex < 0) rememberedRefundAccountId.takeIf { it > 0L } else null) ?: selectedAccountId,
@@ -2173,6 +2215,7 @@ internal fun DetailCreatePage(
                 label = tr("detail.create.fee_dialog_label", selectedCurrency?.code ?: "CNY"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 modifier = Modifier.fillMaxWidth(),
             )
             SheetCard(insideMargin = PaddingValues(0.dp)) {
@@ -2308,35 +2351,42 @@ internal fun DetailCreatePage(
         show = showSplitDialog,
         title = tr("detail.split.title"),
         summary = tr("detail.split.summary"),
-        onDismissRequest = { showSplitDialog = false },
+        onDismissRequest = { if (!splitSubmitting) showSplitDialog = false },
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.verticalScroll(rememberScrollState()),
-        ) {
-            for (i in 0 until splitRowCount) {
-                val (amtState, rmkState) = splitRows[i]
-                SheetTextField(
-                    state = amtState,
-                    label = tr("detail.split.amount_label", i + 1),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                SheetTextField(
-                    state = rmkState,
-                    label = tr("detail.split.remark_label", i + 1),
-                    useLabelAsPlaceholder = true,
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            if (splitRowCount < splitRows.size) {
-                TextButton(
-                    text = tr("detail.split.add_part"),
-                    onClick = { splitRowCount++ },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .sheetMaxHeight(0.50f)
+                    .overScrollVertical()
+                    .verticalScroll(rememberScrollState(), overscrollEffect = null),
+            ) {
+                for (i in 0 until splitRowCount) {
+                    val (amtState, rmkState) = splitRows[i]
+                    SheetTextField(
+                        state = amtState,
+                        label = tr("detail.split.amount_label", i + 1),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    SheetTextField(
+                        state = rmkState,
+                        label = tr("detail.split.remark_label", i + 1),
+                        useLabelAsPlaceholder = true,
+                        lineLimits = TextFieldLineLimits.SingleLine,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (splitRowCount < splitRows.size) {
+                    TextButton(
+                        text = tr("detail.split.add_part"),
+                        onClick = { splitRowCount++ },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
             DialogActionRow(
                 onDismiss = { if (!splitSubmitting) showSplitDialog = false },
