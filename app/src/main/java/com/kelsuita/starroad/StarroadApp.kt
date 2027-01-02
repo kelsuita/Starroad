@@ -1574,8 +1574,13 @@ internal fun StarroadApp(
                             onToggleAmountsHidden = onToggleAmountsHidden,
                             detailRepository = detailRepository,
                             onBack = ::popRoute,
-                            onCreateReimburseExpense = {
-                                pushRoute(StarroadRoute.DetailCreate(initialDetailType = 0, initialBx = true))
+                            onCreateReimburseExpense = { bookId ->
+                                scope.launch {
+                                    if (bookId != null && bookId != currentBook?.id) {
+                                        detailRepository.switchCurrentBook(bookId)
+                                    }
+                                    pushRoute(StarroadRoute.DetailCreate(initialDetailType = 0, initialBx = true))
+                                }
                             },
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenSettings = { pushRoute(StarroadRoute.ReimbursementSettings) },

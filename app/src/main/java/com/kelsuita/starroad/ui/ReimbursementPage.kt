@@ -96,7 +96,7 @@ internal fun ReimbursementPage(
     onToggleAmountsHidden: () -> Unit,
     detailRepository: DetailRepository,
     onBack: () -> Unit,
-    onCreateReimburseExpense: () -> Unit,
+    onCreateReimburseExpense: (Long?) -> Unit,
     onEditDetail: (Long) -> Unit,
     onOpenSettings: () -> Unit,
     onShowNotice: (String) -> Unit,
@@ -231,8 +231,8 @@ internal fun ReimbursementPage(
         floatingActionButton = {
             if (!(selectedTab == 0 && selectedList.isNotEmpty())) {
                 FloatingActionButton(
-                    onClick = onCreateReimburseExpense,
-                    modifier = Modifier.horizontalCutoutPadding().navigationBarsPadding().padding(bottom = 8.dp),
+                    onClick = { onCreateReimburseExpense(activeBook?.id) },
+                    modifier = Modifier.fabSafePadding(),
                 ) {
                     Icon(iconAdd, tr("reimburse.add"), tint = MiuixTheme.colorScheme.onPrimary)
                 }

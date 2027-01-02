@@ -168,7 +168,7 @@ internal fun ReceivablePayablePage(
             if (selectedList.isEmpty()) {
                 FloatingActionButton(
                     onClick = { onCreatePreDetail(if (selectedTab == 0) 1 else 0) },
-                    modifier = Modifier.horizontalCutoutPadding().navigationBarsPadding().padding(bottom = 8.dp),
+                    modifier = Modifier.fabSafePadding(),
                 ) {
                     Icon(iconAdd, tr("common.add"), tint = MiuixTheme.colorScheme.onPrimary)
                 }
@@ -202,6 +202,7 @@ internal fun ReceivablePayablePage(
                         TextButton(
                             text = tr("common.delete"),
                             onClick = { showDeleteConfirm = true },
+                            colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
                         )
                         Button(
                             onClick = { showConfirmSheet = true },

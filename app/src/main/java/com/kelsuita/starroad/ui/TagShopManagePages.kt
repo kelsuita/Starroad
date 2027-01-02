@@ -463,7 +463,7 @@ internal fun TagManagePage(
                                                         if (batchMode) {
                                                             Checkbox(
                                                                 checked = checked,
-                                                                onCheckedChange = { handleTagTap(tag) },
+                                                                onCheckedChange = null,
                                                             )
                                                         }
                                                         ColoredSymbolBadge(iconTags, TagColorPalette.resolve(tag.color), 30, 16, 8, tint = TagColorPalette.onColor(tag.color))
@@ -677,7 +677,8 @@ internal fun TagManagePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.72f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1333,7 +1334,7 @@ internal fun ShopManagePage(
                                                         if (batchMode) {
                                                             Checkbox(
                                                                 checked = checked,
-                                                                onCheckedChange = { handleShopTap(shop) },
+                                                                onCheckedChange = null,
                                                             )
                                                         }
                                                         ShopAvatarBadge(shop = shop, sizeDp = 34)
@@ -1545,6 +1546,9 @@ internal fun ShopManagePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.72f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

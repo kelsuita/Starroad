@@ -132,32 +132,43 @@ internal fun BookManagePage(
         showEditor = true
     }
 
+    var savingBook by remember { mutableStateOf(false) }
+
     fun commitSave() {
+        if (savingBook) return
         val name = nameState.text.toString().trim()
-        if (name.isEmpty()) return
+        if (name.isEmpty()) {
+            onShowNotice(tr("book.manage.name"))
+            return
+        }
         val curId = curList.getOrNull(currencyIndex)?.id?.toInt() ?: 0
         val existing = editingBook
+        savingBook = true
         scope.launch {
-            if (existing == null) {
-                masterRepo.createBook(
-                    name = name,
-                    currencyId = curId,
-                    theme = bookTheme,
-                    templateId = templateIndex,
-                )
-            } else {
-                masterRepo.updateBook(
-                    book = existing.copy(
+            try {
+                if (existing == null) {
+                    masterRepo.createBook(
                         name = name,
                         currencyId = curId,
                         theme = bookTheme,
-                        isHidden = if (isHidden) 1 else 0,
-                    ),
-                    convertDetailsIfCurrencyChanged = true,
-                )
+                        templateId = templateIndex,
+                    )
+                } else {
+                    masterRepo.updateBook(
+                        book = existing.copy(
+                            name = name,
+                            currencyId = curId,
+                            theme = bookTheme,
+                            isHidden = if (isHidden) 1 else 0,
+                        ),
+                        convertDetailsIfCurrencyChanged = true,
+                    )
+                }
+                showEditor = false
+                onShowNotice(tr("common.saved"))
+            } finally {
+                savingBook = false
             }
-            showEditor = false
-            onShowNotice(tr("common.saved"))
         }
     }
 
@@ -373,6 +384,12 @@ internal fun BookManagePage(
                 }
                 Button(
                     onClick = {
+                        if (savingBook) return@Button
+                        val name = nameState.text.toString().trim()
+                        if (name.isEmpty()) {
+                            onShowNotice(tr("book.manage.name"))
+                            return@Button
+                        }
                         val existing = editingBook
                         val newCurId = curList.getOrNull(currencyIndex)?.id?.toInt() ?: 0
                         if (existing != null && existing.currencyId != newCurId) {
@@ -410,7 +427,8 @@ internal fun BookManagePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.56f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,

@@ -115,7 +115,9 @@ internal fun CategoryManagePage(
     val bigMap = remember(bigCategories) { bigCategories.associateBy { it.id } }
     var activeBigId by remember { mutableLongStateOf(0L) }
     LaunchedEffect(filteredBigs) {
-        if (filteredBigs.isNotEmpty() && filteredBigs.none { it.id == activeBigId }) {
+        if (filteredBigs.isEmpty()) {
+            activeBigId = 0L
+        } else if (filteredBigs.none { it.id == activeBigId }) {
             activeBigId = filteredBigs.first().id
         }
     }
@@ -561,7 +563,8 @@ internal fun CategoryManagePage(
                                                         if (batchMode) {
                                                             Checkbox(
                                                                 checked = checked,
-                                                                onCheckedChange = { handleSmallTap(sm) },
+                                                                onCheckedChange = null,
+                                                                enabled = !isSmallLocked(sm),
                                                             )
                                                         }
                                                         CategoryIconBadge(
@@ -734,7 +737,8 @@ internal fun CategoryManagePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.74f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -825,7 +829,8 @@ internal fun CategoryManagePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.76f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp, bottom = innerPadding.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -979,7 +984,8 @@ internal fun CategoryManagePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.7f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -1043,7 +1049,8 @@ internal fun CategoryManagePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.50f)
-                .verticalScroll(rememberScrollState()),
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             SheetCard(modifier = Modifier.fillMaxWidth()) {

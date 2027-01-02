@@ -12,9 +12,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -157,10 +161,11 @@ internal fun MemberManagePage(
                 },
                 actions = {
                     if (batchMode) {
-                        val allSel = members.isNotEmpty() && members.all { it.id in selectedIds }
+                        val selectableMembers = filteredMembers.filter { it.isDefault == 0 }
+                        val allSel = selectableMembers.isNotEmpty() && selectableMembers.all { it.id in selectedIds }
                         TopBarIconButton(
                             onClick = {
-                                selectedIds = if (allSel) emptySet() else members.mapTo(LinkedHashSet()) { it.id }
+                                selectedIds = if (allSel) emptySet() else selectableMembers.mapTo(LinkedHashSet()) { it.id }
                             },
                             icon = iconSelectAll,
                             contentDescription = tr("detail.member.select_all"),
@@ -298,7 +303,7 @@ internal fun MemberManagePage(
                                                 if (batchMode) {
                                                     Checkbox(
                                                         checked = checked,
-                                                        onCheckedChange = { handleMemberTap(member) },
+                                                        onCheckedChange = null,
                                                     )
                                                 }
                                                 MemberAvatarBadge(member = member, sizeDp = 36)
@@ -415,6 +420,9 @@ internal fun MemberManagePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.72f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -867,6 +875,10 @@ internal fun CurrencyManagePage(
         }
     }
 
+    var deleteCurrencyTarget by remember { mutableStateOf<CurrencyEntity?>(null) }
+    var lastDeleteCurrencyName by remember { mutableStateOf("") }
+    deleteCurrencyTarget?.let { lastDeleteCurrencyName = "${it.name} (${it.code})" }
+
     AppBottomSheet(
         show = showEditor,
         title = tr(if (editing == null) "master.currency.new" else "master.currency.edit"),
@@ -877,6 +889,9 @@ internal fun CurrencyManagePage(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .sheetMaxHeight(0.72f)
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -887,7 +902,15 @@ internal fun CurrencyManagePage(
         ) {
             SheetTextField(codeState, label = tr("master.currency.code"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
             SheetTextField(nameState, label = tr("master.currency.name"), enabled = !builtIn, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
-            SheetTextField(rateState, label = tr("master.currency.rate"), enabled = !isCny, useLabelAsPlaceholder = true, lineLimits = TextFieldLineLimits.SingleLine, modifier = Modifier.fillMaxWidth())
+            SheetTextField(
+                rateState,
+                label = tr("master.currency.rate"),
+                enabled = !isCny,
+                useLabelAsPlaceholder = true,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.fillMaxWidth(),
+            )
             if (!isCny) {
                 SheetCard(insideMargin = PaddingValues(0.dp)) {
                     SwitchPreference(
@@ -903,11 +926,8 @@ internal fun CurrencyManagePage(
                     TextButton(
                         text = tr("common.delete"),
                         onClick = {
-                            scope.launch {
-                                masterRepo.softDeleteCurrency(c.id)
-                                showEditor = false
-                                onShowNotice(tr("common.deleted"))
-                            }
+                            showEditor = false
+                            deleteCurrencyTarget = c
                         },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
@@ -917,10 +937,14 @@ internal fun CurrencyManagePage(
                     onClick = {
                         val code = codeState.text.toString().trim()
                         val name = nameState.text.toString().trim()
-                        val rate = rateState.text.toString().toDoubleOrNull() ?: 1.0
+                        val parsedRate = if (isCny) 1.0 else rateState.text.toString().trim().toDoubleOrNull()
                         if ((code.isEmpty() || name.isEmpty()) && !builtIn) return@Button
+                        if (parsedRate == null || !parsedRate.isFinite() || parsedRate <= 0.0) {
+                            onShowNotice(tr("detail.error.invalid_amount"))
+                            return@Button
+                        }
                         scope.launch {
-                            masterRepo.saveCurrency(code, name, rate, editing, isUsed = if (isCny) true else enabledInPicker)
+                            masterRepo.saveCurrency(code, name, parsedRate, editing, isUsed = if (isCny) true else enabledInPicker)
                             showEditor = false
                             onShowNotice(tr("common.saved"))
                         }
@@ -933,4 +957,23 @@ internal fun CurrencyManagePage(
             }
         }
     }
+
+    AppConfirmDialog(
+        show = deleteCurrencyTarget != null,
+        title = tr("common.delete"),
+        summary = tr("master.delete.confirm_summary", lastDeleteCurrencyName),
+        confirmText = tr("common.delete"),
+        destructive = true,
+        onConfirm = {
+            val target = deleteCurrencyTarget
+            deleteCurrencyTarget = null
+            if (target != null) {
+                scope.launch {
+                    masterRepo.softDeleteCurrency(target.id)
+                    onShowNotice(tr("common.deleted"))
+                }
+            }
+        },
+        onDismissRequest = { deleteCurrencyTarget = null },
+    )
 }
