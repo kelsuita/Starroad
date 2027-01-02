@@ -758,10 +758,10 @@ interface DetailDao {
     @Query("DELETE FROM detail WHERE link_id = :linkId AND (currency_rate = -1.0 OR currency_rate = -2.0)")
     suspend fun deleteCompanionsForLink(linkId: Long)
 
-    @Query("UPDATE detail SET is_deleted = 1, last_update_time_ms = :nowMs WHERE book_id = :bookId AND is_deleted = 0")
+    @Query("UPDATE detail SET is_deleted = 2, last_update_time_ms = :nowMs WHERE book_id = :bookId AND is_deleted = 0")
     suspend fun softDeleteAllByBook(bookId: Long, nowMs: Long)
 
-    @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE book_id = :bookId AND is_deleted = 1")
+    @Query("UPDATE detail SET is_deleted = 0, last_update_time_ms = :nowMs WHERE book_id = :bookId AND is_deleted = 2")
     suspend fun restoreAllByBook(bookId: Long, nowMs: Long)
 
     @Query("DELETE FROM detail WHERE book_id = :bookId")
