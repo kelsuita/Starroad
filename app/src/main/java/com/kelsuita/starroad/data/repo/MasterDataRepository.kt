@@ -1409,51 +1409,15 @@ class MasterDataRepository(private val database: StarroadDatabase) {
             val fromMember = database.memberDao().getById(fromMemberId) ?: return@withTransaction 0
             database.memberDao().getById(toMemberId) ?: return@withTransaction 0
             val details = database.detailDao().getActiveByBook(fromMember.bookId)
-            val json = Json { ignoreUnknownKeys = true }
             var migrated = 0
             for (d in details) {
                 val ids = DetailFilterEngine.extractDetailMemberIds(d.memberAmount)
                 if (fromMemberId !in ids) continue
-                val raw = d.memberAmount?.trim().orEmpty()
-                val nextMemberAmount = if (raw.startsWith("{") || raw.startsWith("[")) {
-                    val merged = LinkedHashMap<Long, Double>()
-                    runCatching {
-                        val arr = when (val root = json.parseToJsonElement(raw)) {
-                            is JsonArray -> root
-                            is JsonObject -> root["data"] as? JsonArray
-                            else -> null
-                        }
-                        arr?.forEach { el ->
-                            val obj = el as? JsonObject ?: return@forEach
-                            val mid = (obj["memberId"] as? JsonPrimitive)?.longOrNull ?: return@forEach
-                            val amt = (obj["amount"] as? JsonPrimitive)?.doubleOrNull ?: 0.0
-                            val mapped = if (mid == fromMemberId) toMemberId else mid
-                            merged[mapped] = (merged[mapped] ?: 0.0) + amt
-                        }
-                    }
-                    if (merged.isNotEmpty()) {
-                        buildJsonObject {
-                            put(
-                                "data",
-                                buildJsonArray {
-                                    merged.forEach { (mid, amt) ->
-                                        add(
-                                            buildJsonObject {
-                                                put("memberId", mid)
-                                                put("amount", amt)
-                                            },
-                                        )
-                                    }
-                                },
-                            )
-                        }.toString()
-                    } else {
-                        raw
-                    }
-                } else {
-                    val suffix = raw.substringAfter(":", "")
-                    if (suffix.isNotEmpty()) "$toMemberId:$suffix" else toMemberId.toString()
-                }
+                val idMap = ids.associateWith { id -> if (id == fromMemberId) toMemberId else id }
+                val nextMemberAmount = com.kelsuita.starroad.domain.MemberSplitCodec.remap(
+                    raw = d.memberAmount,
+                    memberIdMap = idMap,
+                ) ?: d.memberAmount
                 database.detailDao().updateDetail(
                     d.copy(memberAmount = nextMemberAmount, lastUpdateTimeMs = nowMs),
                 )
@@ -1586,16 +1550,16 @@ class MasterDataRepository(private val database: StarroadDatabase) {
             val expanded = LinkedHashMap<Long, com.kelsuita.starroad.data.db.DetailEntity>()
             val rows = database.detailDao().getByIds(unique)
             rows.forEach { expanded[it.id] = it }
-            // Include linked companion rows (transfer fee / loan interest) with their parent row.
+            // Include linked companion rows (transfer fee / installment fee / loan interest) with their parent row.
             rows.forEach { row ->
                 if (row.linkId <= 0L) return@forEach
                 if (isCompanionRate(row.currencyRate)) {
                     database.detailDao().getAllByLinkId(row.linkId)
-                        .filter { it.detailType == 2 || it.detailType == 3 }
+                        .filter { it.id != row.id && !isCompanionRate(it.currencyRate) }
                         .forEach { expanded[it.id] = it }
-                } else if (row.detailType == 2 || row.detailType == 3) {
+                } else {
                     database.detailDao().getAllByLinkId(row.linkId)
-                        .filter { isCompanionRate(it.currencyRate) }
+                        .filter { it.id != row.id && isCompanionRate(it.currencyRate) }
                         .forEach { expanded[it.id] = it }
                 }
             }

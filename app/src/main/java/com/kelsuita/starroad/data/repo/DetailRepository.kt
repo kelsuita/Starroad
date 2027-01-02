@@ -544,50 +544,72 @@ class DetailRepository(private val database: StarroadDatabase) {
                 if (active.isEmpty()) database.detailDao().deleteLinkById(lid)
             }
 
-            // Rebuild active refund children atomically (expense parent -> positive child, income -> negative)
+            // Rebuild active refund children atomically only when refunds or book/type context changed,
+            // preserving existing FX refund-diff rows (RATE_REFUND_DIFF) when refunds are untouched.
             if (form.detailType == 0 || form.detailType == 1) {
-                database.detailDao().deleteActiveRefundChildren(savedId)
-                database.detailDao().deleteRefundDiffChildren(savedId)
-                if (form.refunds.isNotEmpty()) {
-                    val sysRefundSmall = database.categoryDao().getSystemSmallByName(entity.bookId, "退款")
-                    val dateFmt = SimpleDateFormat("yyyy年M月d日", Locale.CHINA)
-                    val sign = if (form.detailType == 0) 1L else -1L
-                    for (r in form.refunds) {
-                        val rCurrency = database.currencyDao().getById(r.currencyId.toLong())
-                        val rRate = rCurrency?.rate?.takeIf { it > 0.0 } ?: 1.0
-                        val rAcc = database.accountDao().getById(r.accountId)
-                        val rAccRate = rAcc?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
-                        val signedCur = sign * r.amountCents
-                        val signedBook = sign * Money.convert(r.amountCents, rRate, baseRate)
-                        val accAmtAbs = r.accountAmountCents?.takeIf { it > 0L } ?: Money.convert(r.amountCents, rRate, rAccRate)
-                        val signedAcc = sign * accAmtAbs
-                        val smallName = entity.smallTypeName.orEmpty()
-                        val autoRemark = "${dateFmt.format(Date(r.timeMs))}${smallName}-退款"
-                        val remark = if (r.remark.isBlank() || r.remark.endsWith("-退款")) autoRemark else r.remark.trim()
-                        database.detailDao().insertDetail(
-                            DetailEntity(
-                                bookId = entity.bookId,
-                                timeMs = r.timeMs,
-                                detailType = 4,
-                                source = 5,
-                                amountCents = signedBook,
-                                baseCurrencyId = baseCurrencyId,
-                                currencyId = r.currencyId,
-                                currencyAmountCents = signedCur,
-                                accountAmountCents = signedAcc,
-                                accountAmount2Cents = signedAcc,
-                                baseCurrencyAmountCents = signedBook,
-                                bigTypeId = sysRefundSmall?.bigTypeId ?: 0L,
-                                bigTypeName = "系统",
-                                smallTypeId = sysRefundSmall?.id ?: 0L,
-                                smallTypeName = "退款",
-                                accountId = r.accountId,
-                                cycleId = savedId,
-                                remark = remark,
-                                lastUpdateTimeMs = nowMs,
-                                createdAtMs = nowMs,
-                            ),
+                val existingRefunds = if (existing != null) {
+                    database.detailDao().getActiveRefundChildren(savedId)
+                } else {
+                    emptyList()
+                }
+                val refundsUnchanged = existing != null &&
+                    existing.bookId == entity.bookId &&
+                    existing.detailType == form.detailType &&
+                    existingRefunds.size == form.refunds.size &&
+                    existingRefunds.zip(form.refunds).all { (oldRow, draft) ->
+                        val oldAmt = kotlin.math.abs(
+                            if (oldRow.currencyAmountCents != 0L) oldRow.currencyAmountCents else oldRow.amountCents,
                         )
+                        oldAmt == draft.amountCents &&
+                            oldRow.accountId == draft.accountId &&
+                            oldRow.timeMs == draft.timeMs &&
+                            oldRow.currencyId == draft.currencyId &&
+                            oldRow.remark.orEmpty() == draft.remark.trim()
+                    }
+                if (!refundsUnchanged) {
+                    database.detailDao().deleteActiveRefundChildren(savedId)
+                    database.detailDao().deleteRefundDiffChildren(savedId)
+                    if (form.refunds.isNotEmpty()) {
+                        val sysRefundSmall = database.categoryDao().getSystemSmallByName(entity.bookId, "退款")
+                        val dateFmt = SimpleDateFormat("yyyy年M月d日", Locale.CHINA)
+                        val sign = if (form.detailType == 0) 1L else -1L
+                        for (r in form.refunds) {
+                            val rCurrency = database.currencyDao().getById(r.currencyId.toLong())
+                            val rRate = rCurrency?.rate?.takeIf { it > 0.0 } ?: 1.0
+                            val rAcc = database.accountDao().getById(r.accountId)
+                            val rAccRate = rAcc?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate } ?: 1.0
+                            val signedCur = sign * r.amountCents
+                            val signedBook = sign * Money.convert(r.amountCents, rRate, baseRate)
+                            val accAmtAbs = r.accountAmountCents?.takeIf { it > 0L } ?: Money.convert(r.amountCents, rRate, rAccRate)
+                            val signedAcc = sign * accAmtAbs
+                            val smallName = entity.smallTypeName.orEmpty()
+                            val autoRemark = "${dateFmt.format(Date(r.timeMs))}${smallName}-退款"
+                            val remark = if (r.remark.isBlank() || r.remark.endsWith("-退款")) autoRemark else r.remark.trim()
+                            database.detailDao().insertDetail(
+                                DetailEntity(
+                                    bookId = entity.bookId,
+                                    timeMs = r.timeMs,
+                                    detailType = 4,
+                                    source = 5,
+                                    amountCents = signedBook,
+                                    baseCurrencyId = baseCurrencyId,
+                                    currencyId = r.currencyId,
+                                    currencyAmountCents = signedCur,
+                                    accountAmountCents = signedAcc,
+                                    accountAmount2Cents = signedAcc,
+                                    baseCurrencyAmountCents = signedBook,
+                                    bigTypeId = sysRefundSmall?.bigTypeId ?: 0L,
+                                    bigTypeName = "系统",
+                                    smallTypeId = sysRefundSmall?.id ?: 0L,
+                                    smallTypeName = "退款",
+                                    accountId = r.accountId,
+                                    cycleId = savedId,
+                                    remark = remark,
+                                    lastUpdateTimeMs = nowMs,
+                                    createdAtMs = nowMs,
+                                ),
+                            )
+                        }
                     }
                 }
             }
@@ -643,14 +665,14 @@ class DetailRepository(private val database: StarroadDatabase) {
                 if (rows.isEmpty()) return@withTransaction
                 val expanded = LinkedHashMap<Long, DetailEntity>()
                 rows.forEach { expanded[it.id] = it }
-                // Select companion rows (transfer fee / loan interest) together with their parent.
+                // Select companion rows (transfer fee / installment fee / loan interest) together with their parent.
                 rows.forEach { row ->
                     if (row.linkId <= 0L) return@forEach
                     if (isCompanionRate(row.currencyRate)) {
                         database.detailDao().getActiveByLinkId(row.linkId)
-                            .filter { it.detailType == 2 || it.detailType == 3 }
+                            .filter { it.id != row.id && !isCompanionRate(it.currencyRate) }
                             .forEach { expanded[it.id] = it }
-                    } else if (row.detailType == 2 || row.detailType == 3) {
+                    } else {
                         database.detailDao().getActiveByLinkId(row.linkId)
                             .filter { it.id != row.id && isCompanionRate(it.currencyRate) }
                             .forEach { expanded[it.id] = it }
@@ -837,11 +859,25 @@ class DetailRepository(private val database: StarroadDatabase) {
                 val baseRate = database.currencyDao().getById((book?.currencyId ?: 0).toLong())?.rate?.takeIf { it > 0.0 } ?: 1.0
 
                 for (row in plan.toUpdate) {
-                    val accAmt = Money.convert(row.amountCents, baseRate, targetRate)
+                    val rowRate = if (row.accountId == targetAccountId) {
+                        targetRate
+                    } else {
+                        val rowAcc = database.accountDao().getById(row.accountId)
+                        rowAcc?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate }
+                            ?.takeIf { it > 0.0 } ?: targetRate
+                    }
+                    val accAmt = Money.convert(row.amountCents, baseRate, rowRate)
                     database.detailDao().updateDetail(row.copy(accountAmountCents = accAmt, accountAmount2Cents = accAmt))
                 }
                 for (row in plan.toInsert) {
-                    val accAmt = Money.convert(row.amountCents, baseRate, targetRate)
+                    val rowRate = if (row.accountId == targetAccountId) {
+                        targetRate
+                    } else {
+                        val rowAcc = database.accountDao().getById(row.accountId)
+                        rowAcc?.let { database.currencyDao().getById(it.currencyId.toLong())?.rate }
+                            ?.takeIf { it > 0.0 } ?: targetRate
+                    }
+                    val accAmt = Money.convert(row.amountCents, baseRate, rowRate)
                     database.detailDao().insertDetail(row.copy(accountAmountCents = accAmt, accountAmount2Cents = accAmt))
                 }
                 if (plan.toHardDeleteIds.isNotEmpty()) {
@@ -1471,6 +1507,19 @@ class DetailRepository(private val database: StarroadDatabase) {
                 database.detailDao().reassignRefundChildren(mergedIds, first.id)
                 database.detailDao().reassignRefundDiffChildren(mergedIds, first.id)
             }
+            val mergedMemberTotals = LinkedHashMap<Long, BigDecimal>()
+            rows.forEach { row ->
+                MemberSplitCodec.parseEntries(row.memberAmount).forEach { entry ->
+                    mergedMemberTotals[entry.memberId] = (mergedMemberTotals[entry.memberId] ?: BigDecimal.ZERO) + entry.amountYuan
+                }
+            }
+            val mergedMemberAmount = if (mergedMemberTotals.isNotEmpty()) {
+                MemberSplitCodec.encodeEntries(
+                    mergedMemberTotals.entries.map { (mid, amt) -> MemberSplitCodec.Entry(mid, amt) },
+                )
+            } else {
+                first.memberAmount
+            }
             database.detailDao().updateDetail(
                 first.copy(
                     amountCents = rows.sumOf { it.amountCents },
@@ -1483,13 +1532,18 @@ class DetailRepository(private val database: StarroadDatabase) {
                     preferentialAmountCents = rows.sumOf { it.preferentialAmountCents },
                     bxAmountCents = rows.sumOf { it.bxAmountCents },
                     bxCurrencyAmountCents = rows.sumOf { it.bxCurrencyAmountCents },
+                    memberAmount = mergedMemberAmount,
                     img = images.joinToString(",").takeIf { it.isNotBlank() } ?: first.img,
                     remark = remarks.joinToString(" / ").takeIf { it.isNotBlank() } ?: first.remark,
                     lastUpdateTimeMs = nowMs,
                 ),
             )
             if (mergedIds.isNotEmpty()) {
-                database.detailDao().softDeleteByIds(mergedIds, nowMs)
+                if (first.isPre != 0) {
+                    database.detailDao().hardDeleteByIds(mergedIds)
+                } else {
+                    database.detailDao().softDeleteByIds(mergedIds, nowMs)
+                }
             }
             true
         }
