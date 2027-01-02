@@ -7,6 +7,7 @@ import com.kelsuita.starroad.data.db.CategorySmallEntity
 import com.kelsuita.starroad.data.db.CategoryVectorEntity
 import com.kelsuita.starroad.data.db.StarroadDatabase
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 data class CategoryPrediction(
@@ -254,6 +255,7 @@ object CategoryVectorEngine {
         val candidates = ArrayList<CategoryVectorEntity>()
         val now = System.currentTimeMillis()
         details.forEachIndexed { idx, d ->
+            ensureActive()
             val raw = listOfNotNull(d.shopName?.takeIf { it.isNotBlank() }, d.remark?.takeIf { it.isNotBlank() }).joinToString(" ")
             val core = TextNormalizer.clean(raw)
             val bigName = bigs[d.bigTypeId]?.name ?: d.bigTypeName.orEmpty()
@@ -294,10 +296,21 @@ object CategoryVectorEngine {
                         category = entity.category,
                         subCategory = entity.subCategory,
                     )
-                    if (existing != null && existing.source == CategoryVectorEntity.SOURCE_MANUAL_FIX) {
-                        continue
+                    if (existing != null) {
+                        if (existing.source == CategoryVectorEntity.SOURCE_MANUAL_FIX || existing.weight >= entity.weight) {
+                            continue
+                        }
+                        dao.upsert(
+                            entity.copy(
+                                id = existing.id,
+                                weight = maxOf(existing.weight, entity.weight),
+                                hitCount = existing.hitCount,
+                                lastHitAt = existing.lastHitAt,
+                            ),
+                        )
+                    } else {
+                        dao.upsert(entity)
                     }
-                    dao.upsert(entity)
                     learned++
                 }
             }

@@ -43,7 +43,8 @@ object BillExportWriter {
                 d.currencyAmountCents != 0L -> d.currencyAmountCents
                 else -> d.amountCents
             }
-            val amountText = BigDecimal.valueOf(kotlin.math.abs(rawCents)).movePointLeft(2).toPlainString()
+            val exportCents = if (d.detailType == 4) rawCents else kotlin.math.abs(rawCents)
+            val amountText = BigDecimal.valueOf(exportCents).movePointLeft(2).toPlainString()
             val typeLabel = when {
                 d.isPre != 0 && d.detailType == 0 -> "应付款"
                 d.isPre != 0 -> "应收款"

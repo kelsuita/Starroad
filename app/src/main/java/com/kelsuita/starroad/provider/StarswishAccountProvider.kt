@@ -51,7 +51,18 @@ class StarswishAccountProvider : ContentProvider() {
             val plans = db.cyclePlanDao().getActive()
             val currencies = db.currencyDao().getActive().associateBy { it.id.toInt() }
             val balances = BalanceCalculator.computeBalances(accounts, details, plans, currencies)
-            val net = NetAssetsCalculator.compute(accounts, balances, currencies)
+            val includeReimburse = com.kelsuita.starroad.data.PreferencesStore(ctx).accountingSettings().reimburseIncludeInNetAssets
+            val pendingReimburse = if (includeReimburse) {
+                com.kelsuita.starroad.domain.ReimbursementEngine.pendingNetAssetsBonusCents(details, accounts, currencies)
+            } else {
+                0L
+            }
+            val net = NetAssetsCalculator.compute(
+                accounts = accounts,
+                balances = balances,
+                currencies = currencies,
+                pendingReimburseAssetsCents = pendingReimburse,
+            )
             Snapshot(accounts, currencies, balances, net, System.currentTimeMillis())
         }
 

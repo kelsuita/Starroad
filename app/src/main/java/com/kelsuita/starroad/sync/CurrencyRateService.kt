@@ -138,7 +138,9 @@ object CurrencyRateService {
             for (cur in allCurrencies) {
                 val newRate = fetched[cur.code.uppercase()] ?: continue
                 if (newRate > 0.0 && newRate.isFinite()) {
-                    val rounded = Math.round(newRate * 10000.0) / 10000.0
+                    val rounded = java.math.BigDecimal.valueOf(newRate)
+                        .round(java.math.MathContext(6, java.math.RoundingMode.HALF_UP))
+                        .toDouble()
                     if (rounded > 0.0 && rounded != cur.rate) {
                         database.currencyDao().updateCurrency(cur.copy(rate = rounded))
                         updated++
