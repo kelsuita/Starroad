@@ -152,6 +152,7 @@ internal fun LocalBackupPage(
     }
 
     fun tryReadForRestore(target: LocalBackupFile, password: String?) {
+        if (busy) return
         busy = true
         scope.launch {
             try {
@@ -161,7 +162,11 @@ internal fun LocalBackupPage(
                 busy = false
                 showRestorePassword = false
                 restorePwError = ""
+                val oldPayload = pendingPayload
                 pendingPayload = payload
+                if (oldPayload != null) {
+                    withContext(Dispatchers.IO) { runCatching { oldPayload.close() } }
+                }
             } catch (_: BackupArchive.BackupPasswordRequiredException) {
                 busy = false
                 restorePwError = ""
@@ -252,7 +257,6 @@ internal fun LocalBackupPage(
                                     Icon(
                                         imageVector = iconBackup,
                                         contentDescription = null,
-                                        modifier = Modifier.padding(end = 16.dp),
                                         tint = MiuixTheme.colorScheme.onSurface,
                                     )
                                 },

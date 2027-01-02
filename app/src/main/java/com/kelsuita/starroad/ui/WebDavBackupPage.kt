@@ -121,6 +121,7 @@ internal fun WebDavBackupPage(
     LaunchedEffect(Unit) { refreshRemote() }
 
     fun saveAndTest() {
+        if (busy) return
         val url = urlState.text.toString().trim()
         val account = accountState.text.toString().trim()
         val pw = passwordState.text.toString()
@@ -171,6 +172,7 @@ internal fun WebDavBackupPage(
     }
 
     fun tryRestore(target: WebDavBackup, password: String?) {
+        if (busy) return
         busy = true
         scope.launch {
             try {
@@ -180,7 +182,13 @@ internal fun WebDavBackupPage(
                 busy = false
                 showRestorePassword = false
                 restorePwError = ""
+                val oldPayload = pendingPayload
                 pendingPayload = payload
+                if (oldPayload != null) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        runCatching { oldPayload.close() }
+                    }
+                }
             } catch (_: BackupArchive.BackupPasswordRequiredException) {
                 busy = false
                 restorePwError = ""
@@ -313,7 +321,6 @@ internal fun WebDavBackupPage(
                                     Icon(
                                         imageVector = iconBackup,
                                         contentDescription = null,
-                                        modifier = Modifier.padding(end = 16.dp),
                                         tint = MiuixTheme.colorScheme.onSurface,
                                     )
                                 },
