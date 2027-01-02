@@ -60,22 +60,13 @@ internal fun decideQuickSync(
     if (known != null) {
         if (undated != null) return QuickSyncDecision.UseCloud(undated)
         if (latest != null && (known.modified <= 0L || latest.modified > known.modified)) {
-            return if (latest.modified > 0L && localChangedAt > latest.modified) {
-                QuickSyncDecision.UploadLocal
-            } else {
-                QuickSyncDecision.UseCloud(latest)
-            }
+            return QuickSyncDecision.UseCloud(latest)
         }
         return if (localChangedAt > lastBackupAt) QuickSyncDecision.UploadLocal
         else QuickSyncDecision.UpToDate
     }
     if (undated != null) return QuickSyncDecision.UseCloud(undated)
-    val candidate = requireNotNull(latest)
-    return if (candidate.modified > 0L && localChangedAt > candidate.modified) {
-        QuickSyncDecision.UploadLocal
-    } else {
-        QuickSyncDecision.UseCloud(candidate)
-    }
+    return QuickSyncDecision.UseCloud(requireNotNull(latest))
 }
 
 private fun claimPendingIfPresent(prefs: PreferencesStore, remote: List<WebDavBackup>) {

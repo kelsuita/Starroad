@@ -123,6 +123,17 @@ class NodeC2RulesTest {
             knownRemoteName = uploaded,
         )
         assertEquals(QuickSyncDecision.UploadLocal, localNewer)
+
+        val diverged = decideQuickSync(
+            remote = listOf(
+                WebDavBackup(old1, 1000L, 100L, old1),
+                WebDavBackup(uploaded, 5000L, 100L, uploaded),
+            ),
+            localChangedAt = 9000L,
+            lastBackupAt = 1000L,
+            knownRemoteName = old1,
+        )
+        assertTrue(diverged is QuickSyncDecision.UseCloud)
     }
 
     @Test
