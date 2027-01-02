@@ -65,10 +65,12 @@ object RestartResetKeys {
  */
 @Serializable
 data class AccountListDisplayOptions(
+    val onlyCurrentBook: Boolean = true,
     val showCover: Boolean = true,
     val showRemark: Boolean = true,
     val showCardNum: Boolean = true,
     val showCreditAvailable: Boolean = true,
+    val showExpire: Boolean = true,
     val showNotInNetAssets: Boolean = true,
 )
 

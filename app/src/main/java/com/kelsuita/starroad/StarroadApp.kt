@@ -92,6 +92,7 @@ import com.kelsuita.starroad.data.repo.MasterDataRules
 import com.kelsuita.starroad.data.repo.SaveDetailResult
 import com.kelsuita.starroad.data.repo.TemplateRepository
 import com.kelsuita.starroad.data.tr
+import com.kelsuita.starroad.domain.AccountLinkRules
 import com.kelsuita.starroad.domain.BalanceCalculator
 import com.kelsuita.starroad.domain.BudgetEngine
 import com.kelsuita.starroad.domain.BudgetFilterSpec
@@ -708,7 +709,19 @@ internal fun StarroadApp(
     val balances = remember(accounts, allDetails, cyclePlans, currencies) {
         BalanceCalculator.computeBalances(accounts, allDetails, cyclePlans, currencies)
     }
-    val pendingReimburseItems = remember(allDetails) { ReimbursementEngine.pendingItems(allDetails) }
+    val onlyCurrentBookAccounts = accountingSettings.accountListDisplay.onlyCurrentBook
+    val visibleAccounts = remember(accounts, effectiveBookId, onlyCurrentBookAccounts) {
+        if (onlyCurrentBookAccounts) {
+            AccountLinkRules.filterForBook(accounts, effectiveBookId)
+        } else {
+            accounts
+        }
+    }
+    val visibleAccountIds = remember(visibleAccounts) { visibleAccounts.mapTo(HashSet()) { it.id } }
+    val pendingReimburseItems = remember(allDetails, visibleAccountIds, onlyCurrentBookAccounts) {
+        val raw = ReimbursementEngine.pendingItems(allDetails)
+        if (onlyCurrentBookAccounts) raw.filter { it.accountId in visibleAccountIds } else raw
+    }
     val currentBaseCurrencyId = currentBook?.currencyId ?: 0
     val pendingReimburseTotal = remember(pendingReimburseItems, currencies, currentBaseCurrencyId) {
         ReimbursementEngine.pendingTotalCents(
@@ -717,11 +730,17 @@ internal fun StarroadApp(
             baseCurrencyId = currentBaseCurrencyId,
         )
     }
-    val pendingReimburseAssets = remember(allDetails, accounts, accountingSettings.reimburseIncludeInNetAssets, currencies, currentBaseCurrencyId) {
+    val pendingReimburseAssets = remember(
+        pendingReimburseItems,
+        visibleAccounts,
+        accountingSettings.reimburseIncludeInNetAssets,
+        currencies,
+        currentBaseCurrencyId,
+    ) {
         if (accountingSettings.reimburseIncludeInNetAssets) {
             ReimbursementEngine.pendingNetAssetsBonusCents(
-                details = allDetails,
-                accounts = accounts,
+                details = pendingReimburseItems,
+                accounts = visibleAccounts,
                 currencies = currencies,
                 baseCurrencyId = currentBaseCurrencyId,
             )
@@ -729,9 +748,9 @@ internal fun StarroadApp(
             0L
         }
     }
-    val netAssets = remember(accounts, balances, currencies, currentBook, pendingReimburseAssets) {
+    val netAssets = remember(visibleAccounts, balances, currencies, currentBook, pendingReimburseAssets) {
         NetAssetsCalculator.compute(
-            accounts = accounts,
+            accounts = visibleAccounts,
             balances = balances,
             currencies = currencies,
             baseCurrencyId = currentBook?.currencyId ?: 0,
@@ -1217,7 +1236,8 @@ internal fun StarroadApp(
                                         contentPadding = shellPadding,
                                     )
                                     1 -> AccountsPage(
-                                        accounts = accounts,
+                                        accounts = visibleAccounts,
+                                        allAccounts = accounts,
                                         accountGroups = accountGroups,
                                         allDetails = allDetails,
                                         balances = balances,
@@ -2035,7 +2055,7 @@ internal fun StarroadApp(
 
                     entry<StarroadRoute.AssetReport>(swipeDismiss = swipeDismissDir) {
                         AssetReportPage(
-                            accounts = accounts,
+                            accounts = visibleAccounts,
                             allDetails = allDetails,
                             balances = balances,
                             currencies = currencies,
@@ -2051,7 +2071,7 @@ internal fun StarroadApp(
 
                     entry<StarroadRoute.AccountSort>(swipeDismiss = swipeDismissDir) {
                         AccountSortPage(
-                            accounts = accounts,
+                            accounts = visibleAccounts,
                             groups = accountGroups,
                             settings = accountingSettings,
                             onUpdateSettings = onUpdateAccountingSettings,

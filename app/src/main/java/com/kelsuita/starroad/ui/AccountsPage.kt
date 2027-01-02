@@ -50,6 +50,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.semantics.collapse
@@ -106,6 +111,7 @@ private data class AccountDisplayGroup(
 @Composable
 internal fun AccountsPage(
     accounts: List<AccountEntity>,
+    allAccounts: List<AccountEntity> = accounts,
     accountGroups: List<AccountGroupEntity>,
     allDetails: List<DetailEntity> = emptyList(),
     balances: Map<Long, Long>,
@@ -290,10 +296,10 @@ internal fun AccountsPage(
                 .then(if (blurActive) Modifier.layerBackdrop(contentBackdrop) else Modifier),
         ) {
             CenteredContentBox {
-                val creditShares = remember(accounts, balances) {
+                val creditShares = remember(accounts, allAccounts, balances) {
                     accounts.filter { it.isDeleted == 0 && it.type == 2 }
                         .mapNotNull { acc ->
-                            AccountLinkRules.computeCreditShare(acc, accounts, balances)?.let { acc.id to it }
+                            AccountLinkRules.computeCreditShare(acc, allAccounts, balances)?.let { acc.id to it }
                         }
                         .toMap()
                 }
@@ -510,9 +516,11 @@ internal fun AccountsPage(
                         val showAccountDividers = LocalDividerConfig.current.showAccount
                         val code = currencies[acc.currencyId]?.code ?: "CNY"
                         val bal = balances[acc.id] ?: 0L
+                        val expireInfo = if (accountListDisplay.showExpire) formatAccountExpireBadge(acc) else null
                         val summary = listOfNotNull(
                             acc.remark?.takeIf { it.isNotBlank() && accountListDisplay.showRemark },
                             acc.cardNum?.takeIf { it.isNotBlank() && accountListDisplay.showCardNum },
+                            expireInfo?.text,
                         ).joinToString(" · ").ifEmpty { null }
                         Column(Modifier.fillMaxWidth()) {
                             BasicComponent(
@@ -572,9 +580,11 @@ internal fun AccountsPage(
                         val showAccountDividers = LocalDividerConfig.current.showAccount
                         val code = currencies[acc.currencyId]?.code ?: "CNY"
                         val bal = balances[acc.id] ?: 0L
+                        val expireInfo = if (accountListDisplay.showExpire) formatAccountExpireBadge(acc) else null
                         val summary = listOfNotNull(
                             acc.remark?.takeIf { it.isNotBlank() && accountListDisplay.showRemark },
                             acc.cardNum?.takeIf { it.isNotBlank() && accountListDisplay.showCardNum },
+                            expireInfo?.text,
                         ).joinToString(" · ").ifEmpty { null }
                         Column(Modifier.fillMaxWidth()) {
                             BasicComponent(
@@ -625,6 +635,11 @@ internal fun AccountsPage(
         ) {
             SheetCard(modifier = Modifier.fillMaxWidth(), insideMargin = PaddingValues(0.dp)) {
                 SwitchPreference(
+                    title = tr("accounts.display.only_current_book"),
+                    checked = accountListDisplay.onlyCurrentBook,
+                    onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(onlyCurrentBook = it)) },
+                )
+                SwitchPreference(
                     title = tr("accounts.display.cover"),
                     checked = accountListDisplay.showCover,
                     onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(showCover = it)) },
@@ -643,6 +658,11 @@ internal fun AccountsPage(
                     title = tr("accounts.display.credit_available"),
                     checked = accountListDisplay.showCreditAvailable,
                     onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(showCreditAvailable = it)) },
+                )
+                SwitchPreference(
+                    title = tr("accounts.display.expire"),
+                    checked = accountListDisplay.showExpire,
+                    onCheckedChange = { onUpdateAccountListDisplay(accountListDisplay.copy(showExpire = it)) },
                 )
                 SwitchPreference(
                     title = tr("accounts.display.not_in_net_assets"),
@@ -735,10 +755,29 @@ private fun AccountExpandableGroupCard(
                     if (display.showNotInNetAssets && account.isRecordNetAssets == 0) add(tr("accounts.not_in_net_assets"))
                 }
                 val summaryText = summaryParts.joinToString(" · ").ifEmpty { null }
+                val expireInfo = if (display.showExpire) formatAccountExpireBadge(account) else null
+                val expireColor = when (expireInfo?.severity) {
+                    ExpireBadgeSeverity.OVERDUE -> MiuixTheme.colorScheme.error
+                    ExpireBadgeSeverity.SOON -> SettingsAccents.Orange
+                    else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                }
                 BasicComponent(
                     modifier = Modifier.alpha(if (account.isRecordNetAssets == 0) 0.5f else 1f),
                     title = account.name,
                     summary = summaryText,
+                    bottomAction = if (expireInfo != null) {
+                        {
+                            Text(
+                                text = expireInfo.text,
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = expireColor,
+                                maxLines = 1,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     startAction = {
                         AccountIconBadge(
                             account = account,
@@ -941,6 +980,43 @@ private fun groupNameForType(type: Int): String = when (type) {
     6 -> tr("accounts.group.virtual")
     7 -> tr("accounts.group.borrow")
     else -> tr("accounts.group.custom")
+}
+
+private enum class ExpireBadgeSeverity { NORMAL, SOON, OVERDUE }
+
+private data class AccountExpireBadgeInfo(
+    val text: String,
+    val severity: ExpireBadgeSeverity,
+)
+
+private val AccountExpireDateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd")
+
+private fun formatAccountExpireBadge(account: AccountEntity): AccountExpireBadgeInfo? {
+    if (account.expireDateMs <= 0L) return null
+    val zone = ZoneId.systemDefault()
+    val today = LocalDate.now(zone)
+    val target = Instant.ofEpochMilli(account.expireDateMs).atZone(zone).toLocalDate()
+    val daysLeft = ChronoUnit.DAYS.between(today, target)
+    if (account.expireShowOnly != 0 && daysLeft >= 100L) return null
+    val dateStr = target.format(AccountExpireDateFormatter)
+    return when {
+        daysLeft < 0L -> AccountExpireBadgeInfo(
+            text = tr("account.detail.expire_overdue_days", dateStr, -daysLeft),
+            severity = ExpireBadgeSeverity.OVERDUE,
+        )
+        daysLeft == 0L -> AccountExpireBadgeInfo(
+            text = tr("account.detail.expire_today", dateStr),
+            severity = ExpireBadgeSeverity.OVERDUE,
+        )
+        daysLeft <= 30L -> AccountExpireBadgeInfo(
+            text = tr("account.detail.expire_remaining_days", dateStr, daysLeft),
+            severity = ExpireBadgeSeverity.SOON,
+        )
+        else -> AccountExpireBadgeInfo(
+            text = tr("account.detail.expire_remaining_days", dateStr, daysLeft),
+            severity = ExpireBadgeSeverity.NORMAL,
+        )
+    }
 }
 
 private const val HIDDEN_GROUP_KEY = -999L
