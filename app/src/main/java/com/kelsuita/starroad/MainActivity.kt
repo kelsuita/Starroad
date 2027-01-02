@@ -51,7 +51,8 @@ import com.kelsuita.starroad.sync.ReminderScheduler
 import com.kelsuita.starroad.sync.WebDavBackup
 import com.kelsuita.starroad.sync.WebDavBackupScheduler
 import com.kelsuita.starroad.ui.AppLockGate
-import com.kelsuita.starroad.ui.StarroadThemeHost
+import com.kelsuita.starroad.ui.StarroadTheme
+import com.kelsuita.starroad.ui.searchLayerHost
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -164,8 +165,17 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                LaunchedEffect(appLocked) {
+                    if (appLocked) focusManager.clearFocus(force = true)
+                }
                 Box(Modifier.fillMaxSize()) {
                     if (seeded) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .searchLayer(active = !appLocked),
+                        ) {
                             StarroadApp(
                                 activity = this@MainActivity,
                                 database = app.database,
@@ -270,6 +280,7 @@ class MainActivity : ComponentActivity() {
                                 },
                                 onBookThemeChange = { bookThemeIndex = it },
                             )
+                        }
                     }
 
                             AnimatedVisibility(

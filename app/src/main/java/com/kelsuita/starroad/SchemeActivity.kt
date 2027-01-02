@@ -36,13 +36,14 @@ class SchemeActivity : ComponentActivity() {
             return
         }
         val lock = app.preferences.appLockSettings()
-        if (lock.enabled) {
+        if (lock.enabled && AppLock.usable(lock)) {
             val bootCount = runCatching {
                 android.provider.Settings.Global.getInt(contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1)
             }.getOrDefault(-1)
             val elapsed = android.os.SystemClock.elapsedRealtime()
             val bgAt = app.preferences.appLockBackgroundAt()
-            val timedOut = bgAt > 0L && AppLock.shouldLock(lock.enabled, lock.autoLockSeconds, elapsed - bgAt)
+            val bgElapsed = if (bgAt > 0L) System.currentTimeMillis() - bgAt else 0L
+            val timedOut = bgAt > 0L && AppLock.shouldLock(lock.enabled, lock.autoLockSeconds, bgElapsed)
             val unlocked = lock.persistUnlocked &&
                 app.preferences.hasValidPersistedUnlock(bootCount, elapsed, lock.lockAfterReboot) &&
                 !timedOut
