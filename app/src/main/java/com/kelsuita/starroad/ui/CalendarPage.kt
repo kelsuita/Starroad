@@ -311,37 +311,39 @@ internal fun CalendarPage(
                                     val balCents = totals?.balanceCents ?: 0L
                                     val hasActivity = expCents > 0L || incCents > 0L
 
-                                    val cellBg = when (heatMode) {
-                                        1 -> if (expCents > 0L) {
-                                            expC.copy(alpha = xiaoxingHeatAlpha(expCents.toDouble(), heatStats.avgExpense, EXPENSE_HEAT_MULTIPLIERS))
-                                        } else Color.Transparent
-                                        2 -> if (incCents > 0L) {
-                                            incC.copy(alpha = xiaoxingHeatAlpha(incCents.toDouble(), heatStats.avgIncome, INCOME_HEAT_MULTIPLIERS))
-                                        } else Color.Transparent
+                                    val heatAlpha = when (heatMode) {
+                                        1 -> if (expCents > 0L) xiaoxingHeatAlpha(expCents.toDouble(), heatStats.avgExpense, EXPENSE_HEAT_MULTIPLIERS) else 0f
+                                        2 -> if (incCents > 0L) xiaoxingHeatAlpha(incCents.toDouble(), heatStats.avgIncome, INCOME_HEAT_MULTIPLIERS) else 0f
                                         3 -> if (hasActivity) {
-                                            if (balCents >= 0L) {
-                                                incC.copy(alpha = xiaoxingHeatAlpha(balCents.toDouble(), heatStats.avgPosBalance, INCOME_HEAT_MULTIPLIERS))
-                                            } else {
-                                                expC.copy(alpha = xiaoxingHeatAlpha((-balCents).toDouble(), heatStats.avgNegBalance, EXPENSE_HEAT_MULTIPLIERS))
-                                            }
-                                        } else Color.Transparent
+                                            if (balCents >= 0L) xiaoxingHeatAlpha(balCents.toDouble(), heatStats.avgPosBalance, INCOME_HEAT_MULTIPLIERS)
+                                            else xiaoxingHeatAlpha((-balCents).toDouble(), heatStats.avgNegBalance, EXPENSE_HEAT_MULTIPLIERS)
+                                        } else 0f
+                                        else -> 0f
+                                    }
+                                    val cellBg = when (heatMode) {
+                                        1 -> if (heatAlpha > 0f) expC.copy(alpha = heatAlpha) else Color.Transparent
+                                        2 -> if (heatAlpha > 0f) incC.copy(alpha = heatAlpha) else Color.Transparent
+                                        3 -> if (heatAlpha > 0f) (if (balCents >= 0L) incC else expC).copy(alpha = heatAlpha) else Color.Transparent
                                         else -> Color.Transparent
                                     }
+                                    val strongHeatText = heatAlpha >= 0.30f
 
                                     val amountLines: List<Pair<String, Color>> = if (amountsHidden || !hasActivity) {
                                         emptyList()
                                     } else {
+                                        val incTextColor = if (strongHeatText) MiuixTheme.colorScheme.onSurface else incC
+                                        val expTextColor = if (strongHeatText) MiuixTheme.colorScheme.onSurface else expC
                                         when (heatMode) {
                                             0 -> buildList {
                                                 if (incCents > 0L) add(formatCalendarAmount(incCents) to incC)
                                                 if (expCents > 0L) add(formatCalendarAmount(expCents) to expC)
                                             }
-                                            1 -> if (expCents > 0L) listOf(formatCalendarAmount(expCents) to expC) else emptyList()
-                                            2 -> if (incCents > 0L) listOf(formatCalendarAmount(incCents) to incC) else emptyList()
+                                            1 -> if (expCents > 0L) listOf(formatCalendarAmount(expCents) to expTextColor) else emptyList()
+                                            2 -> if (incCents > 0L) listOf(formatCalendarAmount(incCents) to incTextColor) else emptyList()
                                             3 -> if (balCents >= 0L) {
-                                                listOf("+${formatCalendarAmount(balCents)}" to incC)
+                                                listOf("+${formatCalendarAmount(balCents)}" to incTextColor)
                                             } else {
-                                                listOf(formatCalendarAmount(balCents) to expC)
+                                                listOf(formatCalendarAmount(balCents) to expTextColor)
                                             }
                                             else -> emptyList()
                                         }
@@ -542,6 +544,8 @@ internal fun CalendarPage(
                         Box(
                             Modifier
                                 .weight(1f)
+                                .overScrollVertical(onOffsetChanged = rememberOverscrollOffsetHandler(scrollController.scrollBehavior))
+                                .nestedScroll(scrollController.scrollBehavior.nestedScrollConnection)
                                 .verticalScroll(rememberScrollState(), overscrollEffect = null)
                                 .padding(top = topPad + 16.dp, bottom = 24.dp + navBottom),
                         ) { gridCard() }
@@ -595,7 +599,8 @@ internal fun CalendarPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.50f)
-                .verticalScroll(rememberScrollState()),
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             SheetCard(modifier = Modifier.fillMaxWidth()) {

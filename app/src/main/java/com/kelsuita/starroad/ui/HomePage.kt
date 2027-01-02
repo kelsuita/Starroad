@@ -130,6 +130,7 @@ import top.yukonga.miuix.kmp.material.GlassCapsule
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
+import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 
@@ -210,7 +211,20 @@ internal fun HomePage(
         derivedStateOf { listState.canScrollBackward || scrollBehavior.state.overscrollOffset < -1f }
     }
     val baseCurrencyCode = currencies[currentBook?.currencyId ?: 0]?.code ?: "CNY"
-    val nowMs = remember(details.size) { System.currentTimeMillis() }
+    var nowMs by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(details.size) {
+        nowMs = System.currentTimeMillis()
+    }
+    val homeLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(homeLifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                nowMs = System.currentTimeMillis()
+            }
+        }
+        homeLifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { homeLifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var showTemplatePicker by remember { mutableStateOf(false) }
     var showFabLongPressChooser by remember { mutableStateOf(false) }
     var showAllQuickEntriesSheet by remember { mutableStateOf(false) }
@@ -319,7 +333,9 @@ internal fun HomePage(
         Triple(hasAny, inc, exp)
     }
     val todayLabel = remember(nowMs, com.kelsuita.starroad.data.Languages.current) {
-        SimpleDateFormat("M月d日 E", Locale.getDefault()).format(Date(nowMs))
+        val locale = Locale.getDefault()
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "MMMdEEE")
+        SimpleDateFormat(pattern, locale).format(Date(nowMs))
     }
 
     val defaultBudget = remember(budgets) {
@@ -1114,7 +1130,8 @@ internal fun HomePage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.72f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     top = sheetPadding.calculateTopPadding() + 8.dp,
                     bottom = sheetPadding.calculateBottomPadding() + 16.dp,
@@ -1401,7 +1418,8 @@ private fun HomeQuickEntryCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
+                    .overScrollHorizontal()
+                    .horizontalScroll(rememberScrollState(), overscrollEffect = null),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 entries.forEach { entryId ->

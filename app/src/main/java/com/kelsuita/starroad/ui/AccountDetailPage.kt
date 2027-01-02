@@ -811,11 +811,21 @@ internal fun AccountDetailPage(
                                     )
                                 }
 
-                                if (account.currencyId != 0 && !amountsHidden) {
+                                val baseCurrencyId = currentBook?.currencyId ?: 0
+                                if (account.currencyId != baseCurrencyId && !amountsHidden) {
+                                    val baseCurrency = currencies[baseCurrencyId]
+                                    val baseCode = baseCurrency?.code ?: "CNY"
+                                    val baseRate = baseCurrency?.rate?.takeIf { it > 0.0 } ?: 1.0
+                                    val cnyCents = Money.convertToBaseCents(displayPrimaryCents, accRate)
+                                    val bookBaseCents = if (baseCurrencyId == 0) {
+                                        cnyCents
+                                    } else {
+                                        kotlin.math.round(cnyCents.toDouble() / baseRate).toLong()
+                                    }
                                     Text(
                                         text = tr(
                                             "detail.create.converted_hint",
-                                            Money.format(Money.convertToBaseCents(displayPrimaryCents, accRate), "CNY"),
+                                            Money.format(bookBaseCents, baseCode),
                                         ),
                                         style = MiuixTheme.textStyles.footnote2,
                                         color = bannerMuted,
@@ -1503,6 +1513,9 @@ internal fun AccountDetailPage(
                 label = tr(if (isCreditAccount) "account.detail.target_debt" else "account.detail.target_balance"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
             if (!isBorrowAccount) {
@@ -1603,7 +1616,8 @@ internal fun AccountDetailPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.75f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1625,6 +1639,9 @@ internal fun AccountDetailPage(
                 label = tr("account.detail.alert_threshold"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
             val thresholdPreviewCents = Money.yuanStringToCents(alertThresholdState.text.toString())
@@ -1672,7 +1689,8 @@ internal fun AccountDetailPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.75f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -1681,6 +1699,9 @@ internal fun AccountDetailPage(
                 label = tr("account.detail.fee_amount"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
             SheetTextField(
@@ -1688,6 +1709,9 @@ internal fun AccountDetailPage(
                 label = tr("account.detail.fee_count"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
             SheetTextField(
@@ -1695,6 +1719,9 @@ internal fun AccountDetailPage(
                 label = tr("account.detail.fee_spend"),
                 useLabelAsPlaceholder = true,
                 lineLimits = TextFieldLineLimits.SingleLine,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal,
+                ),
                 modifier = Modifier.fillMaxWidth(),
             )
             Button(
@@ -1734,7 +1761,8 @@ internal fun AccountDetailPage(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.75f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(start = 16.dp, end = 16.dp, top = p.calculateTopPadding() + 8.dp, bottom = p.calculateBottomPadding() + 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {

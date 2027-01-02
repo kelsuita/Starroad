@@ -137,6 +137,7 @@ internal fun DetailListPage(
     reconciledIds: Set<Long> = emptySet(),
     linkPriorityView: Boolean = true,
     monthStart: Int,
+    weekStart: Int = 1,
     amountsHidden: Boolean,
     dataDisplay: DataDisplayConfig = DataDisplayConfig(),
     drillTitle: String? = null,
@@ -434,7 +435,9 @@ internal fun DetailListPage(
                         // Monthly view: collapsible day cards matching yearly expandable group style
                         val todayDate = LocalDate.now(zone)
                         val yesterdayDate = todayDate.minusDays(1)
-                        val dayHeaderFmt = DateTimeFormatter.ofPattern("MM-dd EEEE", Locale.CHINA)
+                        val dayHeaderFmt = remember(com.kelsuita.starroad.data.Languages.current) {
+                            DateTimeFormatter.ofPattern("MM-dd EEEE", Locale.getDefault())
+                        }
                         items(dayGroups.size, key = { "day_${dayGroups[it].date}" }) { idx ->
                             val group = dayGroups[idx]
                             val dayKey = "day_${group.date}"
@@ -647,7 +650,7 @@ internal fun DetailListPage(
         !drillTitle.isNullOrEmpty() || fixedRange != null -> ChartPeriodMode.MONTH
         viewMode == 0 && customRange == null -> ChartPeriodMode.MONTH
         viewMode == 1 && customRange == null -> ChartPeriodMode.YEAR
-        customRange != null && customRange == DatePeriods.weekRange(sheetWeekStartMs, 1, zone) -> ChartPeriodMode.WEEK
+        customRange != null && customRange == DatePeriods.weekRange(sheetWeekStartMs, weekStart, zone) -> ChartPeriodMode.WEEK
         else -> ChartPeriodMode.ALL
     }
     ChartPeriodPickerSheet(
@@ -678,7 +681,7 @@ internal fun DetailListPage(
             viewMode = 1
         },
         onSelectWeek = {
-            customRange = DatePeriods.weekRange(sheetWeekStartMs, 1, zone)
+            customRange = DatePeriods.weekRange(sheetWeekStartMs, weekStart, zone)
             viewMode = 2
         },
         onSelectAll = {
@@ -756,7 +759,8 @@ internal fun BatchEditSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .sheetMaxHeight(0.75f)
-                .verticalScroll(rememberScrollState())
+                .overScrollVertical()
+                .verticalScroll(rememberScrollState(), overscrollEffect = null)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -890,6 +894,10 @@ private fun parseDetailImagePaths(raw: String?): List<String> {
     return com.kelsuita.starroad.domain.DetailImageCodec.parse(raw).take(4)
 }
 
+private val DETAIL_TIME_ONLY_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm", Locale.ROOT)
+private val DETAIL_DATE_TIME_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd HH:mm", Locale.ROOT)
+private val DETAIL_BORROW_FMT: DateTimeFormatter = DateTimeFormatter.ofPattern("MM-dd", Locale.ROOT)
+
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun DetailListRow(
@@ -915,27 +923,27 @@ internal fun DetailListRow(
     onLongClick: (() -> Unit)? = null,
 ) {
     val style = dataDisplay.detailStyle
-    val timeOnlyFmt = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
-    val dateTimeFmt = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
-    val borrowFmt = remember { SimpleDateFormat("MM-dd", Locale.getDefault()) }
     val todayLabel = tr("common.today")
     val yesterdayLabel = tr("common.yesterday")
     val rowTimeText = remember(detail.timeMs, showDateInRow, dataDisplay.shortDate, todayLabel, yesterdayLabel) {
         if (detail.timeMs <= 0L) {
             ""
-        } else if (!showDateInRow) {
-            timeOnlyFmt.format(Date(detail.timeMs))
-        } else if (dataDisplay.shortDate) {
-            val z = ZoneId.systemDefault()
-            val dDate = Instant.ofEpochMilli(detail.timeMs).atZone(z).toLocalDate()
-            val today = LocalDate.now(z)
-            when (dDate) {
-                today -> "$todayLabel ${timeOnlyFmt.format(Date(detail.timeMs))}"
-                today.minusDays(1) -> "$yesterdayLabel ${timeOnlyFmt.format(Date(detail.timeMs))}"
-                else -> dateTimeFmt.format(Date(detail.timeMs))
-            }
         } else {
-            dateTimeFmt.format(Date(detail.timeMs))
+            val z = ZoneId.systemDefault()
+            val zdt = Instant.ofEpochMilli(detail.timeMs).atZone(z)
+            if (!showDateInRow) {
+                zdt.format(DETAIL_TIME_ONLY_FMT)
+            } else if (dataDisplay.shortDate) {
+                val dDate = zdt.toLocalDate()
+                val today = LocalDate.now(z)
+                when (dDate) {
+                    today -> "$todayLabel ${zdt.format(DETAIL_TIME_ONLY_FMT)}"
+                    today.minusDays(1) -> "$yesterdayLabel ${zdt.format(DETAIL_TIME_ONLY_FMT)}"
+                    else -> zdt.format(DETAIL_DATE_TIME_FMT)
+                }
+            } else {
+                zdt.format(DETAIL_DATE_TIME_FMT)
+            }
         }
     }
     val isExpense = detail.detailType == 0
@@ -1228,8 +1236,11 @@ internal fun DetailListRow(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         if (hasBorrowDue) {
+                            val borrowDateStr = remember(detail.borrowDateMs) {
+                                Instant.ofEpochMilli(detail.borrowDateMs).atZone(ZoneId.systemDefault()).format(DETAIL_BORROW_FMT)
+                            }
                             DetailMetaPill(
-                                text = tr("detail.list.borrow_due", borrowFmt.format(Date(detail.borrowDateMs))),
+                                text = tr("detail.list.borrow_due", borrowDateStr),
                                 color = SettingsAccents.Orange,
                             )
                         }

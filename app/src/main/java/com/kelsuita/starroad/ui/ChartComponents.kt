@@ -63,6 +63,7 @@ import top.yukonga.miuix.kmp.glass.GlassTabRowDefaults
 import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPanel
+import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
@@ -234,9 +235,6 @@ internal fun ChartPeriodControlCard(
 ) {
     val latestOnPrev by rememberUpdatedState(onPrev)
     val latestOnNext by rememberUpdatedState(onNext)
-    val blurActive = LocalBlurActive.current
-    val cardBg = MiuixTheme.colorScheme.surfaceContainer
-    val cardBackdrop = rememberLayerBackdrop(backgroundColor = cardBg)
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -244,14 +242,6 @@ internal fun ChartPeriodControlCard(
         insideMargin = PaddingValues(0.dp),
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
-            if (blurActive) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .layerBackdrop(cardBackdrop)
-                        .background(cardBg),
-                )
-            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -288,89 +278,32 @@ internal fun ChartPeriodControlCard(
                 }
 
                 val pillHeight = 36.dp
-                if (blurActive) {
-                    val capsuleShape = GlassTabRowDefaults.shape(pillHeight)
-                    val capsuleInteraction = remember { MutableInteractionSource() }
-                    val pillMaterial = GlassTopAppBarDefaults.buttonMaterial()
-                    val pillStroke = GlassTopAppBarDefaults.buttonStroke()
-                    Box(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(horizontal = 6.dp)
-                            .height(pillHeight)
-                            .glassPress(capsuleInteraction, enabled = true),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .glassPanel(
-                                    backdrop = cardBackdrop,
-                                    shape = capsuleShape,
-                                    material = pillMaterial,
-                                    stroke = pillStroke,
-                                    shadow = GlassShadows.Float,
-                                    shading = false,
-                                    fallback = Modifier.background(MiuixTheme.colorScheme.surfaceContainerHigh),
-                                ),
-                        )
-                        Row(
-                            modifier = Modifier
-                                .height(pillHeight)
-                                .clip(CircleShape)
-                                .clickable(
-                                    interactionSource = capsuleInteraction,
-                                    indication = null,
-                                    onClick = onOpenPicker,
-                                )
-                                .padding(horizontal = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = periodLabel,
-                                style = MiuixTheme.textStyles.body1.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontFeatureSettings = "tnum",
-                                ),
-                                color = MiuixTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            MiuixExpandArrow(
-                                expanded = expanded,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                            )
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .padding(horizontal = 6.dp)
-                            .height(pillHeight)
-                            .clip(CircleShape)
-                            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
-                            .clickable(onClick = onOpenPicker)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Text(
-                            text = periodLabel,
-                            style = MiuixTheme.textStyles.body1.copy(
-                                fontWeight = FontWeight.Medium,
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = MiuixTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        MiuixExpandArrow(
-                            expanded = expanded,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        )
-                    }
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(horizontal = 6.dp)
+                        .height(pillHeight)
+                        .clip(CircleShape)
+                        .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+                        .clickable(onClick = onOpenPicker)
+                        .padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = periodLabel,
+                        style = MiuixTheme.textStyles.body1.copy(
+                            fontWeight = FontWeight.Medium,
+                            fontFeatureSettings = "tnum",
+                        ),
+                        color = MiuixTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    MiuixExpandArrow(
+                        expanded = expanded,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
                 }
 
                 if (arrowsEnabled) {
@@ -650,7 +583,8 @@ internal fun ChartPeriodPickerSheet(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
+                                    .overScrollHorizontal()
+                                    .horizontalScroll(rememberScrollState(), overscrollEffect = null),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 ActionCapsule(

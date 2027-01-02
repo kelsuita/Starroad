@@ -1792,6 +1792,7 @@ internal fun StarroadApp(
                             reconciledIds = reconciledIds,
                             linkPriorityView = accountingSettings.linkPriorityView,
                             monthStart = monthStart,
+                            weekStart = weekStart,
                             amountsHidden = appearance.amountsHidden,
                             dataDisplay = displaySettings.dataDisplay,
                             drillTitle = route.drillTitle,

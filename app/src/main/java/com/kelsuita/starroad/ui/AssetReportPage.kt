@@ -654,6 +654,7 @@ private fun AssetCompositionPieCard(
                             update = { chart ->
                                 val tagKey = listOf(values, sliceColorsArgb, trackColorArgb)
                                 if (chart.tag == tagKey) return@AndroidView
+                                val firstRender = chart.tag == null
                                 chart.tag = tagKey
                                 val entries = values.map { PieEntry(it) }
                                 val colors = values.indices.map { sliceColorsArgb[it % sliceColorsArgb.size] }
@@ -664,7 +665,11 @@ private fun AssetCompositionPieCard(
                                     selectionShift = 0f
                                 }
                                 chart.data = PieData(ds)
-                                chart.animateY(480, Easing.EaseInOutQuad)
+                                if (firstRender) {
+                                    chart.animateY(480, Easing.EaseInOutQuad)
+                                } else {
+                                    chart.invalidate()
+                                }
                             },
                         )
                         Row(
@@ -830,8 +835,18 @@ private fun NetAssetsTrendLineChart(
             }
         },
         update = { chart ->
-            val tagKey = listOf(rawValues, labels, lineColorArgb, xLabelColorArgb, refLineColorArgb, amountsHidden)
+            val tagKey = listOf(
+                rawValues,
+                labels,
+                lineColorArgb,
+                xLabelColorArgb,
+                valueLabelColorArgb,
+                dotFillColorArgb,
+                refLineColorArgb,
+                amountsHidden,
+            )
             if (chart.tag == tagKey) return@AndroidView
+            val firstRender = chart.tag == null
             chart.tag = tagKey
 
             val entries = rawValues.mapIndexed { idx, cents ->
@@ -903,7 +918,11 @@ private fun NetAssetsTrendLineChart(
                 setDrawHorizontalHighlightIndicator(false)
             }
             chart.data = LineData(dataSet)
-            chart.animateY(480, Easing.EaseInOutCubic)
+            if (firstRender) {
+                chart.animateY(480, Easing.EaseInOutCubic)
+            } else {
+                chart.invalidate()
+            }
         },
     )
 }
