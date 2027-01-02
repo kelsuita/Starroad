@@ -831,8 +831,8 @@ internal fun AutoConfirmSheetHost(
                 detailType = detailType,
                 amountCents = cents,
                 timeMs = timeMs,
-                bigId = if (detailType in 0..1) (currentBig?.id ?: 0L) else 0L,
-                smallId = if (detailType in 0..1) (currentSmall?.id ?: 0L) else 0L,
+                bigId = currentBig?.id ?: 0L,
+                smallId = currentSmall?.id ?: 0L,
                 accountId = currentAcc?.id ?: 0L,
                 account2Id = if (detailType in 2..3) (currentAcc2?.id ?: 0L) else 0L,
                 multiAccounts = if (detailType in 0..1 && multiAccounts.size >= 2) multiAccounts else emptyList(),
@@ -1184,7 +1184,7 @@ internal fun AutoConfirmSheetHost(
                                 modifier = Modifier
                                     .weight(1f)
                                     .clip(CircleShape)
-                                    .clickable(enabled = detailType in 0..1) {
+                                    .clickable(enabled = detailType in 0..1 || typedSmalls.isNotEmpty()) {
                                         showCategoryPicker = true
                                     }
                                     .padding(end = 8.dp),
@@ -1217,8 +1217,8 @@ internal fun AutoConfirmSheetHost(
                                     )
                                 }
                                 Text(
-                                    text = if (detailType in 0..1) {
-                                        currentSmall?.name ?: currentBig?.name ?: tr("detail.create.category")
+                                    text = currentSmall?.name ?: if (detailType in 0..1) {
+                                        currentBig?.name ?: tr("detail.create.category")
                                     } else {
                                         typeTabs[detailType]
                                     },
@@ -1227,7 +1227,7 @@ internal fun AutoConfirmSheetHost(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (detailType in 0..1) {
+                                if (detailType in 0..1 || typedSmalls.isNotEmpty()) {
                                     Icon(
                                         imageVector = iconChevronForward,
                                         contentDescription = tr("detail.create.more_category"),

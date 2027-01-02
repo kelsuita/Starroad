@@ -106,8 +106,14 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 return@post
             }
             var createdOwner: OverlayLifecycleOwner? = null
+            val dismissedOnce = java.util.concurrent.atomic.AtomicBoolean(false)
+            val notifyDismissedOnce: () -> Unit = {
+                if (dismissedOnce.compareAndSet(false, true)) {
+                    onDismissed()
+                }
+            }
             try {
-                val owner = OverlayLifecycleOwner { dismiss(onDismissed) }
+                val owner = OverlayLifecycleOwner { dismiss(notifyDismissedOnce) }
                 createdOwner = owner
                 owner.onCreate()
                 owner.onResume()
@@ -308,6 +314,13 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                     decorView.setViewTreeOnBackPressedDispatcherOwner(owner)
                 }
 
+                dialog.setOnDismissListener {
+                    if (activeDialog === dialog) {
+                        dismiss(notifyDismissedOnce)
+                    } else {
+                        notifyDismissedOnce()
+                    }
+                }
                 dialog.show()
                 activeDialog = dialog
                 activeOwner = owner
@@ -321,7 +334,7 @@ internal class AutoOverlayHost(private val serviceContext: Context) {
                 AutoTrackLogManager.log(serviceContext, "Overlay", "悬浮窗弹出失败: ${t.message}", "ERROR")
                 runCatching { createdOwner?.onDestroy() }
                 isShowing = false
-                onDismissed()
+                notifyDismissedOnce()
             }
         }
     }
