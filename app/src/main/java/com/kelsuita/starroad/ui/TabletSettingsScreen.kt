@@ -141,6 +141,7 @@ internal fun TabletSettingsScreen(
             enableCornerClip = false,
             cornerClipRadius = 0.dp,
             backdropColor = pageBackground,
+            blockInputDuringTransition = true,
         )
     }
 
@@ -227,7 +228,11 @@ internal fun TabletSettingsScreen(
                             )
                         },
                     ) { innerPadding ->
-                        val sideStart = maxOf(16.dp, innerPadding.calculateStartPadding(layoutDirection), cutoutStart)
+                        val systemStart = WindowInsets.systemBars
+                            .union(WindowInsets.displayCutout)
+                            .asPaddingValues()
+                            .calculateStartPadding(layoutDirection)
+                        val sideStart = maxOf(16.dp, innerPadding.calculateStartPadding(layoutDirection), cutoutStart, systemStart)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()

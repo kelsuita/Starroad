@@ -140,6 +140,7 @@ import com.kelsuita.starroad.ui.LocalRailInset
 import com.kelsuita.starroad.ui.CategoryIconRegistry
 import com.kelsuita.starroad.ui.LocalCategoryIconRegistry
 import com.kelsuita.starroad.ui.LocalTagColorRegistry
+import com.kelsuita.starroad.ui.searchLayer
 import com.kelsuita.starroad.ui.TagColorRegistry
 import com.kelsuita.starroad.ui.MochiSideNavigationRail
 import com.kelsuita.starroad.ui.PreferenceFlash
@@ -423,6 +424,9 @@ internal fun StarroadApp(
     fun pushRoute(route: StarroadRoute) {
         if (route !in backStack) backStack.add(route)
     }
+    fun popRoute() {
+        if (backStack.size > 1) backStack.removeLastOrNull()
+    }
     var settingsSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var moreSearchExpanded by rememberSaveable { mutableStateOf(false) }
     var homeSearchExpanded by rememberSaveable { mutableStateOf(false) }
@@ -461,10 +465,20 @@ internal fun StarroadApp(
                 homeSearchExpanded = true
             }
             target == "custom_font" -> {
-                settingsRootFromFlattenedTab = false
-                pushRoute(StarroadRoute.SettingsRoot)
-                pushRoute(StarroadRoute.ThemeSettings)
-                pushRoute(StarroadRoute.CustomFont)
+                if (wideLayout) {
+                    Snapshot.withMutableSnapshot {
+                        settingsPaneStack.clear()
+                        settingsPaneStack.add(StarroadRoute.ThemeSettings)
+                        settingsPaneStack.add(StarroadRoute.CustomFont)
+                    }
+                    settingsRootFromFlattenedTab = false
+                    pushRoute(StarroadRoute.SettingsRoot)
+                } else {
+                    settingsRootFromFlattenedTab = false
+                    pushRoute(StarroadRoute.SettingsRoot)
+                    pushRoute(StarroadRoute.ThemeSettings)
+                    pushRoute(StarroadRoute.CustomFont)
+                }
             }
             target.startsWith("account_detail:") -> target.removePrefix("account_detail:").toLongOrNull()?.let {
                 pushRoute(StarroadRoute.AccountDetail(it))
@@ -526,7 +540,7 @@ internal fun StarroadApp(
     }
     val windowWidthDp = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     val expandedRail = windowWidthDp >= 1200.dp
-    val useGlassRail = wideLayout && (useGlassBar || useLiquidBar)
+    val useGlassRail = wideLayout && (effectiveNavStyle == 1 || effectiveNavStyle == 2)
     val useFloatingMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 1
     val useDockedMochiRail = wideLayout && useMochiBar && appearance.mochiRailStyle == 0
     val mochiNavBackdrop = if (useMochiBar && blurActive && !wideLayout) {
@@ -631,6 +645,7 @@ internal fun StarroadApp(
         NavDisplayEffects(
             cornerClipRadius = if (inMultiWindow || hasDockedStartRail) 0.dp else navCornerRadius,
             backdropColor = pageBackground,
+            blockInputDuringTransition = true,
         )
     }
     val swipeDismissDir = if (appearance.swipeBackEnabled) {
@@ -802,7 +817,7 @@ internal fun StarroadApp(
         }
     }
     var activeTabId by rememberSaveable { mutableIntStateOf(tabOrder.getOrElse(selectedTab) { 0 }) }
-    LaunchedEffect(selectedTab, tabOrder) {
+    LaunchedEffect(selectedTab) {
         activeTabId = tabOrder.getOrElse(selectedTab) { 0 }
     }
     LaunchedEffect(tabOrder) {
@@ -997,7 +1012,7 @@ internal fun StarroadApp(
         PagerInterceptionMode.CrossAxis
     }
 
-    val backDialogsOpen = showHomeBookPicker || updateDialogRelease != null || quickSyncConflict != null
+    val backDialogsOpen = showHomeBookPicker || updateDialogRelease != null || quickSyncConflict != null || showA11yStoppedDialog
     CompositionLocalProvider(
         LocalModalBackdrop provides (if (blurActive) modalBackdrop else null),
         LocalBackInterceptor provides backInterceptor,
@@ -1021,7 +1036,7 @@ internal fun StarroadApp(
             pagerState = pagerState,
             homePageIndex = homeTabIndex,
             onReturnHome = { selectTab(homeTabIndex) },
-            onPopRoute = { backStack.removeLastOrNull() },
+            onPopRoute = ::popRoute,
         )
         Scaffold(
             modifier = Modifier.fillMaxSize(),
@@ -1107,7 +1122,7 @@ internal fun StarroadApp(
                         NavDisplay(
                             backStack = backStack,
                             modifier = Modifier.fillMaxSize(),
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             transition = NavTransitions.MiuixDefault,
                             effects = navEffects,
                         ) {
@@ -1400,7 +1415,7 @@ internal fun StarroadApp(
                                 label = "navBarHideFade",
                             )
                             val navBarSlideFraction by androidx.compose.animation.core.animateFloatAsState(
-                                targetValue = if (homeBatchSelection) 0.5f else 0f,
+                                targetValue = if (navBarHidden) 1f else 0f,
                                 animationSpec = androidx.compose.animation.core.tween(
                                     durationMillis = com.kelsuita.starroad.ui.DETAIL_BATCH_BAR_ANIM_MS,
                                 ),
@@ -1412,42 +1427,32 @@ internal fun StarroadApp(
                                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                                 popupHost = {},
                                 bottomBar = {
-                                    Box(
-                                        modifier = Modifier
-                                            .graphicsLayer {
-                                                alpha = navBarAlpha
-                                                translationY = size.height * navBarSlideFraction
-                                            }
-                                            .then(
-                                                if (navBarHidden) {
-                                                    Modifier.pointerInput(Unit) {
-                                                        awaitPointerEventScope {
-                                                            while (true) {
-                                                                awaitPointerEvent()
-                                                            }
-                                                        }
-                                                    }
-                                                } else {
-                                                    Modifier
+                                    if (!navBarHidden || navBarAlpha > 0.01f) {
+                                        Box(
+                                            modifier = Modifier
+                                                .searchLayer(active = !navBarHidden)
+                                                .graphicsLayer {
+                                                    alpha = navBarAlpha
+                                                    translationY = size.height * navBarSlideFraction
                                                 },
-                                            ),
-                                    ) {
-                                        StarroadNavigationBar(
-                                            items = navItems,
-                                            selectedIndex = selectedTab,
-                                            onSelect = ::selectTab,
-                                            style = appearance.floatingNavBarStyle,
-                                            selectedColor = MiuixTheme.colorScheme.primary,
-                                            backdrop = navBackdrop,
-                                            liquidBackdrop = liquidNavBackdrop,
-                                            mochiBackdrop = mochiNavBackdrop,
-                                            blurActive = blurActive,
-                                            mochiIconOnly = appearance.mochiTabBarIconOnly,
-                                            mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
-                                            isDark = dark,
-                                            liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
-                                            onInteractingChange = { navBarInteracting = it },
-                                        )
+                                        ) {
+                                            StarroadNavigationBar(
+                                                items = navItems,
+                                                selectedIndex = selectedTab,
+                                                onSelect = { idx -> if (!navBarHidden) selectTab(idx) },
+                                                style = appearance.floatingNavBarStyle,
+                                                selectedColor = MiuixTheme.colorScheme.primary,
+                                                backdrop = navBackdrop,
+                                                liquidBackdrop = liquidNavBackdrop,
+                                                mochiBackdrop = mochiNavBackdrop,
+                                                blurActive = blurActive,
+                                                mochiIconOnly = appearance.mochiTabBarIconOnly,
+                                                mochiSelectedLabelOnly = appearance.mochiTabBarSelectedLabelOnly,
+                                                isDark = dark,
+                                                liquidBarBlurRadiusPx = appearance.liquidBarBlurRadius.toFloat(),
+                                                onInteractingChange = { navBarInteracting = it },
+                                            )
+                                        }
                                     }
                                 },
                             ) { shellPadding ->
@@ -1500,7 +1505,7 @@ internal fun StarroadApp(
                             onOpenCategoryManage = { type -> pushRoute(StarroadRoute.CategoryManage(type)) },
                             onOpenTagManage = { pushRoute(StarroadRoute.TagManage) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onShowNotice = ::showNotice,
                         )
                     }
@@ -1513,7 +1518,7 @@ internal fun StarroadApp(
                             cycleRepository = cycleRepository,
                             filterAccountId = route.accountId,
                             initialTab = route.initialTab,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onCreatePlan = { type ->
                                 pushRoute(StarroadRoute.CycleEdit(planId = null, initialCycleType = type))
                             },
@@ -1545,7 +1550,7 @@ internal fun StarroadApp(
                             cycleRepository = cycleRepository,
                             masterRepo = masterDataRepository,
                             onOpenCategoryManage = { type -> pushRoute(StarroadRoute.CategoryManage(type)) },
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onShowNotice = ::showNotice,
                         )
                     }
@@ -1568,7 +1573,7 @@ internal fun StarroadApp(
                             validLinkIds = validLinkIds,
                             onToggleAmountsHidden = onToggleAmountsHidden,
                             detailRepository = detailRepository,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onCreateReimburseExpense = {
                                 pushRoute(StarroadRoute.DetailCreate(initialDetailType = 0, initialBx = true))
                             },
@@ -1593,7 +1598,7 @@ internal fun StarroadApp(
                             validLinkIds = validLinkIds,
                             onToggleAmountsHidden = onToggleAmountsHidden,
                             detailRepository = detailRepository,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onCreatePreDetail = { type ->
                                 pushRoute(StarroadRoute.DetailCreate(initialDetailType = type, initialIsPre = true))
                             },
@@ -1615,7 +1620,7 @@ internal fun StarroadApp(
                             weekStart = weekStart,
                             amountsHidden = appearance.amountsHidden,
                             budgetRepository = budgetRepository,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onCreateBudget = { type -> pushRoute(StarroadRoute.BudgetEdit(null, type)) },
                             onEditBudget = { id -> pushRoute(StarroadRoute.BudgetEdit(id, 0)) },
                             onDrillDownBudget = { bp ->
@@ -1659,7 +1664,7 @@ internal fun StarroadApp(
                             monthStart = monthStart,
                             weekStart = weekStart,
                             budgetRepository = budgetRepository,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onShowNotice = ::showNotice,
                         )
                     }
@@ -1670,7 +1675,7 @@ internal fun StarroadApp(
                             accounts = accounts,
                             currencies = currencies,
                             templateRepository = templateRepository,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onCreateTemplate = { pushRoute(StarroadRoute.TemplateEdit(null)) },
                             onEditTemplate = { id -> pushRoute(StarroadRoute.TemplateEdit(id)) },
                             onUseTemplate = { tpl ->
@@ -1714,7 +1719,7 @@ internal fun StarroadApp(
                             templateRepository = templateRepository,
                             masterRepo = masterDataRepository,
                             onOpenCategoryManage = { type -> pushRoute(StarroadRoute.CategoryManage(type)) },
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onShowNotice = ::showNotice,
                         )
                     }
@@ -1790,7 +1795,7 @@ internal fun StarroadApp(
                             detailRepository = detailRepository,
                             searchHistory = persistedSearchHistory,
                             onSaveSearchHistory = ::saveSearchHistory,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onCreateDetail = { pushRoute(StarroadRoute.DetailCreate()) },
@@ -1816,7 +1821,7 @@ internal fun StarroadApp(
                             monthStart = monthStart,
                             displaySettings = displaySettings,
                             amountsHidden = appearance.amountsHidden,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onDrillDown = { req ->
                                 pushRoute(
                                     StarroadRoute.DetailList(
@@ -1860,7 +1865,7 @@ internal fun StarroadApp(
                             reconciledIds = reconciledIds,
                             amountsHidden = appearance.amountsHidden,
                             dataDisplay = displaySettings.dataDisplay,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onShowNotice = ::showNotice,
                         )
@@ -1900,7 +1905,7 @@ internal fun StarroadApp(
                                     )
                                 }
                             },
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onShowNotice = ::showNotice,
@@ -1924,7 +1929,7 @@ internal fun StarroadApp(
                             dataDisplay = displaySettings.dataDisplay,
                             weekStart = weekStart,
                             amountsHidden = appearance.amountsHidden,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onEditDetail = { id -> pushRoute(StarroadRoute.DetailCreate(editDetailId = id)) },
                             onOpenLink = { lid, fromId -> pushRoute(StarroadRoute.DetailLink(lid, fromId)) },
                             onShowNotice = ::showNotice,
@@ -1934,14 +1939,14 @@ internal fun StarroadApp(
 
                     entry<StarroadRoute.DraftBox>(swipeDismiss = swipeDismissDir) {
                         AutoDraftBoxPage(
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onShowNotice = ::showNotice,
                         )
                     }
 
                     entry<StarroadRoute.AutoKeepAliveGuide>(swipeDismiss = swipeDismissDir) {
                         AutoKeepAliveGuidePage(
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onShowNotice = ::showNotice,
                         )
                     }
@@ -1976,7 +1981,7 @@ internal fun StarroadApp(
                             detailRepository = detailRepository,
                             searchHistory = persistedSearchHistory,
                             onSaveSearchHistory = ::saveSearchHistory,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onEditAccount = { id -> pushRoute(StarroadRoute.AccountEdit(id)) },
                             onOpenInstallments = { id -> pushRoute(StarroadRoute.CycleList(accountId = id, initialTab = 2)) },
                             onCreateInstallment = { pushRoute(StarroadRoute.CycleEdit(initialCycleType = 1)) },
@@ -2122,7 +2127,7 @@ internal fun StarroadApp(
                                     )
                                 }
                             },
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onShowNotice = ::showNotice,
                         )
                     }
@@ -2141,7 +2146,7 @@ internal fun StarroadApp(
                                     ),
                                 )
                             },
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                         )
                     }
 
@@ -2163,7 +2168,7 @@ internal fun StarroadApp(
                             currentBookId = effectiveBookId,
                             masterRepo = masterDataRepository,
                             accountingSettings = accountingSettings,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                             onSaved = {
                                 if (existing == null) {
                                     while (backStack.size > 1 && (
@@ -2194,7 +2199,7 @@ internal fun StarroadApp(
                             includePendingReimbursement = accountingSettings.reimburseIncludeInNetAssets,
                             cyclePlans = cyclePlans,
                             amountsHidden = appearance.amountsHidden,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                         )
                     }
 
@@ -2205,7 +2210,7 @@ internal fun StarroadApp(
                             settings = accountingSettings,
                             onUpdateSettings = onUpdateAccountingSettings,
                             masterRepo = masterDataRepository,
-                            onBack = { backStack.removeLastOrNull() },
+                            onBack = ::popRoute,
                         )
                     }
 
@@ -2225,7 +2230,7 @@ internal fun StarroadApp(
                                 deps = settingsDeps,
                                 onExitSettings = {
                                     settingsRootFromFlattenedTab = false
-                                    backStack.removeLastOrNull()
+                                    popRoute()
                                 },
                                 onOpenExternalRoute = ::pushRoute,
                                 railInset = effectiveTargetRailInset,
@@ -2248,7 +2253,7 @@ internal fun StarroadApp(
                                 },
                                 showIcons = displaySettings.dataDisplay.showSettingsIcons,
                                 showBackButton = true,
-                                onBack = { backStack.removeLastOrNull() },
+                                onBack = ::popRoute,
                             )
                         }
                     }
@@ -2257,12 +2262,12 @@ internal fun StarroadApp(
                         deps = settingsDeps,
                         swipeDismiss = swipeDismissDir,
                         onNavigate = ::pushRoute,
-                        onBack = { backStack.removeLastOrNull() },
+                        onBack = ::popRoute,
                     )
                         }
                     }
                 }
-                if (wideLayout && useGlassRail && navBackdrop != null) {
+                if (wideLayout && useGlassRail) {
                     val glassRailItems = remember(navItems) {
                         navItems.map { (label, icon) ->
                             GlassNavigationItem(icon, label, label)
@@ -2278,7 +2283,7 @@ internal fun StarroadApp(
                         items = glassRailItems,
                         selectedIndex = railSelectedIndex,
                         onSelect = ::selectTab,
-                        backdrop = navBackdrop,
+                        backdrop = if (blurActive) navBackdrop else null,
                         state = glassRailState,
                         selectedColor = MiuixTheme.colorScheme.primary,
                         modifier = Modifier.windowInsetsPadding(
@@ -2427,6 +2432,8 @@ internal fun StarroadApp(
                     backStack.size > 1 ||
                         selectedTab != homeTabIndex ||
                         moreSearchExpanded ||
+                        homeSearchExpanded ||
+                        homeBatchSelection ||
                         settingsSearchExpanded ||
                         extensionSettings.excludeFromRecents ||
                         backDialogsOpen ||
