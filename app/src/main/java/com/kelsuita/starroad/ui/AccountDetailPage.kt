@@ -577,7 +577,6 @@ internal fun AccountDetailPage(
                             contentDescription = tr("account.title_edit"),
                             tint = MiuixTheme.colorScheme.onSurface,
                         )
-                        Spacer(Modifier.width(8.dp))
                         val isTopBarGlass = LocalTopBarGlass.current
                         if (isTopBarGlass) {
                             GlassIconButton(
@@ -1535,10 +1534,13 @@ internal fun AccountDetailPage(
                 )
             }
         }
+        var adjustingBalance by remember(showAdjustDialog) { mutableStateOf(false) }
         Spacer(Modifier.height(12.dp))
         DialogActionRow(
-            onDismiss = { showAdjustDialog = false },
+            onDismiss = { if (!adjustingBalance) showAdjustDialog = false },
+            confirmEnabled = !adjustingBalance,
             onConfirm = {
+                if (adjustingBalance) return@DialogActionRow
                 val parsed = Money.yuanStringToCents(adjustInput.text.toString())
                 if (parsed != null) {
                     val target = if (isCreditAccount) -parsed else parsed
@@ -1546,17 +1548,22 @@ internal fun AccountDetailPage(
                     if (!isBorrowAccount) {
                         AccountExtrasStore.saveBalanceEditRecordDelta(context, account.id, recordDelta)
                     }
+                    adjustingBalance = true
                     scope.launch {
-                        masterRepo.adjustAccountBalance(
-                            accountId = account.id,
-                            currencyId = account.currencyId,
-                            targetCents = target,
-                            currentCents = balanceCents,
-                            bookId = currentBookId,
-                            recordAsIncomeExpense = recordDelta,
-                        )
-                        showAdjustDialog = false
-                        onShowNotice(tr("common.saved"))
+                        try {
+                            masterRepo.adjustAccountBalance(
+                                accountId = account.id,
+                                currencyId = account.currencyId,
+                                targetCents = target,
+                                currentCents = balanceCents,
+                                bookId = currentBookId,
+                                recordAsIncomeExpense = recordDelta,
+                            )
+                            showAdjustDialog = false
+                            onShowNotice(tr("common.saved"))
+                        } finally {
+                            adjustingBalance = false
+                        }
                     }
                 }
             },
@@ -1888,7 +1895,10 @@ internal fun AccountDetailPage(
                     } else {
                         ""
                     }
-                    val cleaned = clipText.replace(",", "").replace("¥", "").replace("￥", "").trim()
+                    val cleaned = clipText
+                        .replace(",", "")
+                        .replace(Regex("""^(US\$|HK\$|NT\$|CN¥|¥|￥|\$|€|£|₩|₹)\s*"""), "")
+                        .trim()
                     val parsed = Money.yuanStringToCents(cleaned)
                     showAmountClipboardDialog = false
                     if (parsed != null) {

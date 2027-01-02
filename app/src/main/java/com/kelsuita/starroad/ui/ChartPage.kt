@@ -460,7 +460,11 @@ internal fun ChartPage(
     val scopeBookIdKey = if (allBooksScope) 0L else (singleSelectedBook?.id ?: currentBook?.id ?: 0L)
     val summaryKey = "chart_summary:$scopeBookIdKey:$canonicalPeriodKey"
     val legacySummaryKey = "chart_summary:${if (allBooksScope) 0L else (currentBook?.id ?: 0L)}:$periodLabel"
-    val currentSummaryText = configMap[summaryKey]?.takeIf { it.isNotBlank() } ?: configMap[legacySummaryKey].orEmpty()
+    val currentSummaryText = if (summaryKey in configMap) {
+        configMap[summaryKey].orEmpty()
+    } else {
+        configMap[legacySummaryKey].orEmpty()
+    }
 
     val selectAllBooksScope = {
         allBooksScope = true

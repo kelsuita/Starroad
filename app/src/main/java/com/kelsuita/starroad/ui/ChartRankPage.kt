@@ -176,8 +176,13 @@ internal fun ChartRankPage(
         }
     }
 
-    val anchorDate = remember(startMs, zone) {
-        if (startMs != null) Instant.ofEpochMilli(startMs).atZone(zone).toLocalDate()
+    val anchorDate = remember(startMs, endMs, zone) {
+        val anchorInstantMs = when {
+            endMs != null -> (endMs - 1L).coerceAtLeast(startMs ?: 0L)
+            startMs != null -> startMs
+            else -> null
+        }
+        if (anchorInstantMs != null) Instant.ofEpochMilli(anchorInstantMs).atZone(zone).toLocalDate()
         else LocalDate.now(zone)
     }
     val monthlyPoints = remember(scopedDetails, anchorDate, monthStart, mode) {
@@ -473,7 +478,11 @@ internal fun ChartRankPage(
                                     values = valFn,
                                     lineColor = accentColor,
                                     amountsHidden = amountsHidden,
-                                    averageCents = if (totalTrend != 0L) totalTrend / 12L else null,
+                                    averageCents = if (totalTrend != 0L && monthlyPoints.isNotEmpty()) {
+                                        totalTrend / monthlyPoints.size.toLong()
+                                    } else {
+                                        null
+                                    },
                                     allowNegative = mode == ChartRankModes.BALANCE_MONTHLY,
                                     chartKey = "rank_monthly_$mode",
                                 )

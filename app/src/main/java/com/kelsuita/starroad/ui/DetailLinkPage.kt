@@ -115,24 +115,20 @@ internal fun DetailLinkPage(
     val isReimburseLink = linkName == "报销关联"
 
     val summary = remember(linkedDetails) { DetailFilterEngine.summarize(linkedDetails) }
-    // Mirrors Xiaoxing DetailLinkEntity.a(): refund link sums refund amounts, others sum net amount.
-    val linkHeaderSubtitle = remember(linkedDetails, isRefundLink, isReimburseLink, baseCode, amountsHidden, com.kelsuita.starroad.data.Languages.current) {
+    // Mirrors Xiaoxing DetailLinkEntity.a(): refund link sums refund amounts, others match net summary.
+    val linkHeaderSubtitle = remember(linkedDetails, summary, isRefundLink, isReimburseLink, baseCode, amountsHidden, com.kelsuita.starroad.data.Languages.current) {
         if (linkedDetails.size < 2 || isReimburseLink) {
             null
         } else if (isRefundLink) {
-            val totalRefund = linkedDetails.sumOf { d ->
-                if (d.refundAmountCents > 0L) d.refundAmountCents else abs(d.amountCents)
+            val refundChildren = linkedDetails.filter { it.detailType == 4 && it.source == 5 }
+            val totalRefund = if (refundChildren.isNotEmpty()) {
+                refundChildren.sumOf { abs(it.amountCents) }
+            } else {
+                linkedDetails.sumOf { it.refundAmountCents.coerceAtLeast(0L) }
             }
             tr("detail.link.subtitle_refund", Money.format(totalRefund, baseCode, hidden = amountsHidden))
         } else {
-            val totalAmt = linkedDetails.sumOf { d ->
-                when (d.detailType) {
-                    0 -> -abs(d.amountCents)
-                    1 -> abs(d.amountCents)
-                    else -> d.amountCents
-                }
-            }
-            tr("detail.link.subtitle_total", Money.format(totalAmt, baseCode, hidden = amountsHidden))
+            tr("detail.link.subtitle_total", Money.format(summary.balanceCents, baseCode, hidden = amountsHidden))
         }
     }
 
@@ -225,19 +221,21 @@ internal fun DetailLinkPage(
             )
         },
         floatingActionButton = {
-            if (!selectionMode && originDetail != null) {
+            DetailBatchFabReveal(visible = !selectionMode && originDetail != null) {
+                val origin = originDetail
                 FloatingActionButton(
-                    onClick = { onEditDetail(originDetail.id) },
-                    modifier = Modifier
-                        .fabSafePadding()
-                        .padding(bottom = 72.dp),
+                    onClick = { origin?.let { onEditDetail(it.id) } },
+                    modifier = Modifier.horizontalCutoutPadding(),
                 ) {
                     Icon(iconEdit, tr("detail.link.edit_origin"), tint = MiuixTheme.colorScheme.onPrimary)
                 }
             }
         },
         bottomBar = {
-            Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.BottomCenter,
+            ) {
                 GlassActionBar(
                     items = browseBarItems,
                     onAction = { idx ->

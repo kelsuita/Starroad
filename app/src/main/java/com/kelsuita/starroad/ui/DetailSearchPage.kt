@@ -607,8 +607,8 @@ internal fun DetailSearchOverlay(
     var hasResults by remember { mutableStateOf(false) }
 
     val activeQueryForBatch = (if (!expanded && exitQuery != null) exitQuery else queryState.text.toString()).orEmpty().trim()
-    val batchCandidateResults = remember(details, activeQueryForBatch, criteria, onlyRefunds) {
-        if (activeQueryForBatch.isBlank() && criteria.activeFilterCount == 0 && !onlyRefunds) {
+    val batchCandidateResults = remember(expanded, exitQuery, details, activeQueryForBatch, criteria, onlyRefunds) {
+        if ((!expanded && exitQuery == null) || (activeQueryForBatch.isBlank() && criteria.activeFilterCount == 0 && !onlyRefunds)) {
             emptyList()
         } else {
             val base = DetailFilterEngine.filter(details, criteria.copy(keyword = activeQueryForBatch))
@@ -684,7 +684,7 @@ internal fun DetailSearchOverlay(
                 modifier = Modifier
                     .fillMaxSize()
                     .horizontalSafeAndRailPadding()
-                    .then(if (blurActive && batchState.selectionMode) Modifier.layerBackdrop(resultsBackdrop) else Modifier),
+                    .then(if (blurActive && expanded) Modifier.layerBackdrop(resultsBackdrop) else Modifier),
                 contentAlignment = Alignment.TopCenter,
             ) {
                 LazyColumn(
