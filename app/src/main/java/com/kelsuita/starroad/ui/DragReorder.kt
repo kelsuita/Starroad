@@ -236,63 +236,73 @@ internal fun <T : Any> DragReorderCard(
 
                         val pointerId = longPress.id
                         var finishedNormally = false
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == pointerId } ?: break
-                            if (change.changedToUpIgnoreConsumed() || !change.pressed) {
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                val change = event.changes.firstOrNull { it.id == pointerId } ?: break
+                                if (change.changedToUp()) {
+                                    change.consume()
+                                    finishedNormally = true
+                                    break
+                                }
+                                if (change.changedToUpIgnoreConsumed() || !change.pressed) {
+                                    break
+                                }
+                                val dy = change.positionChange().y
                                 change.consume()
-                                finishedNormally = true
-                                break
-                            }
-                            val dy = change.positionChange().y
-                            change.consume()
-                            if (dy == 0f) continue
-                            dragDeltaY += dy
+                                if (dy == 0f) continue
+                                dragDeltaY += dy
 
-                            val draggedH = (rowHeights[pickedKey] ?: 0).toFloat()
-                            val maxTop = (totalHeightFor(order) - draggedH).coerceAtLeast(0f)
-                            val currentTop = (dragStartTopY + dragDeltaY).coerceIn(0f, maxTop)
-                            val centerY = currentTop + draggedH * 0.5f
+                                val draggedH = (rowHeights[pickedKey] ?: 0).toFloat()
+                                val maxTop = (totalHeightFor(order) - draggedH).coerceAtLeast(0f)
+                                val currentTop = (dragStartTopY + dragDeltaY).coerceIn(0f, maxTop)
+                                val centerY = currentTop + draggedH * 0.5f
 
-                            var curIdx = order.indexOf(pickedKey)
-                            if (curIdx < 0) continue
+                                var curIdx = order.indexOf(pickedKey)
+                                if (curIdx < 0) continue
 
-                            // Support fast drags that cross multiple rows in one frame.
-                            // When clamped at the top/bottom boundary, allow taking the first/last slot
-                            // even if the dragged row is taller than its neighbor (center may never cross).
-                            val atTopEdge = currentTop <= 0.5f
-                            val atBottomEdge = currentTop >= maxTop - 0.5f
-                            while (curIdx < order.lastIndex) {
-                                val nextKey = order[curIdx + 1]
-                                val nextTop = slotTopFor(nextKey, order)
-                                val nextH = (rowHeights[nextKey] ?: 0).toFloat()
-                                if (atBottomEdge || centerY > nextTop + nextH * 0.5f) {
-                                    val mutable = order.toMutableList()
-                                    mutable.removeAt(curIdx)
-                                    mutable.add(curIdx + 1, pickedKey)
-                                    order = mutable
-                                    workingKeys = order
-                                    curIdx += 1
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                } else {
-                                    break
+                                // Support fast drags that cross multiple rows in one frame.
+                                // When clamped at the top/bottom boundary, allow taking the first/last slot
+                                // even if the dragged row is taller than its neighbor (center may never cross).
+                                val atTopEdge = currentTop <= 0.5f
+                                val atBottomEdge = currentTop >= maxTop - 0.5f
+                                while (curIdx < order.lastIndex) {
+                                    val nextKey = order[curIdx + 1]
+                                    val nextTop = slotTopFor(nextKey, order)
+                                    val nextH = (rowHeights[nextKey] ?: 0).toFloat()
+                                    if (atBottomEdge || centerY > nextTop + nextH * 0.5f) {
+                                        val mutable = order.toMutableList()
+                                        mutable.removeAt(curIdx)
+                                        mutable.add(curIdx + 1, pickedKey)
+                                        order = mutable
+                                        workingKeys = order
+                                        curIdx += 1
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    } else {
+                                        break
+                                    }
+                                }
+                                while (curIdx > 0) {
+                                    val prevKey = order[curIdx - 1]
+                                    val prevTop = slotTopFor(prevKey, order)
+                                    val prevH = (rowHeights[prevKey] ?: 0).toFloat()
+                                    if (atTopEdge || centerY < prevTop + prevH * 0.5f) {
+                                        val mutable = order.toMutableList()
+                                        mutable.removeAt(curIdx)
+                                        mutable.add(curIdx - 1, pickedKey)
+                                        order = mutable
+                                        workingKeys = order
+                                        curIdx -= 1
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    } else {
+                                        break
+                                    }
                                 }
                             }
-                            while (curIdx > 0) {
-                                val prevKey = order[curIdx - 1]
-                                val prevTop = slotTopFor(prevKey, order)
-                                val prevH = (rowHeights[prevKey] ?: 0).toFloat()
-                                if (atTopEdge || centerY < prevTop + prevH * 0.5f) {
-                                    val mutable = order.toMutableList()
-                                    mutable.removeAt(curIdx)
-                                    mutable.add(curIdx - 1, pickedKey)
-                                    order = mutable
-                                    workingKeys = order
-                                    curIdx -= 1
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                } else {
-                                    break
-                                }
+                        } finally {
+                            if (draggingKey == pickedKey && !finishedNormally) {
+                                workingKeys = startOrder
+                                draggingKey = null
                             }
                         }
 

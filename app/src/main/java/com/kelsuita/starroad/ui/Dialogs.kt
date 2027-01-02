@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -28,6 +29,9 @@ import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** Whether the enclosing [AppDialog] is currently open (`show == true`), used to ignore taps during exit animation. */
+internal val LocalDialogShowing = compositionLocalOf { true }
 
 /**
  * Always kept composed in the tree (controlled via [show]), routing to [GlassDialog] when blur
@@ -82,7 +86,10 @@ internal fun AppDialog(
             onDismissRequest = onDismissRequest,
             onDismissFinished = handleDismissFinished,
         ) {
-            CompositionLocalProvider(LocalSheetGlass provides true) {
+            CompositionLocalProvider(
+                LocalSheetGlass provides true,
+                LocalDialogShowing provides show,
+            ) {
                 content()
             }
         }
@@ -95,7 +102,10 @@ internal fun AppDialog(
             onDismissRequest = onDismissRequest,
             onDismissFinished = handleDismissFinished,
         ) {
-            CompositionLocalProvider(LocalSheetGlass provides false) {
+            CompositionLocalProvider(
+                LocalSheetGlass provides false,
+                LocalDialogShowing provides show,
+            ) {
                 content()
             }
         }
@@ -113,9 +123,11 @@ internal fun DialogTextButton(
     role: GlassDialogButtonRole = GlassDialogButtonRole.Normal,
     destructive: Boolean = false,
 ) {
+    val dialogShowing = LocalDialogShowing.current
+    val guardedClick: () -> Unit = { if (dialogShowing) onClick() }
     if (glass) {
         GlassDialogButton(
-            onClick = onClick,
+            onClick = guardedClick,
             modifier = modifier,
             enabled = enabled,
             role = if (destructive) GlassDialogButtonRole.Destructive else role,
@@ -125,7 +137,7 @@ internal fun DialogTextButton(
     } else {
         TextButton(
             text = text,
-            onClick = onClick,
+            onClick = guardedClick,
             modifier = modifier,
             enabled = enabled,
             colors = when {
@@ -171,6 +183,9 @@ internal fun DialogActionRow(
         )
     }
 }
+
+/** Whether the enclosing [AppDialog] is currently open (`show == true`), used to ignore taps during exit animation. */
+internal val LocalDialogShowing = compositionLocalOf { true }
 
 /**
  * Always kept composed in the tree (controlled via [show]), routing to [GlassDialog] when blur

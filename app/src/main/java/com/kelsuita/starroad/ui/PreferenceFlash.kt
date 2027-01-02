@@ -182,25 +182,32 @@ internal fun Modifier.preferenceFlashTarget(key: String): Modifier = composed {
     val flashAlpha = remember { Animatable(0f) }
     val highlightColor = MiuixTheme.colorScheme.primary
 
-    LaunchedEffect(PreferenceFlash.targetKey, PreferenceFlash.nonce, key) {
-        if (PreferenceFlash.targetKey != key) return@LaunchedEffect
-        delay(180)
-        if (!PreferenceFlash.consumeIfMatching(key)) return@LaunchedEffect
-        val viewportHeight = viewportGeometry?.height ?: 0f
-        val viewportTop = viewportGeometry?.top ?: 0f
-        if (scrollState != null && viewportHeight > 0f && !nodeGeometry.topY.isNaN()) {
-            val desiredWindowTop = viewportTop + viewportHeight * 0.28f
-            val delta = nodeGeometry.topY - desiredWindowTop
-            if (abs(delta) > maxOf(nodeGeometry.heightPx * 0.25f, 12f)) {
-                val next = (scrollState.value + delta.roundToInt()).coerceIn(0, scrollState.maxValue)
-                scrollState.animateScrollTo(next)
+    val activeNonce = remember(PreferenceFlash.nonce, key) {
+        if (PreferenceFlash.targetKey == key) PreferenceFlash.nonce else -1
+    }
+    LaunchedEffect(activeNonce) {
+        if (activeNonce < 0) return@LaunchedEffect
+        try {
+            delay(180)
+            if (!PreferenceFlash.consumeIfMatching(key)) return@LaunchedEffect
+            val viewportHeight = viewportGeometry?.height ?: 0f
+            val viewportTop = viewportGeometry?.top ?: 0f
+            if (scrollState != null && viewportHeight > 0f && !nodeGeometry.topY.isNaN()) {
+                val desiredWindowTop = viewportTop + viewportHeight * 0.28f
+                val delta = nodeGeometry.topY - desiredWindowTop
+                if (abs(delta) > maxOf(nodeGeometry.heightPx * 0.25f, 12f)) {
+                    val next = (scrollState.value + delta.roundToInt()).coerceIn(0, scrollState.maxValue)
+                    scrollState.animateScrollTo(next)
+                }
             }
+            flashAlpha.snapTo(0f)
+            flashAlpha.animateTo(0.22f, animationSpec = tween(150))
+            flashAlpha.animateTo(0.04f, animationSpec = tween(180))
+            flashAlpha.animateTo(0.18f, animationSpec = tween(150))
+            flashAlpha.animateTo(0f, animationSpec = tween(320))
+        } finally {
+            flashAlpha.snapTo(0f)
         }
-        flashAlpha.snapTo(0f)
-        flashAlpha.animateTo(0.22f, animationSpec = tween(150))
-        flashAlpha.animateTo(0.04f, animationSpec = tween(180))
-        flashAlpha.animateTo(0.18f, animationSpec = tween(150))
-        flashAlpha.animateTo(0f, animationSpec = tween(320))
     }
 
     onGloballyPositioned { coordinates ->

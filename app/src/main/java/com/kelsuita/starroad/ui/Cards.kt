@@ -558,7 +558,12 @@ internal fun Modifier.horizontalSafeAndRailPadding(clearCollapsedCapsule: Boolea
 
 @Composable
 internal fun navBarBottomPadding(): Dp =
-    WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    WindowInsets.systemBars
+        .union(WindowInsets.displayCutout)
+        .union(WindowInsets.captionBar)
+        .only(WindowInsetsSides.Bottom)
+        .asPaddingValues()
+        .calculateBottomPadding()
 
 @Composable
 internal fun imeVisible(): Boolean =
@@ -604,7 +609,7 @@ internal fun CenteredContentBox(
             .railStartPadding(),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Box(modifier = Modifier.fillMaxWidth().widthIn(max = AppMaxContentWidth)) {
+        Box(modifier = Modifier.widthIn(max = AppMaxContentWidth).fillMaxWidth()) {
             content()
         }
     }
